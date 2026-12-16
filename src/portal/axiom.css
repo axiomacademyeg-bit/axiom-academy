@@ -149,3 +149,9 @@
 .crm .crm-assistant .assistant-panel { border-radius: 2px !important; }
 .crm ::-webkit-scrollbar { width: 8px; height: 8px; } .crm ::-webkit-scrollbar-thumb { background: #333331; } .crm ::-webkit-scrollbar-track { background: transparent; }
 @media (prefers-reduced-motion: reduce) { .crm .page-head h1::before { animation: none; } .crm .kpi { transition: none; } }
+/* sidebar account block: keep long names/emails inside the frame */
+.crm .me { min-width: 0; max-width: 100%; overflow: hidden; border-radius: 2px !important; border: 1px solid var(--line); background: #1C1C1C !important; }
+.crm .me > div { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.crm .me .truncate { max-width: 100%; }
+.crm .me small { font-family: var(--ax-mono); }
+.crm .me > :first-child, .crm .me .icon { flex-shrink: 0; }
