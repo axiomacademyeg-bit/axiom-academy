@@ -6,15 +6,15 @@
    ───────────────────────────────────────────────────────────── */
 .crm.student {
   --paper: #232322;
-  --paper-2: #F3ECE1;
-  --rule: rgba(28, 28, 28, 0.075);
-  --ink: #141414;
-  --ink-2: #4E3A3F;
+  --paper-2: #1C1C1C;
+  --rule: rgba(242, 242, 236, 0.04);
+  --ink: #F2F2EC;
+  --ink-2: #C9C9C2;
   --muted: #8A8A85;
-  --line: #E4D9CC;
-  --line-2: #EEE6DA;
-  --serif: 'Bricolage Grotesque', 'Cairo', system-ui, sans-serif;
-  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --line: #333331;
+  --line-2: #2A2A28;
+  --serif: 'Tomorrow', 'Noto Kufi Arabic', sans-serif;
+  --mono: 'Chakra Petch', monospace;
   --hand: 'Caveat', cursive;
   background: var(--paper-2);
   color: var(--ink);
@@ -77,13 +77,13 @@
 /* ── Buttons: ink, square-ish, offset shadow ── */
 .crm.student .btn { border-radius: 4px; border-color: var(--ink); background: transparent; font-family: var(--mono); font-weight: 500; letter-spacing: .01em; }
 .crm.student .btn:hover { background: rgba(36,16,21,.05); border-color: var(--ink); }
-.crm.student .btn.primary { background: var(--ink); color: var(--paper); box-shadow: 3px 3px 0 #C2415F; }
+.crm.student .btn.primary { background: #C6F432; color: #1C1C1C; box-shadow: 3px 3px 0 #93B51E; }
 .crm.student .btn.primary:hover { background: var(--ink); transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #C2415F; }
 .crm.student .btn.primary:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #C2415F; }
 .crm.student .btn:disabled { opacity: .45; transform: none; box-shadow: none; }
 .ink-btn, .ink-link { all: unset; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; font: 500 var(--fs-sm) var(--mono); color: var(--ink); }
 .ink-btn { height: 34px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 4px; }
-.ink-btn.solid { background: var(--ink); color: var(--paper); box-shadow: 3px 3px 0 #3A3A38; }
+.ink-btn.solid { background: #C6F432; color: #1C1C1C; box-shadow: 3px 3px 0 #93B51E; }
 .ink-btn.solid:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #3A3A38; }
 .ink-btn.danger { border-color: #B3263F; color: #B3263F; }
 .ink-link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: rgba(36,16,21,.3); }
@@ -145,11 +145,11 @@
   align-self: start; padding: 2px 12px 0; border: 2.5px solid currentColor; border-radius: 6px;
   font: 700 var(--fs-xl)/1.15 var(--hand); transform: rotate(-8deg); opacity: .82; white-space: nowrap; mix-blend-mode: multiply;
 }
-.ink-requested { color: #B7791F; }
+.ink-requested { color: #F0C062; }
 .ink-scheduled { color: #1B6FB3; }
-.ink-completed { color: #23855A; }
+.ink-completed { color: #5FD39A; }
 .ink-cancelled, .ink-no_show { color: #B3263F; }
-.ink-pending { color: #B7791F; } .ink-paid { color: #23855A; } .ink-refunded, .ink-failed { color: #B3263F; }
+.ink-pending { color: #F0C062; } .ink-paid { color: #5FD39A; } .ink-refunded, .ink-failed { color: #B3263F; }
 
 /* ── Panels, stats, tables: lighter, ruled, less "card" ── */
 .crm.student .panel { background: rgba(255, 253, 248, .7); border: 1px solid var(--line); border-radius: 4px; box-shadow: none; backdrop-filter: none; }
@@ -177,7 +177,7 @@
 .crm.student .countdown { background: transparent; border: 1.5px dashed var(--ink); border-radius: 4px; }
 .crm.student .countdown small { color: var(--muted); font-family: var(--mono); }
 .crm.student .countdown b { font: 800 var(--fs-xl) var(--serif); }
-.crm.student .btn.hero-btn { background: var(--ink); color: var(--paper); box-shadow: 3px 3px 0 #3A3A38; }
+.crm.student .btn.hero-btn { background: #C6F432; color: #1C1C1C; box-shadow: 3px 3px 0 #93B51E; }
 .crm.student .hero-hint { color: var(--ink-2); }
 
 /* Booking wizard */
@@ -189,7 +189,7 @@
 .crm.student .book-panel .q { font: 700 var(--fs-lg) var(--serif); letter-spacing: -0.02em; }
 .crm.student[dir='rtl'] .book-panel .q { font: 800 var(--fs-lg) 'Tomorrow', 'Noto Kufi Arabic', sans-serif; }
 .crm.student .choice, .crm.student .day-pill, .crm.student .time { border-radius: 4px; border-color: var(--line); background: #232322; }
-.crm.student .choice.on, .crm.student .day-pill.on, .crm.student .time.on { border-color: var(--ink); background: var(--ink); color: var(--paper); box-shadow: 3px 3px 0 #C2415F; }
+.crm.student .choice.on, .crm.student .day-pill.on, .crm.student .time.on { border-color: var(--ink); background: #C6F432; color: #1C1C1C; box-shadow: 3px 3px 0 #93B51E; }
 .crm.student .choice.on small, .crm.student .choice.on .tick { color: rgba(250,246,239,.75); }
 .crm.student .day-pill b { font: 800 var(--fs-2xl)/1 var(--serif); }
 .crm.student .time b { font-family: var(--mono); font-weight: 500; }

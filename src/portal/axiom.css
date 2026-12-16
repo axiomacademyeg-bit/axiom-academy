@@ -96,3 +96,56 @@
 .portal .tabs button { border-radius: 2px !important; font-family: var(--ax-mono); letter-spacing: .06em; text-transform: uppercase; font-size: 13px; }
 .portal .tabs button.active { background: var(--ax-lime) !important; color: var(--ax-bg) !important; box-shadow: none !important; }
 .portal .field > span, .portal label.field { font-family: var(--ax-mono); letter-spacing: .04em; }
+
+/* ── Dashboard v2: HUD look (admin + student) ──────────── */
+.crm { --paper: #232322; --paper-2: #1C1C1C; --surface: #232322; --surface-2: #1C1C1C; --border: #333331; --rule: #333331; --accent: #C6F432; --bg-soft: #2A2A28; --mono: 'Chakra Petch', monospace; }
+.crm .content { position: relative; }
+.crm .main {
+  background-image: linear-gradient(rgba(242,242,236,.028) 1px, transparent 1px), linear-gradient(90deg, rgba(242,242,236,.028) 1px, transparent 1px);
+  background-size: 32px 32px; background-attachment: fixed;
+}
+/* sidebar: terminal nav with lime rail */
+.crm .sidebar nav a { border-radius: 2px !important; font-family: var(--ax-mono); letter-spacing: .03em; color: #A3A39C; position: relative; }
+.crm .sidebar nav a:hover { background: rgba(198,244,50,.06) !important; color: var(--ax-paper) !important; }
+.crm .sidebar nav a.active { background: rgba(198,244,50,.1) !important; color: var(--ax-lime) !important; box-shadow: inset 2px 0 0 var(--ax-lime) !important; }
+[dir='rtl'] .crm .sidebar nav a.active, .crm[dir='rtl'] .sidebar nav a.active { box-shadow: inset -2px 0 0 var(--ax-lime) !important; }
+.crm .sidebar nav em { border-radius: 2px !important; background: var(--ax-lime) !important; color: var(--ax-bg) !important; font-family: var(--ax-mono); }
+.crm .sidebar .brand b { text-transform: uppercase; letter-spacing: .14em; font-weight: 600; }
+/* page head: eyebrow pixel + big square title */
+.crm .page-head { border-block-end: 1px solid var(--line); padding-block-end: 16px; margin-bottom: 22px; }
+.crm .page-head h1 { font-weight: 600 !important; letter-spacing: -0.01em; position: relative; padding-inline-start: 18px; }
+.crm .page-head h1::before { content: ''; position: absolute; inset-inline-start: 0; top: .42em; width: 8px; height: 8px; background: var(--ax-lime); animation: ax-blink 1.1s steps(1) infinite; }
+.crm .page-head p { font-family: var(--ax-mono); letter-spacing: .03em; }
+/* panels, KPIs, tables: flat HUD cells with lime corner ticks */
+.crm .panel, .crm .kpi, .crm .table-wrap, .crm .day, .crm .col { border-radius: 2px !important; box-shadow: none !important; }
+.crm .panel, .crm .kpi { position: relative; background: linear-gradient(180deg, #252524, #212120) !important; }
+.crm .panel::before, .crm .kpi::before { content: ''; position: absolute; top: -1px; inset-inline-start: -1px; width: 10px; height: 10px; border-top: 2px solid var(--ax-lime); border-inline-start: 2px solid var(--ax-lime); pointer-events: none; }
+.crm .kpi::after { content: ''; position: absolute; bottom: -1px; inset-inline-end: -1px; width: 10px; height: 10px; border-bottom: 2px solid var(--ax-lime); border-inline-end: 2px solid var(--ax-lime); opacity: .5; pointer-events: none; }
+.crm .kpi { transition: border-color .25s, transform .25s cubic-bezier(.16,1,.3,1); }
+.crm .kpi:hover { border-color: rgba(198,244,50,.45); transform: translateY(-2px); }
+.crm .kpi-label { font-family: var(--ax-mono); text-transform: uppercase; letter-spacing: .14em; font-size: 11px !important; color: #8A8A85; }
+.crm .kpi-value { font-family: var(--ax-mono); font-weight: 600 !important; color: var(--ax-lime); font-size: calc(var(--fs-xl) * 1.15); }
+.crm .panel h2 { font-family: var(--ax-mono); text-transform: uppercase; letter-spacing: .12em; font-size: 13px !important; font-weight: 600 !important; }
+.crm .panel.flush > header, .crm .panel > header { border-color: var(--line) !important; }
+.crm .panel .more { color: var(--ax-lime) !important; font-family: var(--ax-mono); }
+.crm table th { font-family: var(--ax-mono); text-transform: uppercase; letter-spacing: .1em; font-size: 11px; color: #8A8A85 !important; background: #1C1C1C !important; }
+.crm table tr:hover td { background: rgba(198,244,50,.035) !important; }
+.crm table td, .crm table th { border-color: var(--line) !important; }
+/* chips / segmented / stage / pills */
+.crm .chips, .crm .seg { background: #161616 !important; border: 1px solid var(--line); border-radius: 2px !important; }
+.crm .chips button, .crm .seg button { border-radius: 2px !important; font-family: var(--ax-mono); }
+.crm .chips button.on, .crm .seg button.on { background: var(--ax-lime) !important; color: var(--ax-bg) !important; box-shadow: none !important; }
+.crm .chips button.on b { color: var(--ax-bg) !important; }
+.crm .stage button { border-radius: 2px !important; font-family: var(--ax-mono); }
+.crm .stage button.on, .crm .day.today .day-head b { color: var(--ax-bg) !important; border-radius: 2px !important; }
+.crm .pill { border-radius: 2px !important; font-family: var(--ax-mono); letter-spacing: .04em; }
+.crm .pill i { border-radius: 0 !important; }
+.crm .pill-grey { color: #A3A39C !important; }
+.crm .pill-burgundy { color: var(--ax-lime) !important; }
+.crm .tag { border-radius: 2px !important; font-family: var(--ax-mono); }
+.crm .empty { font-family: var(--ax-mono); letter-spacing: .04em; border: 1px dashed var(--line); border-radius: 2px; }
+/* student planner bits that used ink-on-lime */
+.crm .stepper li.on .dot, .crm .day-pill.on small, .crm .day-pill.on b, .crm .time.on b, .crm .time.on small, .crm .day-pill.other.on input { color: var(--ax-bg) !important; }
+.crm .crm-assistant .assistant-panel { border-radius: 2px !important; }
+.crm ::-webkit-scrollbar { width: 8px; height: 8px; } .crm ::-webkit-scrollbar-thumb { background: #333331; } .crm ::-webkit-scrollbar-track { background: transparent; }
+@media (prefers-reduced-motion: reduce) { .crm .page-head h1::before { animation: none; } .crm .kpi { transition: none; } }

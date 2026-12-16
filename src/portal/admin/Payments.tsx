@@ -254,7 +254,7 @@ export default function Payments() {
                       </td>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <code style={{ fontSize: 12, background: 'var(--surface-2, #f1f5f9)', padding: '2px 6px', borderRadius: 4 }}>
+                          <code style={{ fontSize: 12, background: 'var(--surface-2, #1C1C1C)', padding: '2px 6px', borderRadius: 4 }}>
                             {item.url}
                           </code>
                         </div>

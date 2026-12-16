@@ -173,7 +173,7 @@ function BrainTrainer({ onRuleSaved }: { onRuleSaved: () => void }) {
                   maxWidth: '88%',
                   padding: '8px 12px',
                   borderRadius: 10,
-                  background: isThem ? 'var(--bg-soft, #f4f1ea)' : isBot ? 'rgba(147, 181, 30,0.12)' : 'rgba(194,65,95,0.12)',
+                  background: isThem ? 'var(--bg-soft, #2A2A28)' : isBot ? 'rgba(147, 181, 30,0.12)' : 'rgba(194,65,95,0.12)',
                   border: '1px solid rgba(0,0,0,0.06)',
                 }}
               >

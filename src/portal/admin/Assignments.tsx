@@ -256,7 +256,7 @@ export default function Assignments() {
             <small className="muted">{s.kpiActive}</small>
             <div style={{ fontSize: 22, fontWeight: 700 }}>{kpis.active}</div>
           </div>
-          <div className="stat-box" style={{ padding: 10, borderRadius: 8, background: kpis.due24h > 0 ? '#fffbeb' : 'var(--surface-2, #232322)', border: '1px solid var(--border, #333331)' }}>
+          <div className="stat-box" style={{ padding: 10, borderRadius: 8, background: kpis.due24h > 0 ? 'rgba(217,164,65,.14)' : 'var(--surface-2, #232322)', border: '1px solid var(--border, #333331)' }}>
             <small className="muted">{s.kpiDue24h}</small>
             <div style={{ fontSize: 22, fontWeight: 700, color: kpis.due24h > 0 ? '#b45309' : undefined }}>{kpis.due24h}</div>
           </div>
@@ -437,7 +437,7 @@ export default function Assignments() {
                         <span
                           className="tag"
                           style={{
-                            background: pay === 'VERIFIED' ? 'rgba(47,163,107,.14)' : pay === 'PROOF_SUBMITTED' ? '#dbeafe' : pay === 'PROOF_REJECTED' ? 'rgba(194,54,79,.16)' : undefined,
+                            background: pay === 'VERIFIED' ? 'rgba(47,163,107,.14)' : pay === 'PROOF_SUBMITTED' ? 'rgba(74,144,217,.18)' : pay === 'PROOF_REJECTED' ? 'rgba(194,54,79,.16)' : undefined,
                             color: pay === 'VERIFIED' ? '#8FE3B0' : pay === 'PROOF_SUBMITTED' ? '#1e40af' : pay === 'PROOF_REJECTED' ? '#F3A6B5' : undefined,
                           }}
                         >
