@@ -1,0 +1,575 @@
+// Compatibility aliases for the portal; generated schema is kept separately.
+//   npx supabase gen types typescript --linked > src/lib/database.generated.ts
+import type { Database as GeneratedDatabase } from './database.generated'
+
+export type AssistantLog = GeneratedDatabase['public']['Tables']['assistant_log']['Row']
+
+export type AppRole = 'student' | 'tutor' | 'admin'
+export type AdminRole = 'OWNER' | 'OPS_MANAGER' | 'QA_REVIEWER' | 'FINANCE_ADMIN'
+export type LeadStatus = 'new' | 'contacted' | 'trial' | 'paid' | 'lost'
+export type SessionStatus = 'requested' | 'scheduled' | 'completed' | 'cancelled' | 'no_show' | 'needs_review'
+export type PaymentStatus = 'pending' | 'paid' | 'refunded' | 'failed'
+export type AssignmentKind = 'assignment' | 'capstone'
+export type AssignmentStatus = 'requested' | 'assigned' | 'in_progress' | 'delivered' | 'cancelled'
+export type Moderation = 'clean' | 'redacted' | 'held' | 'approved' | 'blocked'
+
+export type AssignmentServiceType = 'TUTORING_GUIDANCE' | 'FEEDBACK_REVIEW' | 'PROOFREADING' | 'CAPSTONE_MENTORSHIP'
+export type AssignmentLifecycleState =
+  | 'INTAKE_IN_PROGRESS'
+  | 'AWAITING_ADMIN_ASSIGNMENT'
+  | 'TUTOR_OFFERED'
+  | 'PENDING_TUTOR_PRICE'
+  | 'ADMIN_PRICING_REVIEW'
+  | 'AWAITING_STUDENT_PAYMENT'
+  | 'IN_PROGRESS'
+  | 'AWAITING_ADMIN_QA'
+  | 'DELIVERED'
+  | 'CANCELLED'
+export type AssignmentPaymentState =
+  | 'UNPAID'
+  | 'LINK_SENT'
+  | 'PROOF_SUBMITTED'
+  | 'PROOF_REJECTED'
+  | 'VERIFIED'
+  | 'PARTIALLY_REFUNDED'
+  | 'REFUNDED'
+export type AssignmentPayoutState = 'NOT_ELIGIBLE' | 'PENDING_ELIGIBILITY' | 'AUTHORIZED' | 'PAID_EXTERNALLY'
+export type AssignmentExceptionState =
+  | 'NONE'
+  | 'MANUAL_REVIEW_REQUIRED'
+  | 'TUTOR_REASSIGNMENT_REQUIRED'
+  | 'REVISION_REQUESTED'
+  | 'REVISION_IN_PROGRESS'
+  | 'AWAITING_REVISION_QA'
+  | 'DISPUTED'
+export type AssignmentQaStatus = 'NOT_STARTED' | 'PENDING' | 'APPROVED' | 'REJECTED'
+export type AssignmentFileStage =
+  | 'INTAKE'
+  | 'SANITIZED_DERIVATIVE'
+  | 'PAYMENT_PROOF'
+  | 'SUBMISSION_DRAFT'
+  | 'SUBMISSION_FINAL'
+  | 'REVISION_SUBMISSION'
+export type AssignmentFileClassification =
+  | 'ORIGINAL_PRIVATE'
+  | 'PAYMENT_RECEIPT_PRIVATE'
+  | 'SANITIZED_PENDING_REVIEW'
+  | 'SANITIZED_APPROVED'
+  | 'QUARANTINED_UNSAFE'
+
+type Timestamps = { created_at: string; updated_at: string }
+
+// Row = what SELECT returns; Insert = required + optional columns; Update = all optional.
+type Table<Row, Required extends keyof Row, Generated extends keyof Row = never> = {
+  Row: Row
+  Insert: Pick<Row, Required> & Partial<Omit<Row, Required | Generated>>
+  Update: Partial<Omit<Row, Generated>>
+  Relationships: []
+}
+
+export type Profile = Timestamps & {
+  id: string
+  full_name: string | null
+  email: string | null
+  phone: string | null
+  country: string | null
+  university: string | null
+  major: string | null
+  role: AppRole
+  admin_role?: AdminRole | null
+  timezone: string | null
+  wa_user_id: string | null
+  wa_link_code: string | null
+  wa_link_code_at: string | null
+  referral_code?: string | null
+  referred_by_id?: string | null
+  free_session_credits?: number
+  last_active_at?: string | null
+  signup_source?: 'web' | 'ios' | 'android' | 'whatsapp'
+  analytics_opt_out?: boolean
+  churn_nudged_at?: string | null
+}
+
+export type ExamKind = 'midterm' | 'final' | 'quiz'
+
+export type Exam = Timestamps & {
+  id: string
+  student_id: string
+  subject_id: string
+  kind: ExamKind
+  title: string | null
+  exam_date: string
+  reminded_7d_at: string | null
+  reminded_3d_at: string | null
+  reminded_1d_at: string | null
+}
+
+export type Referral = {
+  id: string
+  referrer_id: string
+  referee_id: string
+  referee_phone_digits: string | null
+  status: 'signed_up' | 'rewarded' | 'rejected'
+  rewarded_session_id: string | null
+  rewarded_at: string | null
+  created_at: string
+}
+
+export type MetaCapiEvent = {
+  id: string
+  event_id: string
+  pixel_id: string
+  event_name: 'Purchase' | 'Schedule' | 'Lead' | 'CompleteRegistration' | 'SubmitAssignmentRequest'
+  action_source: string
+  student_id: string | null
+  session_id: string | null
+  value: number | null
+  currency: string | null
+  status: 'pending' | 'sent' | 'failed' | 'skipped'
+  attempts: number
+  response_code: number | null
+  error_message: string | null
+  payload: Record<string, unknown>
+  created_at: string
+  sent_at: string | null
+}
+
+export type TutorStudent = Timestamps & { id: string; tutor_id: string; student_id: string }
+
+export type Lead = Timestamps & {
+  id: string
+  source: string
+  name: string
+  phone: string | null
+  email: string | null
+  country: string | null
+  subject: string | null
+  message: string | null
+  status: LeadStatus
+  assigned_to: string | null
+  notes: string | null
+}
+
+export type Subject = Timestamps & {
+  id: string
+  student_id: string
+  title: string
+  course_code: string | null
+  university: string | null
+}
+
+export type FileRow = Timestamps & {
+  id: string
+  subject_id: string | null
+  student_id: string
+  original_name: string
+  storage_path: string
+  mime_type: string
+  size: number
+  uploaded_at: string
+  session_id: string | null
+  assignment_id: string | null
+  from_tutor: boolean
+}
+
+export type LifecycleState =
+  | 'NEW_BOOKING'
+  | 'AWAITING_ADMIN_ASSIGNMENT'
+  | 'TUTOR_OFFERED'
+  | 'SLOT_NEGOTIATING'
+  | 'PENDING_ADMIN_APPROVAL'
+  | 'CONFIRMED'
+  | 'LIVE_IN_PROGRESS'
+  | 'COMPLETED'
+  | 'OFFER_EXPIRED'
+  | 'CANCELLED'
+  | 'RESCHEDULED'
+  | 'UNAPPROVED'
+
+export type Session = Timestamps & {
+  ref?: number
+  ai_brief?: { summary: string; level: string | null; looks_like_assignment: boolean; files: { name: string; category: string; topics: string }[]; photos: string[]; picks: { tutor_id: string; name: string; reason: string }[] } | null
+  admin_approval_status?: 'PENDING' | 'APPROVED'
+  admin_approved_by?: string | null
+  admin_approved_at?: string | null
+  admin_approval_revision?: number | null
+  lifecycle_state?: LifecycleState
+  offer_expires_at?: string | null
+  offer_nudge_at?: string | null
+  offer_nudge_sent_at?: string | null
+  offer_sla_label?: '15m' | '30m' | '2h' | null
+  candidate_tutor_ids?: string[] | null
+  student_join_url?: string | null
+  tutor_join_url?: string | null
+  links_dispatched_at?: string | null
+  readiness_reminder_sent_at?: string | null
+  tutor_joined_at?: string | null
+  student_joined_at?: string | null
+  watchdog_alerted_at?: string | null
+  is_test?: boolean
+  payment_state?: 'none' | 'link_sent' | 'proof_submitted' | 'rejected' | 'paid' | 'pay_later' | 'free'
+  payment_amount?: number | null
+  payment_currency?: string | null
+  payment_url?: string | null
+  payment_link_sent_at?: string | null
+  payment_proof_at?: string | null
+  paid_at?: string | null
+  schedule_state: 'confirmed' | 'awaiting_tutor' | 'negotiating' | 'applying' | 'needs_admin' | 'awaiting_admin'
+  id: string
+  student_id: string
+  tutor_id: string | null
+  subject_id: string | null
+  starts_at: string
+  duration: number
+  status: SessionStatus
+  zoom_link: string | null
+  zoom_meeting_id: string | null
+  zoom_passcode?: string | null
+  attended_seconds?: number | null
+  replacement_links?: number
+  tutor_zoom_link?: string | null
+  review_reason?: string | null
+  review_choice?: 'makeup' | 'finished' | 'cancelled' | null
+  makeup_flag?: boolean
+  finished_at?: string | null
+  recording_ready_at: string | null
+  recording_reminder_sent_at: string | null
+  reminder_sent_at: string | null
+  notes_requested_at: string | null
+  notes_received_at: string | null
+  notes_emailed_at: string | null
+  recording_url: string | null
+  notes: string | null
+  request_note: string | null
+  student_timezone: string | null
+}
+
+export type SessionAuditLog = {
+  id: number
+  session_id: string
+  event: string
+  from_state: string | null
+  to_state: string | null
+  actor_id: string | null
+  revision: number | null
+  zoom_meeting_id: string | null
+  zoom_status: string | null
+  detail: Record<string, unknown>
+  created_at: string
+}
+
+export type Payment = Timestamps & {
+  session_id?: string | null
+  id: string
+  student_id: string
+  package: string
+  amount: number
+  currency: string
+  status: PaymentStatus
+  paid_at: string | null
+}
+
+export type FollowUp = Timestamps & {
+  id: string
+  lead_id: string | null
+  student_id: string | null
+  due_at: string
+  note: string
+  done: boolean
+}
+
+export type StaffInvite = Timestamps & {
+  id: string
+  email: string
+  role: AppRole
+  admin_role?: AdminRole | null
+  invited_by: string | null
+  accepted_at: string | null
+}
+
+export type Assignment = {
+  id: string
+  ref: number
+  a_code?: string
+  student_id: string
+  tutor_id: string | null
+  assigned_admin_id?: string | null
+  subject_id: string | null
+  kind: AssignmentKind
+  service_type?: AssignmentServiceType
+  version?: number
+  lifecycle_state?: AssignmentLifecycleState
+  payment_collection_state?: AssignmentPaymentState
+  tutor_payout_state?: AssignmentPayoutState
+  exception_state?: AssignmentExceptionState
+  student_deadline?: string | null
+  tutor_deadline?: string | null
+  buffer_hours_snapshot?: number
+  deadline_version?: number
+  offer_expires_at?: string | null
+  candidate_tutor_ids?: string[]
+  currency?: string
+  quote_version?: number
+  tutor_price_proposed?: number | null
+  tutor_price_confirmed_at?: string | null
+  tutor_cost_agreed?: number | null
+  student_price_final?: number | null
+  ziina_payment_url?: string | null
+  student_notes?: string | null
+  ai_sanitized_brief?: string | null
+  ai_qa_report?: DeliveryReport | null
+  qa_status?: AssignmentQaStatus
+  first_pass_qa_approved?: boolean | null
+  admin_handling_seconds?: number
+  title: string
+  details: string | null
+  due_at: string | null
+  status: AssignmentStatus
+  tutor_wa_message_id: string | null
+  drive_folder_id: string | null
+  delivered_at: string | null
+  ai_summary: string | null
+  ai_facts: AiFacts | null
+  sent_to_tutor_at: string | null
+  tutor_checkin_at: string | null
+  admin_due_alert_at: string | null
+  tutor_silence_alert_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type AssignmentFile = {
+  id: string
+  assignment_id: string
+  version_number: number
+  uploaded_by_role: string
+  uploaded_by_id: string | null
+  file_stage: AssignmentFileStage
+  classification: AssignmentFileClassification
+  storage_key: string
+  sha256_hash: string
+  safe_file_name: string
+  original_file_name: string | null
+  mime_type: string
+  size_bytes: number
+  pii_scan_report: {
+    has_pii?: boolean
+    flags?: string[]
+    prompt_injection_detected?: boolean
+    scanned_at?: string
+  } | null
+  approved_by_admin_id: string | null
+  approved_at: string | null
+  revoked_tutor_ids?: string[]
+  created_at: string
+}
+
+export type AssignmentPaymentProof = {
+  id: string
+  assignment_id: string
+  file_id: string
+  sha256_hash: string
+  submitted_by_student_id: string | null
+  quote_version: number
+  expected_amount: number
+  currency: string
+  ziina_reference: string | null
+  ocr_report: Record<string, unknown> | null
+  duplicate_of_proof_id: string | null
+  status: 'PENDING_REVIEW' | 'VERIFIED' | 'REJECTED'
+  verified_by_admin_id: string | null
+  verified_at: string | null
+  rejection_reason: string | null
+  admin_notes: string | null
+  created_at: string
+}
+
+export type TutorPayout = {
+  id: string
+  assignment_id: string
+  tutor_id: string
+  amount: number
+  currency: string
+  status: 'PENDING_ELIGIBILITY' | 'AUTHORIZED' | 'PAID_EXTERNALLY'
+  authorized_by: string | null
+  authorized_at: string | null
+  paid_at: string | null
+  external_transfer_reference: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type AssignmentFinancialEvent = {
+  id: string
+  assignment_id: string
+  event_type: string
+  actor_id: string | null
+  actor_role: string
+  amount: number | null
+  currency: string | null
+  quote_version: number | null
+  reference: string | null
+  payload: Record<string, unknown>
+  created_at: string
+}
+
+export type AssignmentAlert = {
+  id: string
+  assignment_id: string
+  severity: 'CRITICAL' | 'HIGH' | 'INFO'
+  alert_type: string
+  dedup_key: string
+  status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED' | 'ESCALATED'
+  assigned_to_admin_id: string | null
+  acknowledged_by: string | null
+  acknowledged_at: string | null
+  escalate_at: string | null
+  payload: Record<string, unknown>
+  created_at: string
+}
+
+export type AssignmentAuditLog = {
+  id: number
+  assignment_id: string
+  event: string
+  from_state: string | null
+  to_state: string | null
+  actor_id: string | null
+  actor_role: string | null
+  version: number | null
+  idempotency_key: string | null
+  detail: Record<string, unknown>
+  created_at: string
+}
+
+export type AiFacts = { due: string | null; word_count: string | null; referencing: string | null; requirements: string[]; missing: string[] }
+export type DeliveryReport = { meets_brief: 'yes' | 'partly' | 'no'; word_count_estimate: string | null; referencing_ok: boolean | null; contact_details: boolean; issues: string[]; summary: string }
+
+/** One relayed message. body is what the other side received (contact details removed). */
+export type AssignmentMessage = {
+  id: string
+  assignment_id: string
+  sender: 'tutor' | 'student' | 'team'
+  to_party: 'tutor' | 'student'
+  body: string | null
+  file_id: string | null
+  file_name: string | null
+  moderation: Moderation
+  delivered: boolean
+  wa_message_id: string | null
+  out_wa_message_id: string | null
+  auto_answered: boolean
+  reminded_at: string | null
+  created_at: string
+}
+
+/** Admin only: the original text and why it was changed or held. */
+export type MessageReview = {
+  message_id: string
+  original: string | null
+  reason: string | null
+  drive_id: string | null
+  mime_type: string | null
+  size: number | null
+  reviewed_at: string | null
+  ai_report: DeliveryReport | null
+  created_at: string
+}
+
+/** An existing file reused on another booking (files.session_id is the booking it was uploaded with). */
+export type SessionFile = { session_id: string; file_id: string; created_at: string }
+
+export type ShareLink = Timestamps & {
+  token: string
+  session_id: string
+  tutor_id: string | null
+  payload: SharePayload
+  expires_at: string
+  created_by: string | null
+}
+
+/** What a tutor sees on /share/<token>. File URLs are pre-signed by the admin's browser. */
+export type SharePayload = {
+  subject: string
+  course_code: string | null
+  student: string
+  starts_at: string
+  duration: number
+  student_timezone: string | null
+  note: string | null
+  zoom_link: string | null
+  files: { name: string; size: number; url: string }[]
+}
+
+export type AssistantRule = GeneratedDatabase['public']['Tables']['assistant_rules']['Row']
+
+type Gen = 'created_at' | 'updated_at'
+
+export type Database = {
+  public: {
+    Tables: {
+      tutor_memory: GeneratedDatabase['public']['Tables']['tutor_memory']
+      icp_prospects: GeneratedDatabase['public']['Tables']['icp_prospects']
+      icp_outreach_queue: GeneratedDatabase['public']['Tables']['icp_outreach_queue']
+      assistant_log: GeneratedDatabase['public']['Tables']['assistant_log']
+      chat_modes: GeneratedDatabase['public']['Tables']['chat_modes']
+      session_incidents: GeneratedDatabase['public']['Tables']['session_incidents']
+      session_meetings: GeneratedDatabase['public']['Tables']['session_meetings']
+      academy_threads: GeneratedDatabase['public']['Tables']['academy_threads']
+      assistant_state: GeneratedDatabase['public']['Tables']['assistant_state']
+      wa_message_status: GeneratedDatabase['public']['Tables']['wa_message_status']
+      profiles: Table<Profile, 'id', Gen>
+      tutor_students: Table<TutorStudent, 'tutor_id' | 'student_id', Gen>
+      leads: Table<Lead, 'name', Gen>
+      subjects: Table<Subject, 'student_id' | 'title', Gen>
+      files: Table<FileRow, 'student_id' | 'original_name' | 'storage_path' | 'mime_type' | 'size', Gen>
+      sessions: Table<Session, 'student_id' | 'starts_at', Gen>
+      payments: Table<Payment, 'student_id' | 'package' | 'amount', Gen>
+      follow_ups: Table<FollowUp, 'due_at' | 'note', Gen>
+      staff_invites: Table<StaffInvite, 'email' | 'role', Gen>
+      share_links: Table<ShareLink, 'session_id' | 'payload', Gen>
+      session_files: Table<SessionFile, 'session_id' | 'file_id', 'created_at'>
+      session_audit_logs: Table<SessionAuditLog, 'session_id' | 'event', 'id' | 'created_at'>
+      assignments: Table<Assignment, 'student_id' | 'title', 'id' | 'ref' | 'created_at' | 'updated_at'>
+      assignment_files: Table<AssignmentFile, 'assignment_id' | 'file_stage' | 'classification' | 'storage_key' | 'sha256_hash' | 'safe_file_name', 'id' | 'created_at'>
+      assignment_payment_proofs: Table<AssignmentPaymentProof, 'assignment_id' | 'file_id' | 'sha256_hash' | 'expected_amount', 'id' | 'created_at'>
+      tutor_payouts: Table<TutorPayout, 'assignment_id' | 'tutor_id' | 'amount', 'id' | 'created_at' | 'updated_at'>
+      assignment_financial_events: Table<AssignmentFinancialEvent, 'assignment_id' | 'event_type' | 'actor_role', 'id' | 'created_at'>
+      assignment_alerts: Table<AssignmentAlert, 'assignment_id' | 'severity' | 'alert_type' | 'dedup_key', 'id' | 'created_at'>
+      assignment_audit_logs: Table<AssignmentAuditLog, 'assignment_id' | 'event', 'id' | 'created_at'>
+      assignment_messages: Table<AssignmentMessage, 'assignment_id' | 'sender' | 'to_party', 'id' | 'created_at'>
+      message_reviews: Table<MessageReview, 'message_id', 'created_at'>
+      assistant_rules: GeneratedDatabase['public']['Tables']['assistant_rules']
+      whatsapp_ad_clicks: GeneratedDatabase['public']['Tables']['whatsapp_ad_clicks']
+      session_ad_attribution: GeneratedDatabase['public']['Tables']['session_ad_attribution']
+      whatsapp_conversion_settings: GeneratedDatabase['public']['Tables']['whatsapp_conversion_settings']
+      whatsapp_conversion_suppressions: GeneratedDatabase['public']['Tables']['whatsapp_conversion_suppressions']
+      whatsapp_first_paid: GeneratedDatabase['public']['Tables']['whatsapp_first_paid']
+      whatsapp_purchase_outbox: GeneratedDatabase['public']['Tables']['whatsapp_purchase_outbox']
+      exams: Table<Exam, 'student_id' | 'subject_id' | 'kind' | 'exam_date', 'id' | Gen>
+      referrals: Table<Referral, 'referrer_id' | 'referee_id', 'id' | 'created_at'>
+      meta_capi_events: Table<MetaCapiEvent, 'event_id' | 'event_name', 'id' | 'created_at'>
+    }
+    Views: Record<string, never>
+    Functions: {
+      claim_crm_assistant_approval: GeneratedDatabase['public']['Functions']['claim_crm_assistant_approval']
+      current_role_name: { Args: Record<string, never>; Returns: AppRole | null }
+      is_admin: { Args: Record<string, never>; Returns: boolean }
+      shared_session: { Args: { p_token: string }; Returns: (SharePayload & { expires_at: string }) | null }
+      delete_my_account: { Args: Record<string, never>; Returns: undefined }
+      register_push_token: { Args: { p_token: string; p_platform: string; p_lang?: string }; Returns: undefined }
+      unregister_push_token: { Args: { p_token: string }; Returns: undefined }
+      claim_referral_code: { Args: { p_code: string }; Returns: { ok?: boolean; error?: string; already_linked?: boolean; referrer_id?: string } }
+      admin_growth_intelligence: { Args: Record<string, never>; Returns: Record<string, unknown> }
+    }
+    Enums: {
+      app_role: AppRole
+      lead_status: LeadStatus
+      session_status: SessionStatus
+      payment_status: PaymentStatus
+      assignment_kind: AssignmentKind
+      assignment_status: AssignmentStatus
+    }
+    CompositeTypes: Record<string, never>
+  }
+}

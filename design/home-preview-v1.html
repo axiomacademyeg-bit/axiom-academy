@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>أكسيوم أكاديمي: افهم، متحفظش</title>
+<meta name="claude:search" content="A bilingual Arabic-first landing page mockup for an online university tutoring academy in Egypt. Charcoal and lime flat design with subjects, foundation year, how it works, pricing options and a WhatsApp booking card. Tutoring website homepage preview.">
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;700;800&family=Sora:wght@500;600;700&family=Questrial&display=swap" rel="stylesheet" />
+<style>
+  :root{--charcoal:#1C1C1C;--lime:#C6F432;--lime-sh:#93B51E;--paper:#F2F2EC;--white:#fff;--ink:#3A3A38;--stone:#8A8A85;--line:#DADAD2}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Alexandria',sans-serif;background:var(--paper);color:var(--ink);line-height:1.7;font-size:17px}
+  .en{font-family:'Sora',sans-serif;letter-spacing:-.2px}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+  a{color:inherit;text-decoration:none}
+  .btn{display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 28px;border-radius:999px;font-weight:700;font-size:16px;border:0;cursor:pointer;font-family:inherit}
+  .btn-lime{background:var(--lime);color:var(--charcoal)}
+  .btn-dark{background:var(--charcoal);color:var(--paper)}
+  .btn-ghost{border:1.5px solid rgba(242,242,236,.35);color:var(--paper)}
+  .btn:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+  .label{font-family:'Sora';font-size:12px;font-weight:600;letter-spacing:4px;text-transform:uppercase}
+  nav{background:var(--charcoal);color:var(--paper)}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:76px}
+  .logo{display:flex;align-items:center;gap:12px;direction:ltr}
+  .logo svg{width:40px;height:40px}
+  .logo b{font-family:'Sora';font-size:26px;font-weight:700;letter-spacing:-1px;line-height:1}
+  .logo small{display:block;font-family:'Sora';font-size:9px;letter-spacing:5px;color:var(--lime);margin-top:3px}
+  .links{display:flex;gap:30px;font-size:15px;color:#cfcfc8}
+  .hero{background:var(--charcoal);color:var(--paper);padding:70px 0 0;overflow:hidden}
+  .hero .wrap{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:center}
+  .hero .label{color:var(--lime)}
+  .hero h1{font-size:76px;line-height:1.15;font-weight:800;margin:18px 0 10px}
+  .hero h1 em{font-style:normal;background:var(--lime);color:var(--charcoal);padding:0 14px;border-radius:14px}
+  .hero .sub-en{font-family:'Sora';font-size:20px;color:var(--stone);margin-bottom:22px}
+  .hero p.lead{font-size:19px;color:#d8d8d1;max-width:560px}
+  .cta{display:flex;gap:14px;margin:34px 0 0;flex-wrap:wrap}
+  .trust{display:flex;gap:28px;margin:44px 0 60px;color:#bdbdb6;font-size:14px;flex-wrap:wrap}
+  .trust span::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--lime);margin-left:8px}
+  .hero-card{background:#262626;border:1px solid #333;border-radius:28px;padding:28px;margin-bottom:60px}
+  .zoom-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;font-size:13px;color:var(--stone)}
+  .live{background:var(--lime);color:var(--charcoal);font-family:'Sora';font-weight:700;font-size:11px;padding:4px 10px;border-radius:999px;letter-spacing:2px}
+  .board{background:var(--paper);border-radius:18px;padding:22px;color:var(--charcoal)}
+  .board .t,.board .eq{direction:ltr;font-family:'Sora';text-align:left}
+  .board .t{font-size:13px;color:var(--stone);letter-spacing:2px}
+  .board .eq{font-size:30px;font-weight:700;margin:10px 0}
+  .board .eq span{background:var(--lime);padding:0 6px;border-radius:6px}
+  .board .why{font-size:15px;color:var(--ink)}
+  .people{display:flex;gap:12px;margin-top:16px}
+  .p{flex:1;background:#303030;border-radius:14px;height:74px;display:flex;align-items:end;padding:10px;font-size:12px;color:#ccc}
+  section{padding:96px 0}
+  .head{display:flex;justify-content:space-between;align-items:end;margin-bottom:44px;gap:24px}
+  h2{font-size:44px;font-weight:800;color:var(--charcoal);line-height:1.25}
+  .head p{color:var(--ink);max-width:460px}
+  .label.dk{color:var(--lime-sh)}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+  .card{background:var(--white);border:1px solid var(--line);border-radius:24px;padding:28px}
+  .card .ic{width:52px;height:52px;border-radius:16px;background:var(--paper);display:grid;place-items:center;margin-bottom:20px}
+  .card h3{font-size:22px;color:var(--charcoal);font-weight:700}
+  .card .enn{font-family:'Sora';font-size:12px;color:var(--stone);letter-spacing:2px}
+  .card ul{list-style:none;margin-top:16px;font-size:14px;font-family:'Questrial';direction:ltr;text-align:right}
+  .card li{padding:7px 0;border-top:1px solid var(--line)}
+  .found{background:var(--lime);border-radius:32px;padding:56px;display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center;color:var(--charcoal)}
+  .found h2{font-size:48px}
+  .found p{font-size:18px;margin:14px 0 26px}
+  .chips{display:flex;flex-wrap:wrap;gap:10px}
+  .chip{background:var(--charcoal);color:var(--paper);padding:10px 18px;border-radius:999px;font-size:14px}
+  .dark{background:var(--charcoal);color:var(--paper)}
+  .dark h2{color:var(--paper)}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .step{border:1px solid #3a3a38;border-radius:24px;padding:30px}
+  .num{font-family:'Sora';font-size:56px;font-weight:700;color:var(--lime);line-height:1}
+  .step h3{font-size:22px;margin:18px 0 8px}
+  .step p{color:#bdbdb6;font-size:15px}
+  .why-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .vs{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+  .vs .bad{background:transparent}
+  .vs .bad h3{color:var(--stone);text-decoration:line-through}
+  .vs .good{background:var(--charcoal);border-color:var(--charcoal)}
+  .vs .good h3{color:var(--lime)}
+  .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .tag{display:inline-block;font-size:13px;background:var(--paper);border-radius:999px;padding:4px 14px;margin-bottom:14px}
+  .mode.hl{border:2px solid var(--charcoal)}
+  .mode.hl .tag{background:var(--lime);font-weight:700;color:var(--charcoal)}
+  .note{margin-top:22px;font-size:15px;display:flex;gap:16px;align-items:center}
+  .book{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+  form.card{display:grid;gap:14px}
+  input,select{height:52px;border:1px solid var(--line);border-radius:12px;padding:0 16px;font:inherit;font-size:15px;background:var(--paper);color:var(--charcoal)}
+  .wa-card{background:var(--charcoal);color:var(--paper);border-radius:24px;padding:40px;display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+  .wa-card h3{font-size:34px;line-height:1.35}
+  .wa-num{font-family:'Sora';font-size:26px;color:var(--lime);direction:ltr;text-align:right;margin-top:16px}
+  footer{background:#141414;color:var(--stone);padding:40px 0;font-size:14px}
+  footer .wrap{display:flex;justify-content:space-between;align-items:center}
+  .fab{position:fixed;left:24px;bottom:24px;width:60px;height:60px;border-radius:50%;background:var(--lime);display:grid;place-items:center;box-shadow:0 0 0 6px rgba(28,28,28,.9)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="mark" viewBox="0 0 120 120"><clipPath id="a"><rect x="0" y="10" width="120" height="100"/></clipPath><rect x="8" y="10" width="104" height="32" rx="6" fill="#C6F432"/><rect x="20" y="10" width="2.5" height="32" fill="#93B51E"/><rect x="26" y="10" width="2.5" height="32" fill="#93B51E"/><rect x="94" y="10" width="2.5" height="32" fill="#93B51E"/><rect x="100" y="10" width="2.5" height="32" fill="#93B51E"/><rect x="4" y="44" width="104" height="32" rx="6" fill="#C6F432"/><rect x="16" y="44" width="2.5" height="32" fill="#93B51E"/><rect x="22" y="44" width="2.5" height="32" fill="#93B51E"/><rect x="90" y="44" width="2.5" height="32" fill="#93B51E"/><rect x="96" y="44" width="2.5" height="32" fill="#93B51E"/><rect x="11" y="78" width="104" height="32" rx="6" fill="#C6F432"/><rect x="23" y="78" width="2.5" height="32" fill="#93B51E"/><rect x="29" y="78" width="2.5" height="32" fill="#93B51E"/><rect x="97" y="78" width="2.5" height="32" fill="#93B51E"/><rect x="103" y="78" width="2.5" height="32" fill="#93B51E"/><g clip-path="url(#a)"><path d="M60 12 L100 108 H81 L60 58 L39 108 H20 Z" fill="#93B51E" transform="translate(0 3)"/><path d="M60 12 L100 108 H81 L60 58 L39 108 H20 Z" fill="#1C1C1C"/></g><path d="M60 80 L70 108 H50 Z" fill="#C6F432"/></symbol>
+</defs></svg>
+
+<nav><div class="wrap">
+  <a class="logo" href="#"><svg><use href="#mark"/></svg><div><b>axiom</b><small>ACADEMY</small></div></a>
+  <div class="links"><a href="#subjects">المواد</a><a href="#foundation">سنة الفاونديشن</a><a href="#how">إزاي بنشتغل</a><a href="#modes">الأسعار</a><a href="#book">احجز</a><a class="en" href="#">EN</a></div>
+  <a class="btn btn-lime" href="#book">احجز حصتك</a>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <div>
+    <div class="label">Online tutoring · Egyptian universities</div>
+    <h1>افهم،<br><em>متحفظش.</em></h1>
+    <div class="sub-en">Understand it. Don't memorize it.</div>
+    <p class="lead">حصص أونلاين لايف على Zoom لطلاب الجامعات الخاصة والأهلية. هندسة، طب، بيزنس وفاينانس، مع مدرسين بيشرحوا لحد ما الفكرة تقعد في دماغك.</p>
+    <div class="cta"><a class="btn btn-lime" href="#book">احجز أول حصة</a><a class="btn btn-ghost" href="#subjects">شوف المواد</a></div>
+    <div class="trust"><span>لايف على Zoom</span><span>فردي أو جروب صغير</span><span>مدرسين متخصصين في مادتك</span></div>
+  </div>
+  <div class="hero-card">
+    <div class="zoom-top"><span class="live">LIVE</span><span class="en">Thermodynamics · 1-to-1</span></div>
+    <div class="board"><div class="t">FIRST LAW</div><div class="eq">ΔU = <span>Q</span> − W</div><div class="why">مش هنحفظ القانون. هنفهم ليه الطاقة بتتحفظ، وبعدين نطلّعه سوا.</div></div>
+    <div class="people"><div class="p">المدرّس</div><div class="p">إنت</div></div>
+  </div>
+</div></header>
+
+<section id="subjects"><div class="wrap">
+  <div class="head"><div><div class="label dk">Subjects</div><h2>موادك الجامعية،<br>من الأساس.</h2></div><p>بنغطي مواد الكليات العملية في الجامعات الخاصة والأهلية، من أول سنة الفاونديشن لحد التخرج.</p></div>
+  <div class="grid4">
+    <div class="card"><div class="ic"><svg width="26" height="26" fill="none" stroke="#1C1C1C" stroke-width="2"><circle cx="13" cy="13" r="5"/><path d="M13 2v4M13 20v4M2 13h4M20 13h4M5 5l3 3M18 18l3 3M21 5l-3 3M8 18l-3 3"/></svg></div><h3>هندسة</h3><div class="enn">ENGINEERING</div><ul><li>Thermodynamics</li><li>Fluid Mechanics</li><li>Dynamics &amp; Statics</li><li>Calculus &amp; Physics</li></ul></div>
+    <div class="card"><div class="ic"><svg width="26" height="26" fill="none" stroke="#1C1C1C" stroke-width="2"><rect x="3" y="3" width="20" height="20" rx="5"/><path d="M13 8v10M8 13h10"/></svg></div><h3>طب</h3><div class="enn">MEDICINE</div><ul><li>Anatomy</li><li>Physiology</li><li>Biochemistry</li><li>Histology</li></ul></div>
+    <div class="card"><div class="ic"><svg width="26" height="26" fill="none" stroke="#1C1C1C" stroke-width="2"><path d="M3 23h20M6 19V11M12 19V6M18 19v-5"/></svg></div><h3>بيزنس</h3><div class="enn">BUSINESS</div><ul><li>Microeconomics</li><li>Marketing</li><li>Statistics</li><li>Management</li></ul></div>
+    <div class="card"><div class="ic"><svg width="26" height="26" fill="none" stroke="#1C1C1C" stroke-width="2"><circle cx="13" cy="13" r="10"/><path d="M16 9h-4a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4h-4M13 6v2M13 18v2"/></svg></div><h3>فاينانس</h3><div class="enn">FINANCE</div><ul><li>Financial Accounting</li><li>Corporate Finance</li><li>Managerial Accounting</li><li>Investments</li></ul></div>
+  </div>
+</div></section>
+
+<section id="foundation" style="padding-top:0"><div class="wrap"><div class="found">
+  <div><div class="label">Foundation year</div><h2>أول سنة في الجامعة؟<br>ابدأها صح.</h2><p>سنة الفاونديشن هي الأساس اللي كل حاجة بعدها بتتبني عليه. بنساعدك تفهم الـ Math والـ Physics والـ English الأكاديمي من البداية، عشان متتعبش بعدين.</p><a class="btn btn-dark" href="#book">احجز حصة فاونديشن</a></div>
+  <div class="chips"><span class="chip en">Calculus I</span><span class="chip en">Physics</span><span class="chip en">Chemistry</span><span class="chip en">Academic English</span><span class="chip en">Biology</span><span class="chip en">Intro to Business</span><span class="chip">مراجعة قبل الميدترم</span><span class="chip">تحضير للفاينال</span></div>
+</div></div></section>
+
+<section id="how" class="dark"><div class="wrap">
+  <div class="head"><div><div class="label" style="color:var(--lime)">How it works</div><h2>3 خطوات وتبدأ.</h2></div></div>
+  <div class="steps">
+    <div class="step"><div class="num">01</div><h3>قولّنا مادتك</h3><p>ابعتلنا على الواتساب المادة والجامعة والجزء اللي واقف معاك.</p></div>
+    <div class="step"><div class="num">02</div><h3>اختار طريقتك</h3><p>حصة فردية ليك لوحدك، أو جروب صغير مع زمايلك في نفس المادة.</p></div>
+    <div class="step"><div class="num">03</div><h3>لايف على Zoom</h3><p>بتحضر من البيت، والمدرّس بيشرح ويحل معاك لحد ما تفهم.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="head"><div><div class="label dk">Why Axiom</div><h2>ليه أكسيوم؟</h2></div><p>الـ Axiom هي الحقيقة الأساسية اللي كل حاجة بتتبني عليها. وده بالظبط اللي بنعمله معاك.</p></div>
+  <div class="why-grid">
+    <div class="card"><h3>مدرّس فاهم مادتك</h3><p style="margin-top:10px">كل مدرّس متخصص في المادة نفسها، وعارف منهج جامعتك.</p></div>
+    <div class="card"><h3>على قد وقتك</h3><p style="margin-top:10px">إنت اللي بتحدد الميعاد، والحجز والتأكيد بيتم على الواتساب في دقايق.</p></div>
+    <div class="card"><h3>كل حاجة في التطبيق</h3><p style="margin-top:10px">حصصك وملفاتك وملاحظات المدرّس بعد كل حصة في مكان واحد.</p></div>
+  </div>
+  <div class="vs">
+    <div class="card bad"><h3>تحفظ قبل الامتحان بليلة</h3><p style="margin-top:10px;color:var(--stone)">وتنسى كل حاجة أول ما تخرج من اللجنة.</p></div>
+    <div class="card good"><h3>تفهم الفكرة من أساسها</h3><p style="margin-top:10px;color:#cfcfc8">وتعرف تحل أي سؤال، حتى لو جه بشكل جديد.</p></div>
+  </div>
+</div></section>
+
+<section id="modes" style="padding-top:0"><div class="wrap">
+  <div class="head"><div><div class="label dk">Pricing</div><h2>السعر على حسب<br>احتياجك.</h2></div><p>السعر بيختلف حسب عدد الطلبة في الحصة وعدد الحصص. كلّمنا ونعملك الباقة اللي تناسبك.</p></div>
+  <div class="modes">
+    <div class="card mode"><span class="tag">حصة واحدة</span><h3>فردي <bdi dir="ltr">1-to-1</bdi></h3><p style="margin-top:10px">المدرّس ليك لوحدك، وبنمشي على السرعة بتاعتك.</p></div>
+    <div class="card mode hl"><span class="tag">الأكثر طلباً</span><h3>باقة حصص</h3><p style="margin-top:10px">عدد حصص على الترم أو قبل الامتحانات، بسعر أوفر للحصة.</p></div>
+    <div class="card mode"><span class="tag">جروب صغير</span><h3>مع زمايلك</h3><p style="margin-top:10px">ذاكروا سوا نفس المادة، والسعر بيتقسم عليكم.</p></div>
+  </div>
+  <div class="note"><a class="btn btn-dark" href="#book">اسأل على السعر</a><span>بنرد على الواتساب في دقايق.</span></div>
+</div></section>
+
+<section id="book" style="padding-top:0"><div class="wrap"><div class="book">
+  <div class="wa-card"><div><div class="label" style="color:var(--lime)">Book a session</div><h3 style="margin-top:14px">احجز حصتك<br>على الواتساب.</h3><div class="wa-num">+20 110 035 9496</div></div><a class="btn btn-lime" href="https://wa.me/201100359496" style="align-self:flex-start">ابعتلنا على الواتساب</a></div>
+  <form class="card" onsubmit="return false"><h3>أو سيب بياناتك ونكلّمك</h3><input placeholder="الاسم"><input placeholder="الجامعة"><input placeholder="المادة"><select><option>فردي <bdi dir="ltr">1-to-1</bdi></option><option>جروب صغير</option></select><input placeholder="رقم الموبايل"><button class="btn btn-lime" style="justify-content:center">ابعت</button></form>
+</div></div></section>
+
+<footer><div class="wrap"><a class="logo" href="#"><svg style="width:30px;height:30px"><use href="#mark"/></svg><div><b style="font-size:20px;color:var(--paper)">axiom</b><small>ACADEMY</small></div></a><span>© 2026 أكسيوم أكاديمي · axiomacademyeg.com</span></div></footer>
+<a class="fab" href="https://wa.me/201100359496" aria-label="واتساب"><svg width="28" height="28" viewBox="0 0 24 24" fill="#1C1C1C"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg></a>
+</body>
+</html>

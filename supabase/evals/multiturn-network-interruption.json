@@ -1,0 +1,12 @@
+[
+  {
+    "run": "multiturn-selected-holdout-results.json",
+    "requests_failed_before_provider": 8,
+    "error_example": "TypeError: error sending request for url (https://YOUR_SUPABASE_REF.supabase.co/functions/v1/assistant-evaluation): client error (Connect): dns error: failed to lookup address information: nodename nor servname provided, or not known"
+  },
+  {
+    "run": "multiturn-selected-regression-results.json",
+    "requests_failed_before_provider": 30,
+    "error_example": "TypeError: error sending request for url (https://YOUR_SUPABASE_REF.supabase.co/functions/v1/assistant-evaluation): client error (Connect): dns error: failed to lookup address information: nodename nor servname provided, or not known"
+  }
+]

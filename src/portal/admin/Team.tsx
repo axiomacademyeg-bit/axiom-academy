@@ -1,0 +1,182 @@
+import { useState, type FormEvent } from 'react'
+import { Brain, Pencil, Trash2, UserPlus } from 'lucide-react'
+import { supabase } from '../../lib/supabase'
+import { useAuth } from '../../lib/auth'
+import type { AppRole, Profile } from '../../lib/database.types'
+import { useCrm, useS } from './data'
+import { Avatar, Drawer, Empty, Field, PageHeader, Panel, Pill } from './ui'
+import PhoneField from './PhoneField'
+import TutorMemory from './TutorMemory'
+
+const ROLES: AppRole[] = ['student', 'tutor', 'admin']
+// Where tutors usually are; the browser's own zone is offered first.
+const ZONES = ['Africa/Cairo', 'Asia/Qatar', 'Asia/Riyadh', 'Asia/Dubai', 'Asia/Kuwait', 'Asia/Bahrain', 'Asia/Muscat', 'Asia/Amman', 'Asia/Beirut', 'Europe/London', 'Europe/Istanbul', 'Asia/Karachi', 'Asia/Kolkata', 'America/New_York']
+
+export default function Team() {
+  const { s, t, status, fmtDate } = useS()
+  const { profile } = useAuth()
+  const { data, run } = useCrm()
+  const [email, setEmail] = useState('')
+  const [role, setRole] = useState<AppRole>('tutor')
+  const [error, setError] = useState(false)
+
+  const [tut, setTut] = useState({ full_name: '', email: '', phone: '', timezone: 'Africa/Cairo' })
+  const [tutMsg, setTutMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [tutBusy, setTutBusy] = useState(false)
+  const [tutKey, setTutKey] = useState(0)          // remount the phone picker after a successful add
+  const addTutor = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!tut.email.trim() && !tut.phone.trim()) { setTutMsg({ ok: false, text: s.tutorContactRequired }); return }
+    setTutBusy(true); setTutMsg(null)
+    let failed = ''
+    const ok = await run(async () => {
+      const { data: res, error } = await supabase.functions.invoke<{ promoted: boolean; error?: string }>('add-tutor', { body: tut })
+      failed = error ? ((await (error as { context?: Response }).context?.json?.().catch(() => null))?.error ?? 'error') : ''
+      return { error, res }
+    })
+    setTutBusy(false)
+    if (ok) { setTutMsg({ ok: true, text: s.tutorAdded }); setTut({ full_name: '', email: '', phone: '', timezone: tut.timezone }); setTutKey((k) => k + 1) }
+    else setTutMsg({ ok: false, text: failed === 'already_admin' ? s.tutorIsAdmin : failed === 'invalid_email' ? s.tutorBadEmail : failed === 'contact_required' ? s.tutorContactRequired : failed === 'invalid_phone' ? s.tutorBadPhone : t.errGeneric })
+  }
+
+  const [memoryFor, setMemoryFor] = useState<Profile | null>(null)
+  const [editing, setEditing] = useState<{ id: string; full_name: string; phone: string; timezone: string } | null>(null)
+  const [editError, setEditError] = useState(false)
+  const saveTutor = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!editing) return
+    const { id, full_name, phone, timezone } = editing
+    const ok = await run(() => supabase.from('profiles').update({ full_name: full_name.trim(), phone: phone || null, timezone }).eq('id', id))
+    setEditError(!ok)
+    if (ok) setEditing(null)
+  }
+  const [removing, setRemoving] = useState<string | null>(null)
+  const removeTutor = async (id: string) => {
+    await run(() => supabase.functions.invoke('remove-tutor', { body: { id } }))
+    setRemoving(null)
+  }
+
+  const staff = data.profiles.filter((p) => p.role !== 'student')
+  const pending = data.invites.filter((i) => !i.accepted_at)
+
+  const invite = async (e: FormEvent) => {
+    e.preventDefault()
+    const ok = await run(() => supabase.from('staff_invites').insert({ email: email.trim().toLowerCase(), role }))
+    setError(!ok)
+    if (ok) setEmail('')
+  }
+
+  return (
+    <>
+      <PageHeader title={s.team} />
+
+      <Panel title={s.addTutor}>
+        <form onSubmit={addTutor} className="form-grid">
+          <Field label={s.fullName}><input required dir="auto" maxLength={120} value={tut.full_name} onChange={(e) => setTut({ ...tut, full_name: e.target.value })} /></Field>
+          <Field label={s.whatsapp}><PhoneField key={tutKey} label={s.whatsapp} value={tut.phone} onChange={(v) => setTut({ ...tut, phone: v })} /></Field>
+          <Field label={s.tutorEmailOptional}><input type="email" dir="ltr" value={tut.email} onChange={(e) => setTut({ ...tut, email: e.target.value })} placeholder="name@example.com" /></Field>
+          <Field label={s.timezone}>
+            <select value={tut.timezone} onChange={(e) => setTut({ ...tut, timezone: e.target.value })}>
+              {ZONES.map((z) => <option key={z} value={z}>{z.split('/')[1].replace('_', ' ')}</option>)}
+            </select>
+          </Field>
+          <div className="form-actions full">
+            {tutMsg && <span className={tutMsg.ok ? 'saved' : 'red'} role="status">{tutMsg.text}</span>}
+            <button className="btn primary" disabled={tutBusy}><UserPlus size={15} /> {s.addTutorBtn}</button>
+          </div>
+        </form>
+        <p className="hint">{s.addTutorHint}</p>
+      </Panel>
+
+      <Panel title={s.inviteTitle}>
+        <form onSubmit={invite} className="inline-form">
+          <Field label={s.email}><input type="email" required dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" /></Field>
+          <Field label={s.role}>
+            <select value={role} onChange={(e) => setRole(e.target.value as AppRole)}>
+              <option value="tutor">{status('tutor')}</option><option value="admin">{status('admin')}</option>
+            </select>
+          </Field>
+          <button className="btn primary">{s.invite}</button>
+        </form>
+        <p className="hint">{s.inviteHint}</p>
+        {error && <p className="hint red" role="alert">{t.errGeneric}</p>}
+        {pending.length > 0 && (
+          <ul className="rows compact" style={{ marginTop: 12 }}>
+            {pending.map((i) => (
+              <li key={i.id}>
+                <div className="grow"><b dir="ltr">{i.email}</b><small>{status(i.role)} · {fmtDate(i.created_at)}</small></div>
+                <Pill value="pending" label={s.pending} />
+                <button className="icon" aria-label={s.delete} onClick={() => run(() => supabase.from('staff_invites').delete().eq('id', i.id))}><Trash2 size={15} /></button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      <Panel title={s.members} flush>
+        {staff.length === 0 ? <Empty>{s.nothing}</Empty> : (
+          <ul className="rows">
+            {staff.map((p) => (
+              <li key={p.id}>
+                <Avatar name={p.full_name || p.email || '?'} />
+                <div className="grow"><b dir="auto">{p.full_name || '—'}</b><small dir="ltr">{p.email || s.tutorNoEmail}</small></div>
+                <PhoneField label={s.whatsapp} value={p.phone ?? ''}
+                  onBlur={(v) => v !== (p.phone ?? '') && run(() => supabase.from('profiles').update({ phone: v || null }).eq('id', p.id))} />
+                <WaLink p={p} />
+                {p.role === 'tutor' && <button className="icon" aria-label={s.editTutor} title={s.editTutor} onClick={() => { setEditError(false); setEditing({ id: p.id, full_name: p.full_name ?? '', phone: p.phone ?? '', timezone: p.timezone ?? 'Africa/Cairo' }) }}><Pencil size={15} /></button>}
+                {p.role === 'tutor' && <button className="icon" aria-label={s.memory} title={s.memory} onClick={() => setMemoryFor(p)}><Brain size={15} /></button>}
+                {p.role === 'tutor' && (removing === p.id
+                  ? <span className="confirm-inline">
+                      <button className="btn sm danger" onClick={() => removeTutor(p.id)}>{s.removeConfirm}</button>
+                      <button className="btn sm" onClick={() => setRemoving(null)}>{s.cancel}</button>
+                    </span>
+                  : <button className="icon" aria-label={s.removeTutor} title={s.removeTutor} onClick={() => setRemoving(p.id)}><Trash2 size={15} /></button>)}
+                <select className="role-select" value={p.role} disabled={p.id === profile?.id} aria-label={s.role}
+                  onChange={(e) => run(() => supabase.from('profiles').update({ role: e.target.value as AppRole }).eq('id', p.id))}>
+                  {ROLES.map((r) => <option key={r} value={r}>{status(r)}</option>)}
+                </select>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      <Drawer open={Boolean(editing)} title={s.editTutor} subtitle={editing?.full_name} onClose={() => setEditing(null)}>
+        {editing && (
+          <form onSubmit={saveTutor} className="form-grid">
+            <Field label={s.fullName}><input required dir="auto" maxLength={120} value={editing.full_name} onChange={(e) => setEditing({ ...editing, full_name: e.target.value })} /></Field>
+            <Field label={s.whatsapp}><PhoneField key={editing.id} label={s.whatsapp} value={editing.phone} onChange={(v) => setEditing({ ...editing, phone: v })} /></Field>
+            <Field label={s.timezone}>
+              <select value={editing.timezone} onChange={(e) => setEditing({ ...editing, timezone: e.target.value })}>
+                {[...new Set([editing.timezone, ...ZONES])].map((z) => <option key={z} value={z}>{(z.split('/')[1] ?? z).replace('_', ' ')}</option>)}
+              </select>
+            </Field>
+            <div className="form-actions full">
+              {editError && <span className="red" role="alert">{t.errGeneric}</span>}
+              <button className="btn primary">{s.save}</button>
+            </div>
+          </form>
+        )}
+      </Drawer>
+
+      <Drawer open={Boolean(memoryFor)}title={s.memory} subtitle={memoryFor?.full_name} onClose={() => setMemoryFor(null)}>
+        {memoryFor && <TutorMemory key={memoryFor.id} tutorId={memoryFor.id} />}
+      </Drawer>
+    </>
+  )
+}
+
+/** WhatsApp usernames hide the phone number: the person sends a one-time code so their messages are recognised. */
+function WaLink({ p }: { p: Profile }) {
+  const { s } = useS()
+  const { run } = useCrm()
+  const [now] = useState(() => Date.now())
+  const fresh = p.wa_link_code && p.wa_link_code_at && Date.parse(p.wa_link_code_at) > now - 24 * 3600e3
+  const make = () => run(() => supabase.from('profiles').update({
+    wa_link_code: String(Math.floor(100000 + Math.random() * 900000)), wa_link_code_at: new Date().toISOString(),
+  }).eq('id', p.id))
+  if (p.wa_user_id && !fresh) return <span className="tag" title={s.waLinkedHint}>✓ {s.waLinked}</span>
+  return fresh
+    ? <span className="wa-code" dir="ltr">{s.waSend} <b>LINK {p.wa_link_code}</b> → +20 127 212 2235</span>
+    : <button className="btn sm" disabled={!p.phone} title={p.phone ? s.waLinkHint : s.noPhone} onClick={make}>{s.waLink}</button>
+}

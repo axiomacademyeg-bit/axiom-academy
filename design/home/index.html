@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Axiom Academy home</title>
+<meta name="claude:search" content="A dark homepage mockup for an online university tutoring academy, in English with a full Arabic version. A full-bleed photo of handwritten calculus notes behind a large headline, a book-style index of faculties and courses, one evening's session as a timeline, a foundation-year band, two lesson formats, questions and a WhatsApp booking form. Charcoal with lime and a stacked-books logo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,600..800,100&family=Sora:wght@400;500;600;700&family=Questrial&family=Alexandria:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1C1C1C;--bg2:#232322;--lime:#C6F432;--paper:#F2F2EC;--mute:#A9A9A2;--dim:#7A7A74;--rule:#353533}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{background:var(--bg);color:var(--paper);font:17px/1.65 Questrial,system-ui,sans-serif;overflow-x:clip}
+html[lang=ar] body{font-family:Alexandria,sans-serif;font-weight:300;font-size:16.5px;line-height:1.9}
+html[lang=en] .ar,html[lang=ar] .en{display:none!important}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+p{color:var(--mute);max-width:58ch}
+.w{max-width:1280px;margin-inline:auto;padding-inline:max(5vw,16px)}
+.serif{font-family:Fraunces,Georgia,serif;font-variation-settings:"SOFT" 100;font-weight:700;letter-spacing:-.03em}
+html[lang=ar] .serif{font-family:Alexandria,sans-serif;font-weight:700;letter-spacing:0}
+.btn{display:inline-flex;align-items:center;gap:12px;min-height:52px;padding:0 26px;border-radius:999px;font:600 15px Sora,sans-serif;transition:background .2s,transform .2s}
+html[lang=ar] .btn{font-family:Alexandria;font-weight:500}
+.btn:active{transform:scale(.97)}
+.lb{background:var(--lime);color:var(--bg)}.lb:hover{background:#d4fb55}
+:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+html[lang=ar] .flip{transform:scaleX(-1)}
+
+.ed{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,9fr);gap:24px clamp(24px,4vw,64px)}
+.mg{font:500 13px/1.4 Sora,sans-serif;color:var(--dim);padding-top:12px;border-top:1px solid var(--rule);align-self:start}
+html[lang=ar] .mg{font-family:Alexandria}
+.mg b{display:block;color:var(--lime);font-weight:600;margin-bottom:2px}
+.sec{padding-block:clamp(72px,9vw,128px)}
+.h2{font-size:clamp(34px,4.4vw,60px);line-height:1.04}
+html[lang=ar] .h2{line-height:1.35}
+
+.lk{display:flex;align-items:center;gap:12px}
+.lk svg{width:38px;height:38px;flex:none}
+.lk b{display:block;font:600 24px/1 Sora,sans-serif;letter-spacing:-.05em}
+.lk small{display:block;font:500 8.5px/1 Sora,sans-serif;letter-spacing:.44em;color:var(--mute);margin-top:5px}
+
+nav{position:absolute;top:0;inset-inline:0;z-index:5}
+nav .w{height:84px;display:flex;align-items:center;gap:32px}
+.nl{display:flex;gap:30px;margin-inline-start:auto;font:500 14px Sora,sans-serif;color:#d6d6cf}
+html[lang=ar] .nl{font-family:Alexandria}
+.nl a:hover{color:var(--lime)}
+.lang{min-height:40px;padding:0 4px;font:500 14px Alexandria,Sora,sans-serif;color:#d6d6cf;border-bottom:1px solid #6f6f6a}
+.lang:hover{color:var(--lime);border-color:var(--lime)}
+nav .btn{min-height:42px;padding:0 20px}
+
+.hero{position:relative;min-height:min(100dvh,920px);display:flex;align-items:flex-end;isolation:isolate}
+.hero>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 60%;z-index:-2}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(28,28,28,.8) 0,rgba(28,28,28,.35) 28%,rgba(28,28,28,.6) 62%,#1C1C1C 100%)}
+.hero .w{width:100%;padding-bottom:clamp(40px,6vw,80px);display:grid;grid-template-columns:minmax(0,9fr) minmax(0,3.4fr);gap:32px;align-items:end}
+.hero h1{font-size:clamp(50px,6.6vw,112px);line-height:.92}
+.hero h1 span{color:var(--lime)}
+html[lang=ar] .hero h1{font-size:clamp(48px,7vw,104px);line-height:1.2}
+.hside p{color:#dcdcd5;font-size:18px}
+html[lang=ar] .hside p{font-size:16.5px}
+.hside .btn{margin-top:26px}
+.strip{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.strip .w{display:flex;flex-wrap:wrap;gap:10px 48px;padding-block:22px;font:500 14px Sora,sans-serif;color:var(--mute)}
+html[lang=ar] .strip .w{font-family:Alexandria}
+.strip b{color:var(--paper);font-weight:600}
+
+.idx{border-top:1px solid var(--rule);margin-top:48px}
+.fac{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:12px 40px;padding:34px 0;border-bottom:1px solid var(--rule)}
+.fac h3{font-size:clamp(30px,3.6vw,50px);line-height:1;transition:color .25s}
+html[lang=ar] .fac h3{line-height:1.3}
+.fac h3 sup{font:500 13px Sora,sans-serif;color:var(--dim);margin-inline-start:10px;vertical-align:top;letter-spacing:0}
+.fac .cl{overflow-wrap:anywhere;color:var(--mute);font-size:16px;line-height:1.9}
+.fac .cl i{font-style:normal;color:var(--dim);padding-inline:8px}
+.fac:hover h3{color:var(--lime)}
+.idxn{margin-top:28px;font-size:15px}
+.idxn a{color:var(--lime);border-bottom:1px solid currentColor}
+
+.ev{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,80px);align-items:center}
+.ev img{width:100%;height:clamp(360px,42vw,560px);object-fit:cover;border-radius:20px}
+.tline{margin-top:36px;display:grid}
+.tl{display:grid;grid-template-columns:86px minmax(0,1fr);gap:20px;padding:18px 0;border-top:1px solid var(--rule)}
+.tl time{font:600 15px Sora,sans-serif;color:var(--lime)}
+html[lang=ar] .tl time{font-family:Alexandria}
+.tl b{display:block;font:600 17px Sora,sans-serif;color:var(--paper)}
+html[lang=ar] .tl b{font-family:Alexandria;font-weight:500}
+.tl span{font-size:15px;color:var(--mute)}
+
+.fy{background:var(--lime);color:var(--bg)}
+.fy .mg{color:#40501a;border-color:rgba(28,28,28,.25)}.fy .mg b{color:var(--bg)}
+.fy p{color:#2d3410}
+.fy .h2{color:var(--bg)}
+.fyc{display:flex;flex-wrap:wrap;margin-top:40px;border-top:1.5px solid var(--bg)}
+.fyc div{flex:1 1 140px;padding-block:20px 16px;padding-inline-end:20px;border-bottom:1px solid rgba(28,28,28,.2)}
+.fyc b{display:block;font:600 18px Sora,sans-serif}
+html[lang=ar] .fyc b{font-family:Alexandria;font-weight:700}
+.fyc span{font-size:14px;color:#3d4716}
+
+.fmt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-top:1px solid var(--rule)}
+.fo{padding:36px 0 8px}
+.fo:first-child{padding-inline-end:clamp(24px,4vw,56px)}
+.fo+.fo{border-inline-start:1px solid var(--rule);padding-inline-start:clamp(24px,4vw,56px)}
+.fo h3{font-size:clamp(28px,3vw,40px)}
+.fo p{margin-top:12px}
+.fo dl{margin-top:26px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 24px;font-size:15px}
+.fo dt{color:var(--dim);font:13px Sora,sans-serif;padding-top:2px}
+html[lang=ar] .fo dt{font-family:Alexandria}
+.fo dd{color:var(--paper)}
+.price{margin-top:44px;display:flex;flex-wrap:wrap;align-items:center;gap:18px 40px;padding:26px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.price p{color:var(--paper);font-size:18px;flex:1 1 360px}
+
+details{border-top:1px solid var(--rule)}
+details:last-child{border-bottom:1px solid var(--rule)}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:24px;padding:24px 0;font:500 19px Sora,sans-serif;color:var(--paper)}
+html[lang=ar] summary{font-family:Alexandria}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";flex:none;width:12px;height:12px;margin-top:6px;border-right:1.5px solid var(--lime);border-bottom:1.5px solid var(--lime);transform:rotate(45deg);transition:transform .25s}
+details[open] summary::after{transform:rotate(225deg)}
+details p{padding-bottom:26px}
+
+.bk{background:var(--bg2);padding-bottom:0}
+.bkg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,5vw,80px);align-items:start}
+.bk .h2{font-size:clamp(40px,5.2vw,72px)}
+.wa{display:inline-block;margin-top:34px;padding-bottom:8px;border-bottom:2px solid var(--lime)}
+.wa b{display:block;font:600 clamp(24px,2.6vw,34px) Sora,sans-serif;direction:ltr;unicode-bidi:isolate;color:var(--paper)}
+.wa small{display:block;font-size:13px;color:var(--mute)}
+form{display:grid;gap:22px}
+.fl{display:grid;gap:4px}
+label,.lg{font:500 13px Sora,sans-serif;color:var(--mute)}
+html[lang=ar] label,html[lang=ar] .lg{font-family:Alexandria}
+input{font:inherit;font-size:17px;min-height:50px;padding:0;border:0;border-bottom:1.5px solid #4a4a46;background:transparent;color:var(--paper);width:100%;border-radius:0}
+input::placeholder{color:#686862}
+input:focus{outline:0;border-color:var(--lime)}
+html[lang=ar] #ph{text-align:right}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+.seg{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;position:relative}
+.seg input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.seg label{min-height:44px;padding:0 20px;display:grid;place-items:center;border-radius:999px;box-shadow:inset 0 0 0 1px #4a4a46;cursor:pointer;font-size:14px;color:var(--paper)}
+.seg input:checked+label{background:var(--paper);color:var(--bg);box-shadow:none}
+.seg input:focus-visible+label{outline:2px solid var(--lime);outline-offset:2px}
+form .btn{justify-self:start;margin-top:6px}
+.err{display:none;font-size:13px;color:#ff9c8a}
+.bad .err{display:block}.bad input{border-color:#ff9c8a}
+.ok{display:none;color:var(--lime);font-size:15px}
+form.sent .ok{display:block}
+
+footer .w{display:flex;flex-wrap:wrap;align-items:center;gap:18px 40px;padding-block:34px;font-size:14px;color:var(--dim);border-top:1px solid var(--rule);margin-top:clamp(64px,8vw,112px)}
+footer .fr{margin-inline-start:auto;display:flex;gap:26px}
+footer a:hover{color:var(--lime)}
+.fab{position:fixed;bottom:20px;inset-inline-end:20px;width:56px;height:56px;border-radius:50%;background:var(--lime);display:grid;place-items:center;z-index:8;box-shadow:0 12px 30px -10px #000}
+
+@media(max-width:960px){
+  .nl{display:none}.lang{margin-inline-start:auto}
+  .ed,.hero .w,.ev,.bkg{grid-template-columns:minmax(0,1fr)}
+  .mg{max-width:260px}
+  .fac{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:640px){
+  nav .btn{display:none}
+  .lk svg{width:32px;height:32px}.lk b{font-size:21px}
+  .hero{min-height:88dvh}
+  .fmt,.two{grid-template-columns:minmax(0,1fr)}
+  .fo:first-child{padding-inline-end:0}
+  .fo+.fo{border-inline-start:0;padding-inline-start:0;border-top:1px solid var(--rule)}
+  .tl{grid-template-columns:70px minmax(0,1fr);gap:14px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<clipPath id="mc"><rect x="0" y="10" width="120" height="100"/></clipPath>
+<symbol id="mark" viewBox="0 0 120 120">
+<g fill="#C6F432"><rect x="8" y="10" width="104" height="32" rx="6"/><rect x="4" y="44" width="104" height="32" rx="6"/><rect x="11" y="78" width="104" height="32" rx="6"/></g>
+<g fill="#93B51E"><rect x="20" y="10" width="2.5" height="32"/><rect x="26" y="10" width="2.5" height="32"/><rect x="94" y="10" width="2.5" height="32"/><rect x="100" y="10" width="2.5" height="32"/><rect x="16" y="44" width="2.5" height="32"/><rect x="22" y="44" width="2.5" height="32"/><rect x="90" y="44" width="2.5" height="32"/><rect x="96" y="44" width="2.5" height="32"/><rect x="23" y="78" width="2.5" height="32"/><rect x="29" y="78" width="2.5" height="32"/><rect x="97" y="78" width="2.5" height="32"/><rect x="103" y="78" width="2.5" height="32"/></g>
+<g clip-path="url(#mc)"><path d="M60 12 L100 108 H81 L60 58 L39 108 H20 Z" fill="#93B51E" transform="translate(0 3)"/><path d="M60 12 L100 108 H81 L60 58 L39 108 H20 Z" style="fill:var(--cut,#1C1C1C)"/></g>
+<path d="M60 80 L70 108 H50 Z" fill="#C6F432"/>
+</symbol></defs></svg>
+
+<nav><div class="w">
+  <a class="lk" href="#" aria-label="Axiom Academy" style="--cut:#262625"><svg><use href="#mark"/></svg><span><b>axiom</b><small>ACADEMY</small></span></a>
+  <div class="nl">
+    <a href="#courses"><span class="en">Courses</span><span class="ar">المقررات</span></a>
+    <a href="#session"><span class="en">A session</span><span class="ar">الحصة</span></a>
+    <a href="#foundation"><span class="en">Foundation year</span><span class="ar">السنة التأسيسية</span></a>
+    <a href="#formats"><span class="en">Formats</span><span class="ar">أنظمة الحصص</span></a>
+    <a href="#faq"><span class="en">FAQ</span><span class="ar">الأسئلة</span></a>
+  </div>
+  <button class="lang" id="lang" type="button"><span class="en">العربية</span><span class="ar">English</span></button>
+  <a class="btn lb" href="#book"><span class="en">Book a session</span><span class="ar">احجز حصتك</span></a>
+</div></nav>
+
+<header class="hero">
+  <img src="img/desk.jpg" alt="Handwritten calculus notes, an exam paper and a calculator on a desk at night" width="2000" height="1333">
+  <div class="w">
+    <h1 class="serif en">Understand it.<br><span>Don't memorize it.</span></h1>
+    <h1 class="serif ar">افهمها،<br><span>ولا تحفظها.</span></h1>
+    <div class="hside">
+      <p class="en">Live university tutoring on Zoom, one-to-one or in small groups, taught from your own course slides.</p>
+      <p class="ar">دروس جامعية مباشرة عبر Zoom، فردية أو في مجموعات صغيرة، تُشرح من محاضرات مقررك نفسها.</p>
+      <a class="btn lb" href="https://wa.me/201100359496"><span class="en">Book on WhatsApp</span><span class="ar">احجز عبر واتساب</span><svg class="flip" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+    </div>
+  </div>
+</header>
+
+<div class="strip"><div class="w">
+  <span class="en"><b>Engineering</b> · <b>Medicine</b> · <b>Business</b> · <b>Finance</b></span>
+  <span class="ar"><b>الهندسة</b> · <b>الطب</b> · <b>إدارة الأعمال</b> · <b>المالية</b></span>
+  <span class="en">Private and national universities in Egypt</span><span class="ar">الجامعات الخاصة والأهلية في مصر</span>
+  <span class="en">Every session recorded, with written notes</span><span class="ar">كل حصة مسجّلة ومعها ملاحظات مكتوبة</span>
+</div></div>
+
+<section class="sec" id="courses"><div class="w ed">
+  <div class="mg"><b class="en">Courses</b><b class="ar">المقررات</b><span class="en">Four faculties</span><span class="ar">أربع كليات</span></div>
+  <div>
+    <h2 class="serif h2 en">If it's on your timetable, we teach it.</h2>
+    <h2 class="serif h2 ar">إن كان المقرر في جدولك، فنحن ندرّسه.</h2>
+    <div class="idx" id="idx"></div>
+    <p class="idxn en">Can't find your course? <a href="https://wa.me/201100359496">Send us the course code</a> and we'll match a tutor.</p>
+    <p class="idxn ar">لم تجد مقررك؟ <a href="https://wa.me/201100359496">أرسل إلينا كود المقرر</a> وسنختار لك المعلم المناسب.</p>
+  </div>
+</div></section>
+
+<section class="sec" id="session" style="padding-top:0"><div class="w ed">
+  <div class="mg"><b class="en">A session</b><b class="ar">الحصة</b><span class="en">What one evening looks like</span><span class="ar">كيف تبدو أمسية دراسية</span></div>
+  <div class="ev">
+    <div>
+      <h2 class="serif h2 en">Your slides, your pace, one hour.</h2>
+      <h2 class="serif h2 ar">محاضراتك، بسرعتك، في ساعة واحدة.</h2>
+      <div class="tline" id="tline"></div>
+    </div>
+    <img src="img/study.jpg" alt="A student in a live online session at a desk with two screens" width="1200" height="800" loading="lazy">
+  </div>
+</div></section>
+
+<section class="sec fy" id="foundation"><div class="w ed">
+  <div class="mg"><b class="en">Foundation year</b><b class="ar">السنة التأسيسية</b><span class="en">Where it starts</span><span class="ar">حيث تبدأ الرحلة</span></div>
+  <div>
+    <h2 class="serif h2 en">Build the first year properly and everything after it gets lighter.</h2>
+    <h2 class="serif h2 ar">ابنِ السنة الأولى بإتقان، يخفّ عليك كل ما بعدها.</h2>
+    <p class="en" style="margin-top:20px">Most students start memorizing in foundation year just to pass. We go back to the basics with you, so the courses of your major make sense when they arrive.</p>
+    <p class="ar" style="margin-top:20px">يبدأ كثير من الطلاب الحفظ في السنة التأسيسية لمجرد النجاح. نعود معك إلى الأساسيات، حتى تكون مقررات تخصصك مفهومة حين تصل إليها.</p>
+    <div class="fyc" id="fyc"></div>
+  </div>
+</div></section>
+
+<section class="sec" id="formats"><div class="w ed">
+  <div class="mg"><b class="en">Formats</b><b class="ar">أنظمة الحصص</b><span class="en">Two ways to study</span><span class="ar">طريقتان للدراسة</span></div>
+  <div>
+    <h2 class="serif h2 en" style="margin-bottom:44px">Alone with a tutor, or with your classmates.</h2>
+    <h2 class="serif h2 ar" style="margin-bottom:44px">وحدك مع المعلم، أو مع زملائك.</h2>
+    <div class="fmt">
+      <div class="fo">
+        <h3 class="serif en">One-to-one</h3><h3 class="serif ar">حصص فردية</h3>
+        <p class="en">The whole hour is yours. The tutor starts from where you're stuck.</p>
+        <p class="ar">الساعة كلها لك، ويبدأ المعلم من النقطة التي تتعثر عندها.</p>
+        <dl class="en"><dt>Pace</dt><dd>Set by you</dd><dt>Times</dt><dd>Around your timetable</dd><dt>Best for</dt><dd>Catching up fast, aiming high</dd></dl>
+        <dl class="ar"><dt>السرعة</dt><dd>تحددها أنت</dd><dt>المواعيد</dt><dd>وفق جدولك الجامعي</dd><dt>الأنسب لـ</dt><dd>التعويض السريع والدرجات العليا</dd></dl>
+      </div>
+      <div class="fo">
+        <h3 class="serif en">Small group</h3><h3 class="serif ar">مجموعة صغيرة</h3>
+        <p class="en">You and classmates on the same course, with the same tutor.</p>
+        <p class="ar">أنت وزملاؤك في المقرر نفسه، مع المعلم نفسه.</p>
+        <dl class="en"><dt>Group</dt><dd>Same university, same course</dd><dt>Cost</dt><dd>Lower per student</dd><dt>Best for</dt><dd>Weekly study before midterms and finals</dd></dl>
+        <dl class="ar"><dt>المجموعة</dt><dd>الجامعة نفسها والمقرر نفسه</dd><dt>التكلفة</dt><dd>أقل لكل طالب</dd><dt>الأنسب لـ</dt><dd>المذاكرة الأسبوعية قبل الميدترم والفاينال</dd></dl>
+      </div>
+    </div>
+    <div class="price">
+      <p class="en">There's no fixed price list. The fee depends on how many students and how many sessions, so we quote every plan.</p>
+      <p class="ar">لا توجد قائمة أسعار ثابتة؛ فالرسوم تعتمد على عدد الطلاب وعدد الحصص، لذلك نقدّم عرض سعر لكل خطة.</p>
+      <a class="btn lb" href="https://wa.me/201100359496"><span class="en">Ask for a quote</span><span class="ar">اطلب عرض سعر</span></a>
+    </div>
+  </div>
+</div></section>
+
+<section class="sec" id="faq" style="padding-top:0"><div class="w ed">
+  <div class="mg"><b class="en">Questions</b><b class="ar">الأسئلة</b><span class="en">Before you book</span><span class="ar">قبل أن تحجز</span></div>
+  <div id="fq"></div>
+</div></section>
+
+<section class="sec bk" id="book"><div class="w ed">
+  <div class="mg"><b class="en">Book</b><b class="ar">الحجز</b><span class="en">We reply on WhatsApp</span><span class="ar">نرد عبر واتساب</span></div>
+  <div class="bkg">
+    <div>
+      <h2 class="serif h2 en">Tell us the course. We'll find the tutor.</h2>
+      <h2 class="serif h2 ar">أخبرنا بالمقرر، ونحن نختار المعلم.</h2>
+      <a class="wa" href="https://wa.me/201100359496"><small class="en">WhatsApp</small><small class="ar">واتساب</small><b>+20 110 035 9496</b></a>
+    </div>
+    <form id="f" novalidate>
+      <div class="fl" id="nmw"><label for="nm"><span class="en">Full name</span><span class="ar">الاسم بالكامل</span></label><input id="nm" autocomplete="name"><span class="err"><span class="en">Please enter your name.</span><span class="ar">يُرجى إدخال اسمك.</span></span></div>
+      <div class="two">
+        <div class="fl"><label for="un"><span class="en">University</span><span class="ar">الجامعة</span></label><input id="un"></div>
+        <div class="fl"><label for="co"><span class="en">Course</span><span class="ar">المقرر</span></label><input id="co"></div>
+      </div>
+      <div class="fl"><span class="lg"><span class="en">Format</span><span class="ar">نظام الحصص</span></span>
+        <div class="seg"><input type="radio" name="fmt" id="f1" checked><label for="f1"><span class="en">One-to-one</span><span class="ar">فردي</span></label><input type="radio" name="fmt" id="f2"><label for="f2"><span class="en">Small group</span><span class="ar">مجموعة صغيرة</span></label></div>
+      </div>
+      <div class="fl" id="phw"><label for="ph"><span class="en">WhatsApp number</span><span class="ar">رقم واتساب</span></label><input id="ph" type="tel" dir="ltr" placeholder="+20 1XX XXX XXXX" autocomplete="tel"><span class="err"><span class="en">Please enter a WhatsApp number.</span><span class="ar">يُرجى إدخال رقم واتساب.</span></span></div>
+      <button class="btn lb" type="submit"><span class="en">Send request</span><span class="ar">أرسل الطلب</span></button>
+      <div class="ok"><span class="en">Thanks. We'll reply on WhatsApp shortly. (Preview only: nothing was sent.)</span><span class="ar">شكرًا لك، سنرد عليك عبر واتساب قريبًا. (نسخة عرض: لم يُرسل شيء.)</span></div>
+    </form>
+  </div>
+</div>
+<footer><div class="w">
+  <a class="lk" href="#" style="--cut:#232322"><svg><use href="#mark"/></svg><span><b>axiom</b><small>ACADEMY</small></span></a>
+  <div class="fr"><a href="https://instagram.com/axiomacademy">Instagram</a><a href="https://wa.me/201100359496">WhatsApp</a><span>© 2026</span></div>
+</div></footer>
+</section>
+
+<a class="fab" href="https://wa.me/201100359496" aria-label="WhatsApp"><svg width="26" height="26" viewBox="0 0 24 24" fill="#1C1C1C"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.2.1.6-.1 1.1z"/></svg></a>
+
+<script>
+{
+const D=[
+ ['Engineering','الهندسة',[['Thermodynamics','الديناميكا الحرارية'],['Fluid Mechanics','ميكانيكا الموائع'],['Statics','الاستاتيكا'],['Dynamics','الديناميكا'],['Strength of Materials','مقاومة المواد'],['Circuits','الدوائر الكهربائية'],['Control Systems','نظم التحكم'],['Structural Analysis','التحليل الإنشائي'],['Heat Transfer','انتقال الحرارة'],['Engineering Mathematics','الرياضيات الهندسية'],['Mechatronics','الميكاترونكس'],['Materials Science','علم المواد']]],
+ ['Medicine','الطب والعلوم الصحية',[['Anatomy','التشريح'],['Physiology','علم وظائف الأعضاء'],['Biochemistry','الكيمياء الحيوية'],['Histology','علم الأنسجة'],['Pharmacology','علم الأدوية'],['Pathology','علم الأمراض'],['Microbiology','الأحياء الدقيقة'],['Pharmacy','الصيدلة'],['Dentistry','طب الأسنان'],['Physical Therapy','العلاج الطبيعي']]],
+ ['Business','إدارة الأعمال',[['Principles of Management','مبادئ الإدارة'],['Marketing','التسويق'],['Operations Management','إدارة العمليات'],['Supply Chain','سلاسل الإمداد'],['Business Statistics','الإحصاء التجاري'],['Organizational Behavior','السلوك التنظيمي'],['Human Resources','الموارد البشرية'],['Strategic Management','الإدارة الإستراتيجية']]],
+ ['Finance','المالية والاقتصاد',[['Financial Accounting','المحاسبة المالية'],['Managerial Accounting','المحاسبة الإدارية'],['Corporate Finance','تمويل الشركات'],['Microeconomics','الاقتصاد الجزئي'],['Macroeconomics','الاقتصاد الكلي'],['Econometrics','الاقتصاد القياسي'],['Investments','الاستثمار'],['Financial Modeling','النمذجة المالية'],['Auditing','المراجعة']]]
+];
+const T=[
+ ['7:30 PM','7:30 م','Send your slides','أرسل محاضراتك','Share the lecture or the chapter you are stuck on, on WhatsApp.','أرسل المحاضرة أو الفصل الذي تتعثر فيه عبر واتساب.'],
+ ['8:00 PM','8:00 م','Live on Zoom','مباشرة عبر Zoom','Your tutor explains the idea first, then solves problems with you.','يشرح المعلم الفكرة أولًا، ثم يحل معك المسائل.'],
+ ['9:00 PM','9:00 م','Questions, then practice','أسئلة ثم تدريب','You leave with a few problems to try alone before next time.','تخرج ببعض المسائل لتجربها وحدك قبل الحصة القادمة.'],
+ ['9:30 PM','9:30 م','Recording and notes','التسجيل والملاحظات','The recording and a written summary arrive on WhatsApp.','يصلك تسجيل الحصة وملخص مكتوب عبر واتساب.']
+];
+const FY=[['Calculus','التفاضل والتكامل','I and II','1 و2'],['Physics','الفيزياء','Mechanics, electricity','الميكانيكا والكهرباء'],['Chemistry','الكيمياء','General chemistry','الكيمياء العامة'],['Biology','الأحياء','Cells to systems','من الخلية إلى الأجهزة'],['Linear Algebra','الجبر الخطي','Matrices, vectors','المصفوفات والمتجهات']];
+const Q=[
+ ["Do you follow my university's syllabus?",'هل تلتزمون بمنهج جامعتي؟','Yes. Send your course outline or slides and the tutor plans each session around them.','نعم. أرسل توصيف المقرر أو المحاضرات، وسيخطط المعلم كل حصة وفقًا لها.'],
+ ['How much does it cost?','كم التكلفة؟','It depends on the number of students and the number of sessions. Message us and we will quote your plan.','تعتمد على عدد الطلاب وعدد الحصص. راسلنا وسنرسل إليك عرض سعر لخطتك.'],
+ ['Do you help before midterms and finals?','هل تساعدون قبل الميدترم والفاينال؟','Yes. Revision sessions go through past exam questions and the topics that usually come up.','نعم. تتناول حصص المراجعة أسئلة الامتحانات السابقة والموضوعات التي تتكرر عادة.'],
+ ['Can my friends join the same session?','هل يمكن أن ينضم أصدقائي إلى الحصة نفسها؟','Yes, if you are on the same course. The cost per student is lower in a group.','نعم، إن كنتم تدرسون المقرر نفسه، وتكون التكلفة لكل طالب أقل في المجموعة.'],
+ ['Is there in-person tutoring?','هل توجد حصص حضورية؟','Not for now. Every session is live online on Zoom.','ليس حاليًا؛ جميع الحصص مباشرة أونلاين عبر Zoom.']
+];
+const b=(e,a)=>`<span class="en">${e}</span><span class="ar">${a}</span>`;
+const $=id=>document.getElementById(id);
+$('idx').innerHTML=D.map(d=>`<a class="fac" href="https://wa.me/201100359496"><h3 class="serif">${b(d[0],d[1])}<sup>${d[2].length}</sup></h3><div class="cl">${b(d[2].map(c=>c[0]).join(' <i>/</i> '),d[2].map(c=>c[1]).join(' <i>/</i> '))}</div></a>`).join('');
+$('tline').innerHTML=T.map(t=>`<div class="tl"><time>${b(t[0],t[1])}</time><div><b>${b(t[2],t[3])}</b><span>${b(t[4],t[5])}</span></div></div>`).join('');
+$('fyc').innerHTML=FY.map(f=>`<div><b>${b(f[0],f[1])}</b><span>${b(f[2],f[3])}</span></div>`).join('');
+$('fq').innerHTML=Q.map((q,i)=>`<details${i?'':' open'}><summary>${b(q[0],q[1])}</summary><p>${b(q[2],q[3])}</p></details>`).join('');
+const opts=()=>{const ar=document.documentElement.lang==='ar';$('un').placeholder=ar?'مثال: جامعة النيل':'e.g. Nile University';$('co').placeholder=ar?'مثال: الديناميكا الحرارية':'e.g. Thermodynamics'};
+const set=l=>{const h=document.documentElement;h.lang=l;h.dir=l==='ar'?'rtl':'ltr';opts();try{localStorage.setItem('ax-lang',l)}catch(e){}};
+let s='en';try{s=localStorage.getItem('ax-lang')||'en'}catch(e){}
+set(s);
+$('lang').onclick=()=>set(document.documentElement.lang==='ar'?'en':'ar');
+$('f').onsubmit=e=>{e.preventDefault();let ok=true;
+ [['nm','nmw'],['ph','phw']].forEach(([i,w])=>{const bad=!$(i).value.trim();$(w).classList.toggle('bad',bad);if(bad)ok=false});
+ e.target.classList.toggle('sent',ok)};
+}
+</script>
+</body>
+</html>

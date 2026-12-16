@@ -1,0 +1,40 @@
+[
+  {
+    "name": "session_time_offer",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Session time update: {{1}}. Please reply to this message with Yes to accept, or suggest another date and time. Reference: {{2}}. Thank you.",
+        "example": {
+          "body_text": [
+            [
+              "5 November 2026, 8:00 PM (Asia/Qatar)",
+              "S12345678 / 2"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "session_time_agreed",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Your session time is confirmed: {{1}}. Your joining link will arrive five minutes before the session. Reference: {{2}}. Thank you.",
+        "example": {
+          "body_text": [
+            [
+              "5 November 2026, 8:00 PM (Asia/Qatar)",
+              "S12345678 / 2"
+            ]
+          ]
+        }
+      }
+    ]
+  }
+]

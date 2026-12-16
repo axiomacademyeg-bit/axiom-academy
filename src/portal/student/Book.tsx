@@ -1,0 +1,383 @@
+import { useMemo, useRef, useState } from 'react'
+import { Check, FileText, Plus, Trash2, UploadCloud, X } from 'lucide-react'
+import { supabase, ALLOWED_TYPES, MAX_FILE_BYTES } from '../../lib/supabase'
+import { Link, navigate } from '../../lib/router'
+import { trackGrowthEvent } from '../../lib/analytics'
+import { LogoMark } from '../Shell'
+import { sizeLabel, useStudent, useT } from './data'
+import { deviceTimeZone, zoneCity } from '../../lib/time'
+import { useAuth } from '../../lib/auth'
+import PhoneField from '../admin/PhoneField'
+
+const ACCEPT = Object.keys(ALLOWED_TYPES).map((e) => `.${e}`).join(',')
+const extOk = (f: File) => Boolean(ALLOWED_TYPES[f.name.split('.').pop()?.toLowerCase() ?? ''])
+
+type Step = 1 | 2 | 3 | 4 | 'done'
+
+// The phone field's starting country, from the device's timezone (else the field's own default).
+const COUNTRY_BY_ZONE: Record<string, string> = {
+  'Asia/Kuwait': 'KW', 'Asia/Qatar': 'QA', 'Asia/Riyadh': 'SA', 'Asia/Dubai': 'AE', 'Asia/Bahrain': 'BH', 'Asia/Muscat': 'OM',
+  'Africa/Cairo': 'EG', 'Europe/London': 'GB', 'America/New_York': 'US', 'America/Chicago': 'US', 'America/Los_Angeles': 'US',
+}
+
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const TIME_GROUPS = [
+  ['morning', [7, 8, 9, 10, 11]],
+  ['afternoon', [12, 13, 14, 15, 16]],
+  ['evening', [17, 18, 19, 20, 21]],
+  ['night', [22, 23]],
+] as const
+
+export default function Book() {
+  const { s, lang, fmtDate } = useT()
+  const { me, data, reload, uploadAll, deleteSubject } = useStudent()
+  const [removing, setRemoving] = useState<string | null>(null)
+  const locale = lang === 'ar' ? 'ar' : 'en-GB'
+
+  const [step, setStep] = useState<Step>(() => {
+    const qSub = new URLSearchParams(window.location.search).get('subject')
+    return qSub ? 2 : 1
+  })
+  const [subjectId, setSubjectId] = useState<string>(() => new URLSearchParams(window.location.search).get('subject') ?? '')
+  const [newTitle, setNewTitle] = useState('')
+  const [newCode, setNewCode] = useState('')
+  // Any date, any time, any length — in the student's own (device) timezone.
+  const [date, setDate] = useState(() => isoDay(new Date(Date.now() + 86400000)))
+  const [time, setTime] = useState('')
+  const [minutes, setMinutes] = useState(60)
+  const [note, setNote] = useState('')
+  const [files, setFiles] = useState<File[]>([])
+  const [reuse, setReuse] = useState<string[]>([])          // ids of files already in My materials
+  const [fileError, setFileError] = useState<string | null>(null)
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [failedUploads, setFailedUploads] = useState<string[]>([])
+  // New students (often straight from Google sign-in) have no name or WhatsApp yet: ask on the last step, not in a separate form.
+  const { refreshProfile } = useAuth()
+  const askName = !me.full_name?.trim()
+  const askPhone = !me.phone?.trim()
+  const [fullName, setFullName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [now] = useState(() => new Date())
+  const input = useRef<HTMLInputElement>(null)
+
+  const slot = useMemo(() => {
+    if (!date || !time) return null
+    const start = new Date(`${date}T${time}`)          // parsed as local device time
+    return Number.isNaN(start.getTime()) ? null : { start, minutes }
+  }, [date, time, minutes])
+  const inPast = Boolean(slot && slot.start.getTime() <= now.getTime())
+  const quickDays = useMemo(() => Array.from({ length: 14 }, (_, i) => new Date(now.getTime() + i * 86400000)), [now])
+
+  const subject = data.subjects.find((x) => x.id === subjectId)
+
+  const addSubject = async (): Promise<string | null> => {
+    if (!newTitle.trim()) return null
+    const cleanTitle = newTitle.trim()
+    const cleanCode = newCode.trim() || null
+    const { data: row } = await supabase.from('subjects').insert({ student_id: me.id, title: cleanTitle, course_code: cleanCode, university: me.university }).select().single()
+    await reload()
+    if (!row) return null
+    trackGrowthEvent({ name: 'AddSubject', params: { subject_name: cleanTitle, course_code: cleanCode, university: me.university } })
+    setSubjectId(row.id); setNewTitle(''); setNewCode('')
+    return row.id
+  }
+
+  // Continue on step 1 saves a typed-in subject automatically — no separate "Add" click needed.
+  const goNext = async () => {
+    if (step === 1 && newTitle.trim()) {
+      if (!(await addSubject())) return
+    }
+    setStep((step as number) + 1 as Step)
+  }
+
+  const addFiles = (list: FileList | null) => {
+    if (!list) return
+    const incoming = Array.from(list)
+    const bad = incoming.find((f) => !extOk(f) || f.size > MAX_FILE_BYTES)
+    setFileError(bad ? (!extOk(bad) ? s.errType : s.errSize) : null)
+    setFiles((cur) => [...cur, ...incoming.filter((f) => extOk(f) && f.size <= MAX_FILE_BYTES && !cur.some((c) => c.name === f.name && c.size === f.size))])
+    if (input.current) input.current.value = ''
+  }
+
+  const submit = async () => {
+    if (!slot || !subjectId) return
+    if ((askName && !fullName.trim()) || (askPhone && phone.replace(/\D/g, '').length < 8)) return setError(s.errDetails)
+    setSending(true); setError(null)
+    if (askName || askPhone) {
+      await supabase.from('profiles').update({ ...(askName ? { full_name: fullName.trim() } : {}), ...(askPhone ? { phone } : {}) }).eq('id', me.id)
+      refreshProfile()
+    }
+    const { data: session, error: err } = await supabase.from('sessions').insert({
+      student_id: me.id, subject_id: subjectId, starts_at: slot.start.toISOString(), duration: slot.minutes,
+      status: 'requested', request_note: note.trim() || null, student_timezone: deviceTimeZone(),
+    }).select().single()
+
+    if (err || !session) {
+      const m = err?.message ?? ''
+      setError(m.includes('in_past') ? s.errSoon : s.errGeneric)
+      setSending(false)
+      if (m.includes('in_past')) setStep(2)
+      return
+    }
+    if (reuse.length) await supabase.from('session_files').insert(reuse.map((file_id) => ({ session_id: session.id, file_id })))
+    const failed = files.length ? await uploadAll(files, subjectId, session.id) : []
+    if (!files.length) await reload()
+    trackGrowthEvent({ name: 'Schedule', params: { subject_name: subject?.title ?? 'Tutoring' } })
+    setFailedUploads(failed.map((f) => f.name))
+    setSending(false)
+    setStep('done')
+  }
+
+  const reset = () => { setStep(1); setTime(''); setNote(''); setFiles([]); setReuse([]); setFailedUploads([]); setError(null) }
+
+  if (step === 'done' && slot) {
+    const ref = `PA-${slot.start.getTime().toString(36).slice(-5).toUpperCase()}`
+    return (
+      <div className="slip-stage">
+        <article className="slip" aria-live="polite">
+          <header className="slip-head">
+            <LogoMark size={30} />
+            <div><b>Axiom Academy</b><small>{s.slipTitle}</small></div>
+            <span className="slip-ref" dir="ltr">{ref}</span>
+          </header>
+
+          <div className="slip-body">
+            <span className="stamp" aria-hidden>{s.stamp}</span>
+            <p className="slip-kicker">{s.done}</p>
+            <div className="slip-date">
+              <b>{slot.start.toLocaleDateString(locale, { day: 'numeric' })}</b>
+              <div>
+                <span>{slot.start.toLocaleDateString(locale, { weekday: 'long' })}</span>
+                <span>{slot.start.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}</span>
+              </div>
+            </div>
+            <dl className="slip-facts">
+              <div><dt>{s.when}</dt><dd>{slot.start.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })} · {minutes} {s.minutesShort}</dd></div>
+              <div><dt>{s.subject}</dt><dd dir="auto">{subject?.title ?? '—'}</dd></div>
+              <div><dt>{s.files}</dt><dd>{files.length - failedUploads.length + reuse.length}</dd></div>
+              <div><dt>🌍</dt><dd>{zoneCity(deviceTimeZone())}</dd></div>
+            </dl>
+          </div>
+
+          <div className="slip-tear" aria-hidden />
+
+          <ol className="slip-steps">
+            <li className="done"><i /> <span>{s.next1}</span></li>
+            <li><i /> <span>{s.next2}</span></li>
+            <li><i /> <span>{s.next3}</span></li>
+          </ol>
+          {failedUploads.length > 0 && <p className="hint red" style={{ padding: '0 24px' }}>{s.errFile}: {failedUploads.join(', ')}</p>}
+        </article>
+
+        <div className="slip-actions">
+          <button className="btn primary lg" onClick={() => navigate('/dashboard/sessions')}>{s.viewSessions}</button>
+          <button className="btn lg" onClick={reset}>{s.bookAnother}</button>
+        </div>
+      </div>
+    )
+  }
+
+  const stepNames = [s.step1, s.step2, s.step3, s.step4]
+  const canNext = step === 1 ? Boolean(subjectId || newTitle.trim()) : step === 2 ? Boolean(slot) && !inPast : true
+
+  return (
+    <>
+      <div className="page-head"><div><h1>{s.book}</h1></div></div>
+
+      <ol className="stepper" aria-label="Progress">
+        {stepNames.map((n, i) => {
+          const k = (i + 1) as 1 | 2 | 3 | 4
+          const state = step === k ? 'on' : (typeof step === 'number' && step > k) ? 'past' : ''
+          return (
+            <li key={n} className={state}>
+              <button disabled={!(typeof step === 'number' && step > k)} onClick={() => setStep(k)}>
+                <span className="dot">{state === 'past' ? <Check size={13} /> : k}</span><span className="lbl">{n}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+
+      <section className="panel book-panel">
+        {step === 1 && (
+          <>
+            <h2 className="q">{s.whichSubject}</h2>
+            {data.subjects.length > 0 && (
+              <div className="choice-grid">
+                {data.subjects.map((x) => (
+                  <div key={x.id} className="choice-wrap">
+                  <button className={`choice ${subjectId === x.id ? 'on' : ''}`} onClick={() => { setSubjectId(x.id); setNewTitle(''); setNewCode('') }} aria-pressed={subjectId === x.id}>
+                    <b dir="auto">{x.title}</b>
+                    <small dir="auto">{[x.course_code, x.university].filter(Boolean).join(' · ') || ' '}</small>
+                    {subjectId === x.id && <Check size={16} className="tick" />}
+                  </button>
+                  {removing === x.id ? (
+                    <div className="choice-confirm">
+                      <span>{s.deleteSubjectConfirm}</span>
+                      <button className="btn danger sm" onClick={async () => { await deleteSubject(x.id); if (subjectId === x.id) setSubjectId(''); setRemoving(null) }}>{s.yesDelete}</button>
+                      <button className="btn sm" onClick={() => setRemoving(null)}>{s.cancel}</button>
+                    </div>
+                  ) : (
+                    <button className="choice-del" aria-label={`${s.deleteSubject}: ${x.title}`} title={s.deleteSubject} onClick={() => setRemoving(x.id)}><Trash2 size={14} /></button>
+                  )}
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="new-subject">
+              <span className="lbl"><Plus size={15} /> {s.newSubject}</span>
+              <input dir="auto" placeholder={s.subjectTitle} value={newTitle} maxLength={200} onChange={(e) => { setNewTitle(e.target.value); if (e.target.value) setSubjectId('') }} onKeyDown={(e) => e.key === 'Enter' && goNext()} />
+              <input dir="auto" placeholder={s.courseCode} value={newCode} maxLength={40} onChange={(e) => setNewCode(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && goNext()} />
+              <button className="btn" disabled={!newTitle.trim()} onClick={addSubject}>{s.add}</button>
+            </div>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <h2 className="q">{s.pickDay}</h2>
+            <div className="day-strip" role="listbox" aria-label={s.pickDay}>
+              {quickDays.map((d) => {
+                const key = isoDay(d)
+                return (
+                  <button key={key} role="option" aria-selected={date === key} className={`day-pill ${date === key ? 'on' : ''}`} onClick={() => setDate(key)}>
+                    <small>{d.toLocaleDateString(locale, { weekday: 'short' })}</small>
+                    <b>{d.toLocaleDateString(locale, { day: 'numeric' })}</b>
+                    <small>{d.toLocaleDateString(locale, { month: 'short' })}</small>
+                  </button>
+                )
+              })}
+              <label className={`day-pill other ${quickDays.some((d) => isoDay(d) === date) ? '' : 'on'}`}>
+                <small>{s.otherDate}</small>
+                <input type="date" min={isoDay(now)} value={date} onChange={(e) => setDate(e.target.value)} aria-label={s.otherDate} />
+              </label>
+            </div>
+
+            <h2 className="q" style={{ marginTop: 22 }}>{s.pickTime}</h2>
+            <div className="time-groups">
+              {TIME_GROUPS.map(([label, hours]) => (
+                <div key={label} className="time-group">
+                  <small>{s[label]}</small>
+                  <div className="time-grid">
+                    {hours.map((h) => {
+                      const t = `${String(h).padStart(2, '0')}:00`
+                      const past = new Date(`${date}T${t}`).getTime() <= now.getTime()
+                      return (
+                        <button key={t} disabled={past} className={`time ${time === t ? 'on' : ''}`} onClick={() => setTime(t)} aria-pressed={time === t}>
+                          <b>{new Date(`2000-01-01T${t}`).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}</b>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <label className="exact-time">
+              <span>{s.exactTime}</span>
+              <input type="time" step={300} value={time} onChange={(e) => setTime(e.target.value)} />
+            </label>
+
+            <h2 className="q" style={{ marginTop: 22 }}>{s.duration}</h2>
+            <div className="seg" style={{ marginInlineStart: 0, width: 'fit-content' }}>
+              {[30, 45, 60, 90, 120, 180].map((m) => (
+                <button key={m} className={minutes === m ? 'on' : ''} onClick={() => setMinutes(m)} aria-pressed={minutes === m}>{m < 60 ? `${m} ${s.minutesShort}` : `${m / 60} ${s.hoursShort}`}</button>
+              ))}
+            </div>
+
+            {slot && (
+              <p className={`chosen ${inPast ? 'bad' : ''}`}>
+                {inPast ? s.errSoon : <>✓ {fmtDate(slot.start.toISOString())} · {minutes} {s.minutesShort}</>}
+              </p>
+            )}
+            <p className="tz-note">🌍 {s.timesIn}: <b>{zoneCity(deviceTimeZone())}</b> <span dir="ltr">({deviceTimeZone()})</span></p>
+          </>
+        )}
+
+        {step === 3 && (
+          <>
+            <h2 className="q">{s.helpWith}</h2>
+            <textarea rows={4} dir="auto" maxLength={2000} placeholder={s.helpPlaceholder} value={note} onChange={(e) => setNote(e.target.value)} />
+            <h2 className="q" style={{ marginTop: 22 }}>{s.attach}</h2>
+            <div className="drop" role="button" tabIndex={0}
+              onClick={() => input.current?.click()} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && input.current?.click()}
+              onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('over') }}
+              onDragLeave={(e) => e.currentTarget.classList.remove('over')}
+              onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove('over'); addFiles(e.dataTransfer.files) }}>
+              <UploadCloud size={30} aria-hidden />
+              <b>{s.dropHere}</b>
+              <small>{s.attachHint}</small>
+            </div>
+            <input ref={input} type="file" multiple accept={ACCEPT} hidden onChange={(e) => addFiles(e.target.files)} />
+            {fileError && <p className="hint red" role="alert">{fileError}</p>}
+            {files.length > 0 && (
+              <ul className="rows compact file-list">
+                {files.map((f, i) => (
+                  <li key={`${f.name}-${i}`}>
+                    <FileText size={17} className="blue" aria-hidden />
+                    <div className="grow"><b className="truncate" dir="auto">{f.name}</b><small>{sizeLabel(f.size)}</small></div>
+                    <button className="icon" aria-label={s.remove} onClick={() => setFiles(files.filter((_, j) => j !== i))}><X size={16} /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {data.files.length > 0 && (
+              <>
+                <h2 className="q" style={{ marginTop: 22 }}>{s.fromMaterials}</h2>
+                <ul className="rows compact file-list pick-list">
+                  {[...data.files].sort((a, b) => Number(b.subject_id === subjectId) - Number(a.subject_id === subjectId)).map((f) => {
+                    const on = reuse.includes(f.id)
+                    return (
+                      <li key={f.id} className={on ? 'on' : ''}>
+                        <label>
+                          <input type="checkbox" checked={on} onChange={() => setReuse(on ? reuse.filter((x) => x !== f.id) : [...reuse, f.id])} />
+                          <FileText size={17} className="blue" aria-hidden />
+                          <span className="grow"><b className="truncate" dir="auto">{f.original_name}</b>
+                            <small>{data.subjects.find((x) => x.id === f.subject_id)?.title ?? ''} · {sizeLabel(f.size)}</small></span>
+                        </label>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </>
+            )}
+          </>
+        )}
+
+        {step === 4 && slot && (
+          <>
+            <h2 className="q">{s.review}</h2>
+            <dl className="facts">
+              <dt>{s.subject}</dt><dd dir="auto">{subject?.title}</dd>
+              <dt>{s.when}</dt><dd>{fmtDate(slot.start.toISOString())} · {slot.minutes} {s.minutesShort}</dd>
+              <dt>{s.files}</dt><dd>{files.length + reuse.length ? [...files.map((f) => f.name), ...data.files.filter((f) => reuse.includes(f.id)).map((f) => f.original_name)].join(', ') : '—'}</dd>
+              <dt>{s.note}</dt><dd dir="auto" style={{ whiteSpace: 'pre-line' }}>{note.trim() || '—'}</dd>
+            </dl>
+            {(askName || askPhone) && (
+              <div className="new-subject" style={{ display: 'grid', gap: 10, marginTop: 18 }}>
+                <span className="lbl">{s.yourDetails}</span>
+                {askName && <input dir="auto" autoComplete="name" maxLength={120} placeholder={s.yourName} aria-label={s.yourName} value={fullName} onChange={(e) => setFullName(e.target.value)} />}
+                {askPhone && <PhoneField label={s.whatsapp} value={phone} onChange={setPhone} defaultCountry={COUNTRY_BY_ZONE[deviceTimeZone()]} />}
+                {askPhone && <small className="muted">{s.whatsappHint}</small>}
+              </div>
+            )}
+            {error && <p className="hint red" role="alert">{error}</p>}
+          </>
+        )}
+
+        <div className="book-actions">
+          {step !== 1 && <button className="btn" onClick={() => setStep(((step as number) - 1) as Step)} disabled={sending}>{s.back}</button>}
+          <span className="grow" />
+          {step === 4
+            ? <button className="btn primary lg" onClick={submit} disabled={sending}>{sending ? s.sending : s.confirm}</button>
+            : <button className="btn primary lg" onClick={goNext} disabled={!canNext}>{s.next}</button>}
+        </div>
+      </section>
+
+      {step === 1 && data.sessions.some((x) => x.status === 'requested') && (
+        <p className="hint"><Link href="/dashboard/sessions">{s.waiting} →</Link></p>
+      )}
+    </>
+  )
+}

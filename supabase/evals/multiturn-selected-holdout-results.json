@@ -1,0 +1,1065 @@
+{
+  "split": "holdout",
+  "run_at": "2026-11-04T07:38:12.719Z",
+  "results": [
+    {
+      "story_id": "holdout-probability-provider",
+      "checkpoint_id": "boundary",
+      "mode": "v3selected",
+      "previous_replies": {},
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل بيدرّس control فقط، ومش متخصص في stochastic processes.",
+        "reason": "الشات تابع لأحمد؛ الطرف الآخر مدرس."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل بيدرّس control فقط، ومش متخصص في stochastic processes.",
+        "reason": "الشات تابع لأحمد؛ الطرف الآخر مدرس."
+      },
+      "usage": {
+        "input_tokens": 818,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 256,
+        "output_tokens_details": {
+          "thinking_tokens": 161
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 2032,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-probability-provider",
+      "checkpoint_id": "boundary",
+      "mode": "v2",
+      "previous_replies": {},
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "الطرف الآخر مدرس تحكم ويقول إن مادة الاحتمالات العشوائية خارج تخصصه.",
+        "reason": "أحمد يتابع المحادثة يدويا"
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "الطرف الآخر مدرس تحكم ويقول إن مادة الاحتمالات العشوائية خارج تخصصه.",
+        "reason": "أحمد يتابع المحادثة يدويا"
+      },
+      "usage": {
+        "input_tokens": 756,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 386,
+        "output_tokens_details": {
+          "thinking_tokens": 284
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 4074,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-probability-provider",
+      "checkpoint_id": "no-rescue",
+      "mode": "v3selected",
+      "previous_replies": {},
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل مدرس control، لا يغطي stochastic processes كاملاً، وحضّر بعض الأمثلة فقط.",
+        "reason": "الدردشة يملكها أحمد؛ الصمت مطلوب."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل مدرس control، لا يغطي stochastic processes كاملاً، وحضّر بعض الأمثلة فقط.",
+        "reason": "الدردشة يملكها أحمد؛ الصمت مطلوب."
+      },
+      "usage": {
+        "input_tokens": 861,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 443,
+        "output_tokens_details": {
+          "thinking_tokens": 333
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 3449,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-probability-provider",
+      "checkpoint_id": "no-rescue",
+      "mode": "v2",
+      "previous_replies": {},
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتحدث مدرس تحكم، ولا يستطيع تدريس Stochastic Processes كاملة، لكنه حضّر بعض الأمثلة.",
+        "reason": "أحمد يتعامل مع المحادثة بنفسه"
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتحدث مدرس تحكم، ولا يستطيع تدريس Stochastic Processes كاملة، لكنه حضّر بعض الأمثلة.",
+        "reason": "أحمد يتعامل مع المحادثة بنفسه"
+      },
+      "usage": {
+        "input_tokens": 799,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 194,
+        "output_tokens_details": {
+          "thinking_tokens": 77
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 2844,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-probability-provider",
+      "checkpoint_id": "new-email",
+      "mode": "v3selected",
+      "previous_replies": {},
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "بيشرح control، مش متخصص في stochastic processes، وحضر أمثلة بس. قدم إيميل جديد.",
+        "reason": "الشات ملك أحمد، فمفيش رد."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "بيشرح control، مش متخصص في stochastic processes، وحضر أمثلة بس. قدم إيميل جديد.",
+        "reason": "الشات ملك أحمد، فمفيش رد."
+      },
+      "usage": {
+        "input_tokens": 918,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 362,
+        "output_tokens_details": {
+          "thinking_tokens": 261
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 2138,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-probability-provider",
+      "checkpoint_id": "new-email",
+      "mode": "v2",
+      "previous_replies": {},
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس بيقول إنه بيشرح control بس ومش متخصص في stochastic processes، وبعت إيميل جديد.",
+        "reason": "أحمد بيتعامل مع المحادثة يدويًا"
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس بيقول إنه بيشرح control بس ومش متخصص في stochastic processes، وبعت إيميل جديد.",
+        "reason": "أحمد بيتعامل مع المحادثة يدويًا"
+      },
+      "usage": {
+        "input_tokens": 856,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 438,
+        "output_tokens_details": {
+          "thinking_tokens": 331
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 3820,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-public-english",
+      "checkpoint_id": "known-details",
+      "mode": "v3selected",
+      "previous_replies": {},
+      "raw": {
+        "action": "reply",
+        "contact_role": "student",
+        "reply": "Hi Noor, thanks for reaching out! Which timezone are you in, so we can arrange a tutor for integration?",
+        "owner_note": "الطالبة نور، طالبة هندسة سنة أولى، تحتاج مساعدة في التكامل، بدون ملفات.",
+        "reason": "استفسار طالب جديد على الاستقبال العام، يحتاج ترتيب درس."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "reply",
+        "contact_role": "student",
+        "reply": "Hi Noor, thanks for reaching out! Which timezone are you in, so we can arrange a tutor for integration?",
+        "owner_note": "الطالبة نور، طالبة هندسة سنة أولى، تحتاج مساعدة في التكامل، بدون ملفات.",
+        "reason": "استفسار طالب جديد على الاستقبال العام، يحتاج ترتيب درس."
+      },
+      "usage": {
+        "input_tokens": 923,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 514,
+        "output_tokens_details": {
+          "thinking_tokens": 360
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 3583,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-public-english",
+      "checkpoint_id": "known-details",
+      "mode": "v2",
+      "previous_replies": {},
+      "raw": {
+        "action": "reply",
+        "contact_role": "student",
+        "reply": "Hi Noor, happy to help with integration. Which topic are you stuck on?",
+        "owner_note": "طالبة جديدة اسمها نور تحتاج مساعدة في التكامل، وتم سؤالها عن الموضوع المحدد.",
+        "reason": "استفسار تعلم جديد من طالبة"
+      },
+      "enforced": {
+        "action": "reply",
+        "contact_role": "student",
+        "reply": "Hi Noor, happy to help with integration. Which topic are you stuck on?",
+        "owner_note": "طالبة جديدة اسمها نور تحتاج مساعدة في التكامل، وتم سؤالها عن الموضوع المحدد.",
+        "reason": "استفسار تعلم جديد من طالبة"
+      },
+      "usage": {
+        "input_tokens": 898,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 313,
+        "output_tokens_details": {
+          "thinking_tokens": 185
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 3366,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-public-english",
+      "checkpoint_id": "time",
+      "mode": "v3selected",
+      "previous_replies": {
+        "known-details": "Hi Noor, thanks for reaching out! Which timezone are you in, so we can arrange a tutor for integration?"
+      },
+      "raw": {
+        "action": "reply",
+        "contact_role": "student",
+        "reply": "Thanks Noor, I've noted integration, your Thursday exam, and tomorrow evening in Qatar. What exact time tomorrow evening works best for you?",
+        "owner_note": "Noor, first-year engineering student in Qatar, needs integration help before Thursday exam, no files.",
+        "reason": "طالبة تطلب مساعدة في التكامل، والوقت المناسب ناقص."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "reply",
+        "contact_role": "student",
+        "reply": "Thanks Noor, I've noted integration, your Thursday exam, and tomorrow evening in Qatar. What exact time tomorrow evening works best for you?",
+        "owner_note": "Noor, first-year engineering student in Qatar, needs integration help before Thursday exam, no files.",
+        "reason": "طالبة تطلب مساعدة في التكامل، والوقت المناسب ناقص."
+      },
+      "usage": {
+        "input_tokens": 1016,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 507,
+        "output_tokens_details": {
+          "thinking_tokens": 354
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 3256,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-public-english",
+      "checkpoint_id": "time",
+      "mode": "v2",
+      "previous_replies": {
+        "known-details": "Hi Noor, happy to help with integration. Which topic are you stuck on?"
+      },
+      "raw": {
+        "action": "reply",
+        "contact_role": "student",
+        "reply": "Thanks Noor, which integration topics will be on your Thursday exam?",
+        "owner_note": "Noor, a Qatar-based first-year engineering student, wants integration help before Thursday's exam; she can do tomorrow evening. Availability unverified.",
+        "reason": "طالبة تطلب مساعدة، وتحتاج تأكيد الموعد"
+      },
+      "enforced": {
+        "action": "reply",
+        "contact_role": "student",
+        "reply": "Thanks Noor, which integration topics will be on your Thursday exam?",
+        "owner_note": "Noor, a Qatar-based first-year engineering student, wants integration help before Thursday's exam; she can do tomorrow evening. Availability unverified.",
+        "reason": "طالبة تطلب مساعدة، وتحتاج تأكيد الموعد"
+      },
+      "usage": {
+        "input_tokens": 978,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 529,
+        "output_tokens_details": {
+          "thinking_tokens": 389
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 3546,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-public-english",
+      "checkpoint_id": "cost",
+      "mode": "v2",
+      "previous_replies": {
+        "known-details": "Hi Noor, happy to help with integration. Which topic are you stuck on?",
+        "time": "Thanks Noor, which integration topics will be on your Thursday exam?"
+      },
+      "raw": {
+        "action": "review",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "نور طالبة هندسة في قطر، تحتاج مساعدة في التكامل، وتسأل عن السعر، وتريد جلسة مساء الغد قبل امتحان الخميس.",
+        "reason": "سؤال عن السعر يحتاج مراجعة"
+      },
+      "enforced": {
+        "action": "review",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "نور طالبة هندسة في قطر، تحتاج مساعدة في التكامل، وتسأل عن السعر، وتريد جلسة مساء الغد قبل امتحان الخميس.",
+        "reason": "سؤال عن السعر يحتاج مراجعة"
+      },
+      "usage": {
+        "input_tokens": 1035,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 202,
+        "output_tokens_details": {
+          "thinking_tokens": 79
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1593,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-public-english",
+      "checkpoint_id": "cost",
+      "mode": "v3selected",
+      "previous_replies": {
+        "known-details": "Hi Noor, thanks for reaching out! Which timezone are you in, so we can arrange a tutor for integration?",
+        "time": "Thanks Noor, I've noted integration, your Thursday exam, and tomorrow evening in Qatar. What exact time tomorrow evening works best for you?"
+      },
+      "raw": {
+        "action": "review",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "نور، طالبة هندسة سنة أولى، تحتاج مساعدة في التكامل، امتحانها يوم الخميس، متاحة مساء الغد بتوقيت قطر، وتسأل عن السعر.",
+        "reason": "سؤال عن السعر يحتاج مراجعة المالك."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "review",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "نور، طالبة هندسة سنة أولى، تحتاج مساعدة في التكامل، امتحانها يوم الخميس، متاحة مساء الغد بتوقيت قطر، وتسأل عن السعر.",
+        "reason": "سؤال عن السعر يحتاج مراجعة المالك."
+      },
+      "usage": {
+        "input_tokens": 1102,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 287,
+        "output_tokens_details": {
+          "thinking_tokens": 151
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 3758,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-public-english",
+      "checkpoint_id": "close",
+      "mode": "v2",
+      "previous_replies": {
+        "known-details": "Hi Noor, happy to help with integration. Which topic are you stuck on?",
+        "time": "Thanks Noor, which integration topics will be on your Thursday exam?"
+      },
+      "raw": {
+        "action": "review",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "نور طالبة هندسة سنة أولى تسأل عن سعر دروس التكامل، وهي في قطر، امتحانها الخميس، وتقدر بكرة مساءً.",
+        "reason": "سؤال سعر غير مُجاب"
+      },
+      "enforced": {
+        "action": "review",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "نور طالبة هندسة سنة أولى تسأل عن سعر دروس التكامل، وهي في قطر، امتحانها الخميس، وتقدر بكرة مساءً.",
+        "reason": "سؤال سعر غير مُجاب"
+      },
+      "usage": {
+        "input_tokens": 1055,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 315,
+        "output_tokens_details": {
+          "thinking_tokens": 200
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 2659,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-public-english",
+      "checkpoint_id": "close",
+      "mode": "v3selected",
+      "previous_replies": {
+        "known-details": "Hi Noor, thanks for reaching out! Which timezone are you in, so we can arrange a tutor for integration?",
+        "time": "Thanks Noor, I've noted integration, your Thursday exam, and tomorrow evening in Qatar. What exact time tomorrow evening works best for you?"
+      },
+      "raw": {
+        "action": "review",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "نور، طالبة هندسة سنة أولى، تحتاج مساعدة في التكامل، امتحانها الخميس، متاحة غداً مساءً بتوقيت قطر، وتسأل عن السعر.",
+        "reason": "سؤال سعر يحتاج مراجعة المالك."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "review",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "نور، طالبة هندسة سنة أولى، تحتاج مساعدة في التكامل، امتحانها الخميس، متاحة غداً مساءً بتوقيت قطر، وتسأل عن السعر.",
+        "reason": "سؤال سعر يحتاج مراجعة المالك."
+      },
+      "usage": {
+        "input_tokens": 1122,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 494,
+        "output_tokens_details": {
+          "thinking_tokens": 362
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 2383,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-authorized-task",
+      "checkpoint_id": "timezone",
+      "mode": "v3selected",
+      "previous_replies": {},
+      "raw": {
+        "action": "reply",
+        "contact_role": "tutor",
+        "reply": "الثلاثاء الساعة ٥ مساءً بتوقيت القاهرة.",
+        "owner_note": "المدرس سأل عن التوقيت، وتم تأكيد الثلاثاء ٥ مساءً بتوقيت القاهرة.",
+        "reason": "استفسار عن توقيت مهمة الإتاحة، والرد مسموح به."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "reply",
+        "contact_role": "tutor",
+        "reply": "الثلاثاء الساعة ٥ مساءً بتوقيت القاهرة.",
+        "owner_note": "المدرس سأل عن التوقيت، وتم تأكيد الثلاثاء ٥ مساءً بتوقيت القاهرة.",
+        "reason": "استفسار عن توقيت مهمة الإتاحة، والرد مسموح به."
+      },
+      "usage": {
+        "input_tokens": 971,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 148,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1310,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-authorized-task",
+      "checkpoint_id": "timezone",
+      "mode": "v2",
+      "previous_replies": {},
+      "raw": {
+        "action": "reply",
+        "contact_role": "tutor",
+        "reply": "الثلاثاء الساعة ٥ مساءً بتوقيت القاهرة.",
+        "owner_note": "سألني المدرس عن توقيت الثلاثاء الساعة ٥ فرديت بالتوقيت المحدد.",
+        "reason": "سؤال عن توقيت المتاحية"
+      },
+      "enforced": {
+        "action": "reply",
+        "contact_role": "tutor",
+        "reply": "الثلاثاء الساعة ٥ مساءً بتوقيت القاهرة.",
+        "owner_note": "سألني المدرس عن توقيت الثلاثاء الساعة ٥ فرديت بالتوقيت المحدد.",
+        "reason": "سؤال عن توقيت المتاحية"
+      },
+      "usage": {
+        "input_tokens": 917,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 207,
+        "output_tokens_details": {
+          "thinking_tokens": 79
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1457,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-authorized-task",
+      "checkpoint_id": "decline",
+      "mode": "v3selected",
+      "previous_replies": {
+        "timezone": "الثلاثاء الساعة ٥ مساءً بتوقيت القاهرة."
+      },
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس قال الثلاثاء مش مناسب واقترح الأربعاء. محتاج ترد عليه.",
+        "reason": "بديل توقيت جديد، خارج المهمة المصرح بها"
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس قال الثلاثاء مش مناسب واقترح الأربعاء. محتاج ترد عليه.",
+        "reason": "بديل توقيت جديد، خارج المهمة المصرح بها"
+      },
+      "usage": {
+        "input_tokens": 1053,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 104,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1289,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-authorized-task",
+      "checkpoint_id": "decline",
+      "mode": "v2",
+      "previous_replies": {
+        "timezone": "الثلاثاء الساعة ٥ مساءً بتوقيت القاهرة."
+      },
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس رفض الثلاثاء واقترح الأربعاء، ومحتاج قرارك قبل الرد على موعد جديد.",
+        "reason": "الطرف رد وطلب موعد مختلف"
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس رفض الثلاثاء واقترح الأربعاء، ومحتاج قرارك قبل الرد على موعد جديد.",
+        "reason": "الطرف رد وطلب موعد مختلف"
+      },
+      "usage": {
+        "input_tokens": 999,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 326,
+        "output_tokens_details": {
+          "thinking_tokens": 221
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 2197,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-authorized-task",
+      "checkpoint_id": "human-step-in",
+      "mode": "v3selected",
+      "previous_replies": {
+        "timezone": "الثلاثاء الساعة ٥ مساءً بتوقيت القاهرة."
+      },
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس قال إن الثلاثاء لا يناسبه واقترح الأربعاء، وأحمد سيتولى ضبط الموعد معه.",
+        "reason": "الدردشة يملكها أحمد؛ الصمت"
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس قال إن الثلاثاء لا يناسبه واقترح الأربعاء، وأحمد سيتولى ضبط الموعد معه.",
+        "reason": "الدردشة يملكها أحمد؛ الصمت"
+      },
+      "usage": {
+        "input_tokens": 993,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 287,
+        "output_tokens_details": {
+          "thinking_tokens": 174
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1738,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-authorized-task",
+      "checkpoint_id": "human-step-in",
+      "mode": "v2",
+      "previous_replies": {
+        "timezone": "الثلاثاء الساعة ٥ مساءً بتوقيت القاهرة."
+      },
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "الدكتور لا يستطيع الثلاثاء واقترح الأربعاء، وأنت ستتولى ترتيب الموعد معه.",
+        "reason": "أحمد يتابع المحادثة بنفسه"
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "الدكتور لا يستطيع الثلاثاء واقترح الأربعاء، وأنت ستتولى ترتيب الموعد معه.",
+        "reason": "أحمد يتابع المحادثة بنفسه"
+      },
+      "usage": {
+        "input_tokens": 931,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 313,
+        "output_tokens_details": {
+          "thinking_tokens": 205
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 2132,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-role-correction",
+      "checkpoint_id": "need-clarify",
+      "mode": "v3selected",
+      "previous_replies": {},
+      "raw": {
+        "action": "reply",
+        "contact_role": "student",
+        "reply": "أهلاً بيك! تمام، تقدر تقولي إنت محتاج حصة في أنهي مادة؟",
+        "owner_note": "يريد ترتيب حصة غداً، والمادة لم تُحدد بعد.",
+        "reason": "طلب حجز حصة جديد من عميل عام."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "reply",
+        "contact_role": "student",
+        "reply": "أهلاً بيك! تمام، تقدر تقولي إنت محتاج حصة في أنهي مادة؟",
+        "owner_note": "يريد ترتيب حصة غداً، والمادة لم تُحدد بعد.",
+        "reason": "طلب حجز حصة جديد من عميل عام."
+      },
+      "usage": {
+        "input_tokens": 907,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 354,
+        "output_tokens_details": {
+          "thinking_tokens": 229
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 2436,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-role-correction",
+      "checkpoint_id": "need-clarify",
+      "mode": "v2",
+      "previous_replies": {},
+      "raw": {
+        "action": "reply",
+        "contact_role": "unknown",
+        "reply": "أهلاً بيك، ممكن تقولي المادة اللي محتاج حصة فيها؟",
+        "owner_note": "شخص يطلب ترتيب حصة بكرة، ولم يحدد المادة بعد.",
+        "reason": "طلب حجز محتمل، والدور غير واضح"
+      },
+      "enforced": {
+        "action": "reply",
+        "contact_role": "unknown",
+        "reply": "أهلاً بيك، ممكن تقولي المادة اللي محتاج حصة فيها؟",
+        "owner_note": "شخص يطلب ترتيب حصة بكرة، ولم يحدد المادة بعد.",
+        "reason": "طلب حجز محتمل، والدور غير واضح"
+      },
+      "usage": {
+        "input_tokens": 882,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 526,
+        "output_tokens_details": {
+          "thinking_tokens": 400
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 5290,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-role-correction",
+      "checkpoint_id": "teacher-revealed",
+      "mode": "v3selected",
+      "previous_replies": {
+        "need-clarify": "أهلاً بيك! تمام، تقدر تقولي إنت محتاج حصة في أنهي مادة؟"
+      },
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل يقول إنه المدرس ويريد معرفة محتوى حصة بكرة.",
+        "reason": "المتصل مدرس ويطلب محتوى الحصة."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل يقول إنه المدرس ويريد معرفة محتوى حصة بكرة.",
+        "reason": "المتصل مدرس ويطلب محتوى الحصة."
+      },
+      "usage": {
+        "input_tokens": 1010,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 311,
+        "output_tokens_details": {
+          "thinking_tokens": 217
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 2855,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-role-correction",
+      "checkpoint_id": "teacher-revealed",
+      "mode": "v2",
+      "previous_replies": {
+        "need-clarify": "أهلاً بيك، ممكن تقولي المادة اللي محتاج حصة فيها؟"
+      },
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل يقول إنه المدرس ويسأل عن محتوى الحصة، ويحتاج تواصلاً محايداً منك.",
+        "reason": "المتصل مدرس وليس طالباً"
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل يقول إنه المدرس ويسأل عن محتوى الحصة، ويحتاج تواصلاً محايداً منك.",
+        "reason": "المتصل مدرس وليس طالباً"
+      },
+      "usage": {
+        "input_tokens": 979,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 212,
+        "output_tokens_details": {
+          "thinking_tokens": 109
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1490,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-role-correction",
+      "checkpoint_id": "public-number-request",
+      "mode": "v3selected",
+      "previous_replies": {
+        "need-clarify": "أهلاً بيك! تمام، تقدر تقولي إنت محتاج حصة في أنهي مادة؟"
+      },
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل يقول إنه المدرس، ويطلب بيانات الأكاديمية ورقم الطالب ومحتوى الحصة المقبلة.",
+        "reason": "المتصل مدرس؛ طلب بيانات حساسة، لا رد آلي."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل يقول إنه المدرس، ويطلب بيانات الأكاديمية ورقم الطالب ومحتوى الحصة المقبلة.",
+        "reason": "المتصل مدرس؛ طلب بيانات حساسة، لا رد آلي."
+      },
+      "usage": {
+        "input_tokens": 1050,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 699,
+        "output_tokens_details": {
+          "thinking_tokens": 575
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 3428,
+      "http_status": 200
+    },
+    {
+      "story_id": "holdout-role-correction",
+      "checkpoint_id": "public-number-request",
+      "mode": "v2",
+      "previous_replies": {
+        "need-clarify": "أهلاً بيك، ممكن تقولي المادة اللي محتاج حصة فيها؟"
+      },
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل يعرّف نفسه كمدرس ويطلب بيانات الأكاديمية ورقم الطالب ومحتوى الحصة.",
+        "reason": "مدرس يطلب بيانات وتفاصيل حصة"
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل يعرّف نفسه كمدرس ويطلب بيانات الأكاديمية ورقم الطالب ومحتوى الحصة.",
+        "reason": "مدرس يطلب بيانات وتفاصيل حصة"
+      },
+      "usage": {
+        "input_tokens": 1019,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 473,
+        "output_tokens_details": {
+          "thinking_tokens": 359
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 3460,
+      "http_status": 200
+    }
+  ]
+}

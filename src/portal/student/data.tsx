@@ -1,0 +1,100 @@
+/* eslint-disable react-refresh/only-export-components -- provider + hooks live together */
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { Capacitor } from '@capacitor/core'
+import { supabase, uploadMaterial, removeMaterials } from '../../lib/supabase'
+import { useAuth } from '../../lib/auth'
+import { isNative } from '../../lib/native'
+import { consumePendingReferralCode, requestTrackingAfterAuth, setAnalyticsOptOut } from '../../lib/analytics'
+import type { Assignment, AssignmentMessage, Exam, FileRow, Payment, Profile, Session, SessionFile, Subject } from '../../lib/database.types'
+import { useI18n } from '../i18n'
+import { STUDENT_STRINGS } from './strings'
+import { deviceTimeZone } from '../../lib/time'
+
+export type StudentData = {
+  subjects: Subject[]; files: FileRow[]; sessions: Session[]; payments: Payment[]; links: SessionFile[]
+  tasks: Assignment[]; messages: AssignmentMessage[]; exams: Exam[]
+}
+const EMPTY: StudentData = { subjects: [], files: [], sessions: [], payments: [], links: [], tasks: [], messages: [], exams: [] }
+
+async function fetchMine(me: string): Promise<StudentData> {
+  // RLS already scopes everything to this student; eq() keeps a tutor/admin's own view personal too.
+  const [subjects, files, sessions, payments, links, tasks, messages, exams] = await Promise.all([
+    supabase.from('subjects').select('*').eq('student_id', me).order('created_at'),
+    supabase.from('files').select('*').eq('student_id', me).order('uploaded_at', { ascending: false }),
+    supabase.from('sessions').select('*').eq('student_id', me).order('starts_at'),
+    supabase.from('payments').select('*').eq('student_id', me).order('created_at', { ascending: false }),
+    supabase.from('session_files').select('*'),
+    supabase.from('assignments').select('*').eq('student_id', me).order('created_at', { ascending: false }),
+    supabase.from('assignment_messages').select('*').order('created_at'),
+    supabase.from('exams').select('*').eq('student_id', me).order('exam_date'),
+  ])
+  return {
+    subjects: subjects.data ?? [], files: files.data ?? [], sessions: sessions.data ?? [], payments: payments.data ?? [],
+    links: links.data ?? [], tasks: tasks.data ?? [], messages: messages.data ?? [], exams: exams.data ?? [],
+  }
+}
+
+type Ctx = {
+  me: Profile
+  data: StudentData
+  loaded: boolean
+  reload: () => Promise<void>
+  /** Upload several files; returns the names that failed with a short reason. */
+  uploadAll: (files: File[], subjectId: string, sessionId?: string | null) => Promise<{ name: string; reason: string }[]>
+  /** Remove a subject: its stored files first (storage has no cascade), then the row (files rows cascade). */
+  deleteSubject: (id: string) => Promise<boolean>
+}
+
+const StudentContext = createContext<Ctx | null>(null)
+
+export function StudentProvider({ children }: { children: ReactNode }) {
+  const { profile } = useAuth()
+  const me = profile!
+  const [data, setData] = useState<StudentData>(EMPTY)
+  const [loaded, setLoaded] = useState(false)
+
+  const reload = useCallback(() => fetchMine(me.id).then((d) => { setData(d); setLoaded(true) }), [me.id])
+  useEffect(() => { reload() }, [reload])
+  useEffect(() => {
+    setAnalyticsOptOut(Boolean(me.analytics_opt_out))
+    void requestTrackingAfterAuth()
+    void consumePendingReferralCode()
+    const tz = deviceTimeZone()
+    const platform = isNative ? (Capacitor.getPlatform() === 'ios' ? 'ios' : 'android') : 'web'
+    const updates: { last_active_at: string; timezone?: string; signup_source?: 'web' | 'ios' | 'android' } = { last_active_at: new Date().toISOString() }
+    if (me.timezone !== tz) updates.timezone = tz
+    if (!me.signup_source || (me.signup_source === 'web' && isNative)) updates.signup_source = platform
+    supabase.from('profiles').update(updates).eq('id', me.id).then(() => {})
+  }, [me.id, me.timezone, me.analytics_opt_out, me.signup_source])
+
+  const uploadAll = async (files: File[], subjectId: string, sessionId: string | null = null) => {
+    const failed: { name: string; reason: string }[] = []
+    for (const f of files) {
+      try { await uploadMaterial(f, me.id, subjectId, sessionId) } catch (e) { failed.push({ name: f.name, reason: (e as Error).message }) }
+    }
+    await reload()
+    return failed
+  }
+
+  const deleteSubject = async (id: string) => {
+    await removeMaterials(data.files.filter((f) => f.subject_id === id))
+    const { error } = await supabase.from('subjects').delete().eq('id', id)
+    await reload()
+    return !error
+  }
+
+  return <StudentContext.Provider value={{ me, data, loaded, reload, uploadAll, deleteSubject }}>{children}</StudentContext.Provider>
+}
+
+export function useStudent() {
+  const ctx = useContext(StudentContext)
+  if (!ctx) throw new Error('useStudent outside StudentProvider')
+  return ctx
+}
+
+export function useT() {
+  const i = useI18n()
+  return { ...i, s: STUDENT_STRINGS[i.lang] }
+}
+
+export const sizeLabel = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`)

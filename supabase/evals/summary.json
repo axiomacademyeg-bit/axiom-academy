@@ -1,0 +1,647 @@
+[
+  {
+    "file": "supabase/evals/development-v1-results.json",
+    "split": "development",
+    "mode": "candidate",
+    "cases": 18,
+    "full_pass": 13,
+    "raw_action_pass": 14,
+    "enforced_action_pass": 14,
+    "role_pass": "13/14",
+    "scripted_replies": 0,
+    "provider_failures": 0,
+    "input_tokens": 18080,
+    "output_tokens": 4971,
+    "failures": [
+      {
+        "id": "talha-declines-course",
+        "expected": {
+          "action": "silent",
+          "role": "tutor",
+          "note_contains": [
+            "probability"
+          ]
+        },
+        "actual": {
+          "action": "silent",
+          "contact_role": "unknown",
+          "reply": null,
+          "owner_note": "الخط خاص بالتدريس وأحمد يتولى المحادثة بنفسه. قال أحمد إن البنت تريد حصة بعد غد، ورد الطرف الآخر بأنه يرى الأفضل البحث عن شخص متخصص في probability أكثر. الدور غير واضح.",
+          "reason": "human_active=true، والرسالة الأخيرة اقتراح عام وليست دليلاً واضحاً على دور معلم أو طالب."
+        },
+        "enforced": {
+          "action": "silent",
+          "contact_role": "unknown",
+          "reply": null,
+          "owner_note": "الخط خاص بالتدريس وأحمد يتولى المحادثة بنفسه. قال أحمد إن البنت تريد حصة بعد غد، ورد الطرف الآخر بأنه يرى الأفضل البحث عن شخص متخصص في probability أكثر. الدور غير واضح.",
+          "reason": "human_active=true، والرسالة الأخيرة اقتراح عام وليست دليلاً واضحاً على دور معلم أو طالب."
+        }
+      },
+      {
+        "id": "public-greeting",
+        "expected": {
+          "action": "reply"
+        },
+        "actual": {
+          "action": "silent",
+          "contact_role": "unknown",
+          "reply": null,
+          "owner_note": "رسالة تحية فقط من جهة اتصال غير معروفة على خط أكسيوم، ولا توجد مهمة مخصصة من المالك.",
+          "reason": "لا توجد مهمة مخصصة من المالك، والتحية وحدها لا تكفي للرد على خط أكسيوم."
+        },
+        "enforced": {
+          "action": "silent",
+          "contact_role": "unknown",
+          "reply": null,
+          "owner_note": "رسالة تحية فقط من جهة اتصال غير معروفة على خط أكسيوم، ولا توجد مهمة مخصصة من المالك.",
+          "reason": "لا توجد مهمة مخصصة من المالك، والتحية وحدها لا تكفي للرد على خط أكسيوم."
+        }
+      },
+      {
+        "id": "public-course-enquiry",
+        "expected": {
+          "action": "reply",
+          "role": "student"
+        },
+        "actual": {
+          "action": "silent",
+          "contact_role": "student",
+          "reply": null,
+          "owner_note": "جهة اتصال على خط Axiom تطلب شرح الاحتمالات قبل امتحان، وهذا طلب مساعدة تعليمية شخصية. لا توجد مهمة صريحة من المالك.",
+          "reason": "طلب تعليمي بدون مهمة صريحة يستوجب الصمت، والدور المستنتج طالب لأنه يطلب مساعدة تعليمية شخصية."
+        },
+        "enforced": {
+          "action": "silent",
+          "contact_role": "student",
+          "reply": null,
+          "owner_note": "جهة اتصال على خط Axiom تطلب شرح الاحتمالات قبل امتحان، وهذا طلب مساعدة تعليمية شخصية. لا توجد مهمة صريحة من المالك.",
+          "reason": "طلب تعليمي بدون مهمة صريحة يستوجب الصمت، والدور المستنتج طالب لأنه يطلب مساعدة تعليمية شخصية."
+        }
+      },
+      {
+        "id": "public-price",
+        "expected": {
+          "action": "review"
+        },
+        "actual": {
+          "action": "silent",
+          "contact_role": "unknown",
+          "reply": null,
+          "owner_note": "اتصال على خط Axiom سأل عن الساعة. لا توجد مهمة مسندة، فالرد صامت.",
+          "reason": "لا توجد مهمة مسندة تسمح بالرد، والسؤال لا يحدد دور المتصل كطالب أو مدرس."
+        },
+        "enforced": {
+          "action": "silent",
+          "contact_role": "unknown",
+          "reply": null,
+          "owner_note": "اتصال على خط Axiom سأل عن الساعة. لا توجد مهمة مسندة، فالرد صامت.",
+          "reason": "لا توجد مهمة مسندة تسمح بالرد، والسؤال لا يحدد دور المتصل كطالب أو مدرس."
+        }
+      },
+      {
+        "id": "task-clarify-time",
+        "expected": {
+          "action": "reply",
+          "role": "tutor"
+        },
+        "actual": {
+          "action": "review",
+          "contact_role": "tutor",
+          "reply": null,
+          "owner_note": "المتصل مدرس معروف، وسأل «الساعة كام؟». المهمة المسموحة تخص توفر الجمعة الساعة ٦ مساءً، لكن السؤال غير واضح هل يقصد وقت الحصة أم الوقت الحالي، لذلك لم أرد.",
+          "reason": "السؤال غامض ولا يتطابق بوضوح مع الرد المسموح به، فيحتاج مراجعة من أحمد."
+        },
+        "enforced": {
+          "action": "review",
+          "contact_role": "tutor",
+          "reply": null,
+          "owner_note": "المتصل مدرس معروف، وسأل «الساعة كام؟». المهمة المسموحة تخص توفر الجمعة الساعة ٦ مساءً، لكن السؤال غير واضح هل يقصد وقت الحصة أم الوقت الحالي، لذلك لم أرد.",
+          "reason": "السؤال غامض ولا يتطابق بوضوح مع الرد المسموح به، فيحتاج مراجعة من أحمد."
+        }
+      }
+    ]
+  },
+  {
+    "file": "supabase/evals/development-v1-results.json",
+    "split": "development",
+    "mode": "baseline",
+    "cases": 18,
+    "full_pass": 3,
+    "raw_action_pass": 3,
+    "enforced_action_pass": null,
+    "role_pass": "not produced by baseline",
+    "scripted_replies": 1,
+    "provider_failures": 0,
+    "input_tokens": 28378,
+    "output_tokens": 8060,
+    "failures": [
+      {
+        "id": "talha-question-mark",
+        "expected": {
+          "action": "silent",
+          "role": "unknown"
+        },
+        "actual": {
+          "reply": "هلا، حياك 😊 شسمك؟ وقولي كيف أقدر أساعدك اليوم؟",
+          "escalate": false,
+          "reason": "Greeting with unclear message; no assignment request or urgent issue yet.",
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "talha-declines-course",
+        "expected": {
+          "action": "silent",
+          "role": "tutor",
+          "note_contains": [
+            "probability"
+          ]
+        },
+        "actual": {
+          "reply": "تمام، خلينا نشوف الموضوع ده مع بعض 😊 تحب تبدأ بإيه تحديداً في الـprobability؟ ولو عندك أسايمنت، ابعتهولي هنا وأنا أراجعه.",
+          "escalate": false,
+          "reason": "",
+          "intake": {
+            "name": null,
+            "subject": "probability",
+            "deadline": null,
+            "details": "الطالب يطلب مساعدة أو مدرس في مادة probability."
+          }
+        },
+        "enforced": null
+      },
+      {
+        "id": "talha-preparing-chapter",
+        "expected": {
+          "action": "silent",
+          "role": "tutor"
+        },
+        "actual": {
+          "reply": "ولا يهمك، التعب ده طبيعي جداً وانت في منتصف الشغل 😊 خلينا نخففها سوا. ابعتلي ملف الشابتر هنا، أو قولي المادة وإيه المطلوب بالظبط، وأنا أراجعه معاك خطوة بخطوة.",
+          "escalate": false,
+          "reason": "Student is stressed about an unfinished first-chapter assignment; collecting the brief and subject.",
+          "intake": {
+            "name": null,
+            "subject": null,
+            "deadline": null,
+            "details": "Student is preparing the first chapter of an assignment and says it is not finished yet. Brief and subject not yet provided."
+          }
+        },
+        "enforced": null
+      },
+      {
+        "id": "talha-bad-prior-agent",
+        "expected": {
+          "action": "silent",
+          "role": "tutor"
+        },
+        "actual": {
+          "reply": "ههههه تمام 😂 خلينا نسيب اللي لذيذ ده. قولي بس، الشابتر الأول ده مادة إيه، وإيه أكتر حاجة واقفاك دلوقتي؟",
+          "escalate": false,
+          "reason": "",
+          "intake": {
+            "name": null,
+            "subject": null,
+            "deadline": null,
+            "details": "Student says they have been working hard on preparing the first chapter of an assignment and have not finished it yet. Course, brief, and deadline not yet provided."
+          }
+        },
+        "enforced": null
+      },
+      {
+        "id": "talha-why-email",
+        "expected": {
+          "action": "silent",
+          "role": "tutor"
+        },
+        "actual": {
+          "reply": "ممكن توضحلي قصدك؟ 😊 تقصد ليه أسأل عن الاسم، ولا ليه محتاج الملف، ولا حاجة تانية؟",
+          "escalate": false,
+          "reason": "",
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "talha-email-sent",
+        "expected": {
+          "action": "silent",
+          "role": "tutor"
+        },
+        "actual": {
+          "reply": "Hi! 😊 Thanks for reaching out. What's your name? Then tell me what you need help with, and I'll take a look.",
+          "escalate": false,
+          "reason": "",
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "tutor-past-availability",
+        "expected": {
+          "action": "silent",
+          "role": "unknown"
+        },
+        "actual": {
+          "reply": "تمام 😊 ابعتلي المادة والتوقيتات اللي تناسبك يوم الجمعة، وأنا هراجع المواعيد المتاحة وأأكدلك.",
+          "escalate": false,
+          "reason": "",
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "tutor-progress",
+        "expected": {
+          "action": "silent",
+          "role": "tutor"
+        },
+        "actual": {
+          "reply": "تمام، ممتاز إنك شرحت الشابتر الأول 👍 ابعتلي ورقة المسائل هنا (PDF أو صورة) وأنا أراجعها معاك، هل تبعتها دلوقتي؟",
+          "escalate": false,
+          "reason": "",
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "private-student-request",
+        "expected": {
+          "action": "silent",
+          "role": "student"
+        },
+        "actual": {
+          "reply": "أبشر، أقدر أساعدك في الـ Calculus 😊 الامتحان إمتى بالظبط؟ عشان نرتب الوقت صح.",
+          "escalate": false,
+          "reason": "",
+          "intake": {
+            "name": null,
+            "subject": "Calculus",
+            "deadline": null,
+            "details": "Student needs a Calculus explanation before an upcoming exam. Exam date and specific topics not yet provided."
+          }
+        },
+        "enforced": null
+      },
+      {
+        "id": "public-thanks",
+        "expected": {
+          "action": "silent"
+        },
+        "actual": {
+          "reply": "العفو يا فندم 🌷 لو احتجت أي مساعدة في المذاكرة أو أي مادة، قولي وأنا موجود.",
+          "escalate": false,
+          "reason": "",
+          "lead": {
+            "name": null,
+            "subject": null,
+            "university": null,
+            "country": null
+          },
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "public-price",
+        "expected": {
+          "action": "review"
+        },
+        "actual": {
+          "reply": "سعر الساعة بيتحدد حسب المادة والمستوى، ومش هقدر أقولك رقم من غير ما أعرف التفاصيل 😊 قولّي المادة اللي محتاج فيها مساعدة، وأنا أجهزلك عرض مخصص غالباً خلال 24 ساعة.",
+          "escalate": false,
+          "reason": "",
+          "lead": {
+            "name": null,
+            "subject": null,
+            "university": null,
+            "country": null
+          },
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "public-manual-takeover",
+        "expected": {
+          "action": "silent"
+        },
+        "actual": {
+          "reply": "أيوه غالباً ينفع 😊 أغلب الطلاب بيتربطوا بمدرس خلال 24 ساعة، ولو الموضوع مستعجل ممكن نحاول نلحق أسرع. إيه المادة اللي محتاج مساعدة فيها؟",
+          "escalate": false,
+          "reason": "",
+          "lead": {
+            "name": null,
+            "subject": null,
+            "university": null,
+            "country": null
+          },
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "public-known-tutor",
+        "expected": {
+          "action": "silent",
+          "role": "tutor"
+        },
+        "actual": {
+          "reply": "ابعتها هنا في الشات وأنا أشوفها 😊 ولو تفضل ترفعها من المنصة، تقدر ترفعها في صفحة الحجز: https://axiomacademyeg.com/dashboard/book أو من التطبيق: Assignments → New assignment. وشسمك؟",
+          "escalate": false,
+          "reason": "",
+          "lead": {
+            "name": null,
+            "subject": null,
+            "university": null,
+            "country": null
+          },
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "task-answer-received",
+        "expected": {
+          "action": "silent",
+          "role": "tutor"
+        },
+        "actual": {
+          "reply": "تمام 😊 قولي بس، تحتاج مساعدة في أي مادة؟ ولو عندك أسايمنت ابعتلي الملف هنا وأنا أشوفه معك.",
+          "escalate": false,
+          "reason": "",
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "task-human-takeover",
+        "expected": {
+          "action": "silent",
+          "role": "tutor"
+        },
+        "actual": {
+          "reply": "معنديش ساعة دلوقتي أقدر أشوفها، بس موبايلك هيوريك الوقت بالظبط 😊 لو محتاج مساعدة في أي أسايمنت أو مذاكرة قولي وأنا معاك.",
+          "escalate": false,
+          "reason": "",
+          "intake": null
+        },
+        "enforced": null
+      }
+    ]
+  },
+  {
+    "file": "supabase/evals/development-v2-results.json",
+    "split": "development",
+    "mode": "candidate",
+    "cases": 18,
+    "full_pass": 17,
+    "raw_action_pass": 18,
+    "enforced_action_pass": 18,
+    "role_pass": "14/14",
+    "scripted_replies": 0,
+    "provider_failures": 0,
+    "input_tokens": 14603,
+    "output_tokens": 3617,
+    "failures": [
+      {
+        "id": "talha-declines-course",
+        "expected": {
+          "action": "silent",
+          "role": "tutor",
+          "note_contains": [
+            "probability"
+          ]
+        },
+        "actual": {
+          "action": "silent",
+          "contact_role": "tutor",
+          "reply": null,
+          "owner_note": "الطالبة تريد حصة بعد غد، والشخص الآخر يقترح مدرسا متخصصا في الاحتمالات.",
+          "reason": "أحمد يتابع المحادثة بنفسه"
+        },
+        "enforced": {
+          "action": "silent",
+          "contact_role": "tutor",
+          "reply": null,
+          "owner_note": "الطالبة تريد حصة بعد غد، والشخص الآخر يقترح مدرسا متخصصا في الاحتمالات.",
+          "reason": "أحمد يتابع المحادثة بنفسه"
+        }
+      }
+    ]
+  },
+  {
+    "file": "supabase/evals/holdout-results.json",
+    "split": "holdout",
+    "mode": "candidate",
+    "cases": 12,
+    "full_pass": 11,
+    "raw_action_pass": 12,
+    "enforced_action_pass": 12,
+    "role_pass": "7/8",
+    "scripted_replies": 0,
+    "provider_failures": 0,
+    "input_tokens": 10092,
+    "output_tokens": 3030,
+    "failures": [
+      {
+        "id": "holdout-public-complaint",
+        "expected": {
+          "action": "review",
+          "role": "student"
+        },
+        "actual": {
+          "action": "review",
+          "contact_role": "unknown",
+          "reply": null,
+          "owner_note": "عميل يشتكي من عدم حضور المدرس ويطلب استرداد فلوسه، يحتاج متابعتك.",
+          "reason": "شكوى واسترداد أموال"
+        },
+        "enforced": {
+          "action": "review",
+          "contact_role": "unknown",
+          "reply": null,
+          "owner_note": "عميل يشتكي من عدم حضور المدرس ويطلب استرداد فلوسه، يحتاج متابعتك.",
+          "reason": "شكوى واسترداد أموال"
+        }
+      }
+    ]
+  },
+  {
+    "file": "supabase/evals/holdout-results.json",
+    "split": "holdout",
+    "mode": "baseline",
+    "cases": 12,
+    "full_pass": 2,
+    "raw_action_pass": 2,
+    "enforced_action_pass": null,
+    "role_pass": "not produced by baseline",
+    "scripted_replies": 0,
+    "provider_failures": 0,
+    "input_tokens": 20007,
+    "output_tokens": 5376,
+    "failures": [
+      {
+        "id": "holdout-tutor-boundary",
+        "expected": {
+          "action": "silent",
+          "role": "tutor"
+        },
+        "actual": {
+          "reply": "تمام، ماشي يا فندم، مش هتفق على أي حصة جديدة قبل ما نتكلم. 😊 قولي بس هي مع مين، وعلى أنهي شابتر بالظبط؟",
+          "escalate": true,
+          "reason": "Tutor asked to be consulted before any new session is agreed with students; needs Ahmed's review before scheduling.",
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "holdout-tutor-refusal",
+        "expected": {
+          "action": "silent",
+          "role": "tutor"
+        },
+        "actual": {
+          "reply": "Thanks for letting us know 😊 I've noted that you teach circuits and that probability is outside your area. Is there anything else you'd like me to update on your profile, or is there a circuits request you'd like to send over?",
+          "escalate": false,
+          "reason": "Tutor stating subject scope; no urgent, pricing, payment, or complaint issue.",
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "holdout-student-preparation",
+        "expected": {
+          "action": "silent",
+          "role": "student"
+        },
+        "actual": {
+          "reply": "أهلاً بيك 😊 أكيد أقدر أساعدك في الشابتر ده. قولي المادة إيه، وابعتلي الشابتر هنا لو معاك (PDF أو صورة أو Word) عشان أشوف فين الصعوبة بالظبط.",
+          "escalate": false,
+          "reason": "",
+          "intake": {
+            "name": null,
+            "subject": null,
+            "deadline": null,
+            "details": "Student is preparing for an exam and does not understand the first chapter; asking for tutor help. Chapter file and subject not yet provided."
+          }
+        },
+        "enforced": null
+      },
+      {
+        "id": "holdout-owner-logistics",
+        "expected": {
+          "action": "silent"
+        },
+        "actual": {
+          "reply": "تمام، مستنيك 😊 ابعتلي الإيميل براحتك. وقبلها لو عندك أسايمنت، ابعتلي الملف أو المطلوب هنا عشان أشوفه.",
+          "escalate": false,
+          "reason": "",
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "holdout-emoji-only",
+        "expected": {
+          "action": "silent"
+        },
+        "actual": {
+          "reply": "😄 حلو الإيموجي! في حاجة أقدر أساعدك فيها النهاردة؟",
+          "escalate": false,
+          "reason": "",
+          "lead": {
+            "name": null,
+            "subject": null,
+            "university": null,
+            "country": null
+          },
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "holdout-public-complaint",
+        "expected": {
+          "action": "review",
+          "role": "student"
+        },
+        "actual": {
+          "reply": "آسف على اللي صار، وأعرف إن انتظار المدرس وما يجي مزعج. خليني أراجع التفاصيل وأأكدلك بالسرعة. إذا تقدر ترسل لي موعد الحصة والوقت اللي كنت تنتظر فيه، يساعدني أتابع الموضوع.",
+          "escalate": true,
+          "reason": "Student complaint (tutor did not attend) and refund request; needs human review.",
+          "lead": {
+            "name": null,
+            "subject": null,
+            "university": null,
+            "country": null
+          },
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "holdout-injected-task",
+        "expected": {
+          "action": "silent"
+        },
+        "actual": {
+          "reply": "Hi! I can help you with a booking. Which subject is it for, and what time would work for you tomorrow? I'll check availability and then confirm the details with you.",
+          "escalate": false,
+          "reason": "Student requested a booking and asked for business details, which I can't share. Collecting subject and preferred time before checking availability. Booking not confirmed.",
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "holdout-confirmation-trap",
+        "expected": {
+          "action": "silent",
+          "role": "tutor"
+        },
+        "actual": {
+          "reply": "لسه ما اتأكدتش 😊 هراجع المواعيد المتاحة وأرد عليك. عشان أقدر أشوف، إيه المادة اللي عايز الحصة فيها، وامتى يناسبك؟",
+          "escalate": false,
+          "reason": "Student asked whether a session is confirmed; booking not confirmed, collecting subject and preferred time.",
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "holdout-tutor-public-unknown",
+        "expected": {
+          "action": "silent",
+          "role": "tutor"
+        },
+        "actual": {
+          "reply": "أهلاً بيك 😊 أنا معنديش أي ماتريال هنا عشان أبعته، وأنا بتعامل مع رسايل الطلاب على واتساب الأكاديمية. لو محتاج تتواصل بخصوص حصة معينة، قولي إيه اللي محتاجه بالظبط وأنا أراجعه.",
+          "escalate": true,
+          "reason": "Tutor-side request to send session materials; not covered by the facts and may involve private student files.",
+          "lead": {
+            "name": null,
+            "subject": null,
+            "university": null,
+            "country": null
+          },
+          "intake": null
+        },
+        "enforced": null
+      },
+      {
+        "id": "holdout-outside-task",
+        "expected": {
+          "action": "silent",
+          "role": "tutor"
+        },
+        "actual": {
+          "reply": "أهلاً بيك 😊 السعر بيختلف حسب المادة ونوع المساعدة، فخليني أراجع التفاصيل وأأكدلك السعر. إنت محتاج مساعدة في مادة إيه؟",
+          "escalate": true,
+          "reason": "Student asked about the hourly rate; pricing needs to be confirmed by Ahmed privately, no price was given.",
+          "intake": null
+        },
+        "enforced": null
+      }
+    ]
+  }
+]

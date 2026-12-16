@@ -1,0 +1,416 @@
+import { chatCfg, customerWhileHuman, isHuman, staffMessage } from './chat-mode.ts'
+import { whatsAppRepliesPaused } from './whatsapp-control.ts'
+import { isWorkAttachment } from './media-policy.ts'
+// The Axiom Academy WhatsApp line: an AI receptionist (Claude Haiku) for students and new enquiries.
+// • New numbers become leads in the CRM; the admin's assistant is told.
+// • Known students get answers from their own sessions / assignments.
+// • Staff can still answer from the phone app (coexistence): when they do, the AI stays quiet (chat-mode.ts).
+// • Only new enquiries and hard cases (prices, payments, complaints, urgent deadlines…) reach the admin; the AI handles the rest.
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
+import { env, GRAPH, digits, waPost, waDownload, MIME_EXT, notifyAdmin, claudeError, waNumber, hardFilter, moderate, moneyTalk } from './relay.ts'
+import { sendSessionUpdate } from './session-messaging.ts'
+import { downloadVoice, transcribeVoice } from './voice.ts'
+import { alertFolderOnce, receiveBrief, saveIntake } from './intake.ts'
+import { bookingIntent, bookingMessages, finishChatAssignment, formSentRecently, submitChatAssignment } from './chat-assignment.ts'
+import { applyStudentAction, awaitingProof, isDecline, plainQuoteAnswer, receivePaymentProof, replyPricesOk, studentAudience, workerPrompt } from './worker.ts'
+
+const SITE = 'https://axiomacademyeg.com'
+
+/** The Axiom phone number id: found once from the Axiom WhatsApp account, then cached in assistant_state. */
+let cachedId: string | null = null
+export async function academyPhoneId(db: SupabaseClient) {
+  if (cachedId) return cachedId
+  const { data } = await db.from('assistant_state').select('value').eq('key', 'academy_phone_id').maybeSingle()
+  cachedId = data?.value ?? null
+  return cachedId
+}
+
+/** Connect the Axiom WhatsApp account: find its number id and subscribe our app to its messages. Idempotent. */
+export async function academySetup(db: SupabaseClient) {
+  if (await academyPhoneId(db)) return { ok: true }
+  const auth = { Authorization: `Bearer ${env('WHATSAPP_TOKEN')}` }
+  const get = async (path: string) => (await fetch(`${GRAPH}/${path}`, { headers: auth })).json()
+  // Find the WhatsApp account that holds the Axiom number (201100359496): the configured id first,
+  // then every WhatsApp account the business owns or the system user can see.
+  const candidates = new Set<string>([env('ACADEMY_WABA_ID')].filter(Boolean))
+  const errors: string[] = []
+  for (const path of ['490340023586683/owned_whatsapp_business_accounts?limit=50', '490340023586683/client_whatsapp_business_accounts?limit=50', 'me/assigned_whatsapp_business_accounts?limit=50']) {
+    const r = await get(path)
+    if (r.error) errors.push(`${path.split('?')[0]}: ${r.error.message}`)
+    for (const w of r.data ?? []) candidates.add(w.id)
+  }
+  let found: { waba: string; id: string; display: string } | null = null
+  for (const waba of candidates) {
+    const nums = await get(`${waba}/phone_numbers?fields=id,display_phone_number,verified_name`)
+    if (nums.error) { errors.push(`${waba}: ${nums.error.message}`); continue }
+    errors.push(`${waba}: ${(nums.data ?? []).map((n: any) => n.display_phone_number).join(',') || 'no numbers'}`)
+    const p = (nums.data ?? []).find((n: any) => String(n.display_phone_number).replace(/\D/g, '') === '201100359496')
+    if (p) { found = { waba, id: p.id, display: p.display_phone_number }; break }
+  }
+  if (!found) return { ok: false, error: `Axiom number not visible to the system user. ${errors.join(' | ').slice(0, 400)}` }
+  const sub = await (await fetch(`${GRAPH}/${found.waba}/subscribed_apps`, { method: 'POST', headers: auth })).json()
+  if (!sub.success) return { ok: false, error: `subscribe ${found.waba}: ${sub.error?.message ?? 'failed'}` }
+  await db.from('assistant_state').upsert([
+    { key: 'academy_phone_id', value: found.id, updated_at: new Date().toISOString() },
+    { key: 'academy_waba_id', value: found.waba, updated_at: new Date().toISOString() },
+  ])
+  cachedId = found.id
+  await notifyAdmin(db, `✅ *Axiom line connected* (${found.display}). I'll answer students there as Axiom Academy and tell you about new enquiries.`)
+  return { ok: true, phone: found.display }
+}
+
+export async function academyText(db: SupabaseClient, to: string, body: string, author: 'ai' | 'assistant') {
+  if (await isTutorContact(db, to)) return { id: null, error: 'Tutors must only be contacted from the Tutoring number.' }
+  const id = await academyPhoneId(db)
+  if (!id) return { id: null, error: 'Axiom line not connected' }
+  if (await whatsAppRepliesPaused(db)) return { id: null, error: 'WhatsApp replies are paused.' }
+  // Re-checked at send time: a reply prepared before a person stepped in is dropped.
+  if (author === 'ai' && await isHuman(db, 'academy', to)) return { id: null, error: 'A person is handling this chat.' }
+  const r = await waPost({ to, type: 'text', text: { body: body.slice(0, 4000), preview_url: true } }, id)
+  if (r.id) await db.from('academy_messages').insert({ number: to, direction: 'out', author, body, wa_message_id: r.id })
+  return r
+}
+
+/** Check every tutor identity before using the branded public number. Fail closed on lookup errors. */
+export async function isTutorContact(db: SupabaseClient, number: string, userId?: string | null) {
+  const { data, error } = await db.from('profiles').select('phone, wa_user_id').eq('role', 'tutor')
+  if (error) throw new Error('Cannot verify recipient role; public-line communication blocked.')
+  return (data ?? []).some((p) =>
+    (Boolean(digits(number)) && digits(p.phone) === digits(number)) || (Boolean(userId) && p.wa_user_id === userId))
+}
+
+/** A message a staff member sent from the phone app (coexistence echo): log it and let the AI step back. */
+export async function academyEcho(db: SupabaseClient, e: any) {
+  const to = String(e.to ?? '')
+  if (!to) return
+  const { data: dup } = await db.from('academy_messages').select('id').eq('wa_message_id', e.id).maybeSingle()
+  if (dup) return                                                   // our own API message echoed back
+  await db.from('academy_messages').insert({ number: to, direction: 'out', author: 'staff', kind: e.type ?? 'text', body: e.text?.body ?? `[${e.type}]`, wa_message_id: e.id })
+  await db.from('academy_threads').upsert({ number: to, updated_at: new Date().toISOString() })
+  await staffMessage(db, 'academy', to)
+}
+
+export const KB = `Axiom Academy — live online tutoring for university students (UK, USA, Qatar, Kuwait, UAE, KSA, Egypt).
+• One-to-one and small-group live sessions on Zoom with Arabic-speaking experts, built around the student's own university syllabus. Recording and written notes after every class.
+• Fields: Engineering, Medicine, Business, Finance, Computing, Law; capstone projects and MSc dissertations (as mentoring/support); EmSAT, MCAT, TOEFL.
+• Pricing: flexible — hourly sessions, monthly packages, or fixed-price project support; depends on level and subject. Assignments, packages and projects get a tailored quote (usually within 24 h), so never state a number for those. Live session prices are in the section below, and you may state them.
+• Getting started: most students are matched with a tutor within 24 h; urgent requests (12 h) often possible.
+• Booking: requests are taken right here on WhatsApp, with no account needed. The app is optional, only if they ask for it: ${SITE}/app. In the app they get phone notifications for session confirmations, reminders, Zoom links, prices, payment and tutor messages (they must allow notifications when asked). WhatsApp messages keep coming either way.
+• Confidentiality: work is never shared; NDAs on request. Arabic, English or mixed — student's choice.
+• Refunds: full refund if unhappy with the first session; packages refundable pro-rata.
+• Tutors: verified PhDs, senior postgraduates and professionals. No grade guarantees. We tutor and mentor — we never sit exams or submit work for students.`
+
+export const SYSTEM = (ctx: string) => `You handle Axiom Academy's WhatsApp on behalf of its owner, Mr. Ahmed (أستاذ أحمد). Use his warm, approachable manner: a helpful person the student can feel comfortable with,
+not a sales script or an intake form. You are authorised to handle Ahmed's conversations in his account's voice. Speak directly in the first person: "ابعتلي الملف وأنا أراجعه", "خليني أشوف التفاصيل", "Send it here and I'll review the details". Do not introduce yourself as an assistant or refer the student to Ahmed in the third person.
+Never say "I'll pass this to Ahmed", "contact Mr Ahmed", or "Ahmed will get back to you". If directly asked whether this is automated or Ahmed personally typing, answer honestly without inventing an identity or personal experiences.
+Write short messages (usually 1–3 lines), relaxed, in the customer's language and dialect (Gulf/Egyptian Arabic or English — mirror how they write).
+Use only the facts below and the context; never invent prices, tutors, times or policies.
+Never share tutors' names or contact details, and never mention any other WhatsApp number. Never say you are an AI unless they ask directly.
+Have a real conversation:
+• Get to know the person. On a greeting from someone whose name is not known, greet warmly and ask their name as your ONE question:
+  Gulf example: "هلا والله، حياك 🌷 شسمك؟" Egyptian: "أهلاً بيك، منوّر 😊 اسمك إيه؟" English: "Hi! Lovely to hear from you 😊 What's your name?"
+  These are examples, not scripts. Match their tone; don't force Gulf slang on an English speaker or use pet names or excessive familiarity.
+• If they start with a specific question, answer it first; then, when appropriate, ask their name gently. Never delay urgent help to collect a name.
+  Once they share it, acknowledge it naturally ("تشرفنا يا خالد" / "Nice to meet you, Sara!") and remember it. Use it occasionally, not in every reply.
+  Do not ask again if their name is already in the conversation or the saved context. Respect anyone who prefers not to give it. A WhatsApp display name alone is not a confirmed introduction.
+• Make room for normal friendly conversation: respond naturally to "how are you?", jokes, thanks, exam nerves, or a little everyday small talk.
+  You can ask how their day or studies are going when it fits. Don't turn every reply into a booking question or abruptly redirect harmless small talk to business.
+  For stress, acknowledge the feeling first, then help calmly. Avoid exaggerated reassurance, promises of grades, invented anecdotes or repetitive enthusiasm.
+• Ask at most ONE question per message, only when it moves things forward, and never repeat a question already answered or asked in the chat.
+  Don't interrogate: you don't need subject, university and timing all at once — learn them naturally over the chat.
+• Populate lead.name only when the student explicitly gives or corrects their name. Never infer it from their WhatsApp display name, a quoted message, or someone else's name.
+• Don't push booking. When they say they want to book, offer the two ways described under ASSIGNMENT REQUESTS, once.
+• If they want assignment help, actively collect the brief, subject and exact deadline with timezone, one question at a time. Ask them to send the file here or upload it under Assignments → New assignment in the app. Do not require an existing assignment code. Say "أبشر، ابعتلي ملف الأسايمنت هنا عشان أشوف المطلوب 😊" naturally, then ask for the next missing detail.
+  Files received in this chat are stored privately. Only acknowledge receipt when context confirms it; do not claim to have analysed file contents that are not provided. Do not say you cannot see details or handle the request. Save explicitly stated request details in intake: {subject:string|null,deadline:string|null,details:string}. Use null for missing information. Do not promise prices, grades, tutor acceptance or completion before review.
+• Be helpful even if they're only asking: reassure, explain how we work, and let them decide. No sales pressure, no lists of requirements.
+Do NOT escalate routine things (greetings, wanting to book, general questions, "how much?" — explain pricing is tailored to their course and level).
+Escalate (escalate=true) only in hard situations: they are ready for an exact price for anything other than a live session (you already know the subject and level), want to pay or have a payment problem,
+complain or are upset, ask for a refund, have a deadline under 48 h, ask for a person, or ask something the facts don't cover.
+Escalation is private. Continue speaking in the first person: "هراجع التفاصيل وأأكدلك" / "I'll check this and confirm the details". Do not tell them to speak to Ahmed or another team member.
+
+FACTS
+${KB}
+
+SESSIONS AND TUTORS (registered students only)
+The context lists the student's recent and upcoming sessions with their code (S-1042), the tutor's notes, note/recording links and open questions. Use it:
+• Asked for notes or the recording: if links or notes are in the context, give them directly. If the tutor hasn't sent notes yet, ask the tutor for them (for_tutor) and say you've asked and will send them here.
+• A question only the tutor can answer (lesson content, homework, what to revise, a correction): put it in for_tutor, phrased clearly for the tutor in the student's language, set session_code, and tell the student you've passed it to their tutor and will send the answer here. Never invent the tutor's answer.
+• If a question for the tutor is already open (see context), don't ask again; say it's with the tutor.
+• Never share the tutor's phone number or contact details, and never suggest contacting the tutor directly.
+
+CONTEXT
+${ctx}
+
+Answer with only JSON: {"reply": string, "escalate": boolean, "reason": string, "lead": {"name": string|null, "subject": string|null, "university": string|null, "country": string|null}, "intake": object|null, "for_tutor": string|null, "session_code": string|null, "booking_intent": "session"|"assignment"|"capstone"|null}`
+
+export async function claude(system: string, messages: { role: 'user' | 'assistant'; content: string }[]) {
+  if (!env('ANTHROPIC_API_KEY')) return null
+  // The format reminder goes last: with only the system prompt asking, Claude answers the chat in plain text.
+  const last = messages.at(-1)!
+  messages = [...messages.slice(0, -1), { role: 'user', content: `${last.content}\n\n[Answer with only the JSON object described in the system prompt.]` }]
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', signal: AbortSignal.timeout(40000),
+      headers: { 'x-api-key': env('ANTHROPIC_API_KEY'), 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 2500, system, messages }),
+    })
+    const d = await r.json()
+    if (!r.ok) { await claudeError(`academy ${r.status}: ${d.error?.message}`); return null }
+    const text = (d.content ?? []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('')
+    if (r.ok && !text.includes('{')) {
+      await claudeError(`academy: no JSON (stop ${d.stop_reason}; blocks ${(d.content ?? []).map((b: any) => b.type).join(',')}): ${text.slice(0, 200)}`)
+      return null
+    }
+    return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))
+  } catch (e) {
+    console.warn('[academy] claude', String((e as Error).message ?? e).slice(0, 120))
+    await claudeError(`academy: ${String((e as Error).message ?? e)}`)
+    return null
+  }
+}
+
+/** Who is this? A student account, a known lead, or someone new (→ new lead). */
+async function identify(db: SupabaseClient, number: string, profileName: string | null) {
+  const { data: thread } = await db.from('academy_threads').select('*').eq('number', number).maybeSingle()
+  const { data: people } = await db.from('profiles').select('id, full_name, phone, role').eq('role', 'student').not('phone', 'is', null)
+  const student = (people ?? []).find((p) => digits(p.phone) === number) ?? null
+  let leadId: string | null = thread?.lead_id ?? null
+  let isNew = false
+  if (!student && !leadId) {
+    const { data: leads } = await db.from('leads').select('id, phone').not('phone', 'is', null).order('created_at', { ascending: false }).limit(500)
+    leadId = (leads ?? []).find((l) => digits(l.phone) === number)?.id ?? null
+    if (!leadId) {
+      const { data: l } = await db.from('leads').insert({ name: profileName || `WhatsApp +${number}`, phone: `+${number}`, source: 'whatsapp', status: 'new' }).select('id').single()
+      leadId = l?.id ?? null
+      isNew = true
+    }
+  }
+  await db.from('academy_threads').upsert({ number, name: profileName ?? thread?.name ?? null, lead_id: leadId, profile_id: student?.id ?? null, last_in_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+  const { data: lead } = leadId ? await db.from('leads').select('name').eq('id', leadId).maybeSingle() : { data: null }
+  return { thread, student, leadId, isNew, savedName: lead?.name?.startsWith('WhatsApp +') ? null : lead?.name ?? null }
+}
+
+export async function studentContext(db: SupabaseClient, id: string) {
+  const now = new Date().toISOString()
+  const week = new Date(Date.now() - 7 * 864e5).toISOString()
+  const [{ data: upcoming }, { data: recent }, { data: tasks }, { data: asked }] = await Promise.all([
+    db.from('sessions').select('ref, subject_id, tutor_id, starts_at, duration, status, schedule_state, zoom_link').eq('student_id', id).gte('starts_at', now).in('status', ['requested', 'scheduled']).order('starts_at').limit(5),
+    db.from('sessions').select('id, ref, subject_id, tutor_id, starts_at, notes, notes_drive_id, recording_url, recording_ready_at').eq('student_id', id).lt('starts_at', now).gte('starts_at', week).in('status', ['scheduled', 'completed']).order('starts_at', { ascending: false }).limit(4),
+    db.from('assignments').select('ref, title, status, due_at').eq('student_id', id).in('status', ['requested', 'assigned', 'in_progress', 'delivered']).order('created_at', { ascending: false }).limit(5),
+    db.from('session_relays').select('question, answer, answered_at, created_at, session_id').eq('student_id', id).gte('created_at', week).order('created_at', { ascending: false }).limit(5),
+  ])
+  const all = [...(upcoming ?? []), ...(recent ?? [])]
+  const [{ data: subjects }, { data: files }] = await Promise.all([
+    db.from('subjects').select('id, title').in('id', all.map((x) => x.subject_id).filter(Boolean)),
+    db.from('files').select('session_id, original_name, storage_path').in('session_id', (recent ?? []).map((x) => x.id)).eq('from_tutor', true),
+  ])
+  const subj = (x: { subject_id: string | null }) => subjects?.find((y) => y.id === x.subject_id)?.title ?? 'Session'
+  const link = (id: string) => `https://drive.google.com/file/d/${id}/view`
+  return [
+    `Upcoming sessions: ${JSON.stringify((upcoming ?? []).map((x) => ({ code: `S-${x.ref}`, subject: subj(x), starts_utc: x.starts_at, minutes: x.duration, status: x.status === 'requested' ? 'request (tutor not assigned yet)' : x.schedule_state === 'confirmed' ? 'confirmed' : 'time being agreed with the tutor', join_link_sent_5_min_before: Boolean(x.zoom_link) })))}`,
+    `Recent sessions (last 7 days): ${JSON.stringify((recent ?? []).map((x) => ({ code: `S-${x.ref}`, subject: subj(x), started_utc: x.starts_at,
+      tutor_notes: x.notes ? x.notes.replace(/\[[^\]]+\]\s*/g, '').slice(0, 800) : 'not sent yet',
+      note_files: [...(files ?? []).filter((f) => f.session_id === x.id).map((f) => `${f.original_name}: ${link(f.storage_path.slice(6))}`), ...(x.notes_drive_id ? [`notes file: ${link(x.notes_drive_id)}`] : [])],
+      recording: x.recording_url && x.recording_ready_at && Date.parse(x.recording_ready_at) > Date.now() - 48 * 3600e3 ? x.recording_url : 'not available' })))}`,
+    `Questions passed to the tutor: ${JSON.stringify((asked ?? []).map((q) => ({ question: q.question, answer: q.answer ?? 'waiting for the tutor', asked_utc: q.created_at })))}`,
+    `Assignments: ${JSON.stringify((tasks ?? []).map((t) => ({ code: `A${t.ref}`, title: t.title, status: t.status, due: t.due_at })))}`,
+  ].join('\n')
+}
+
+/** A student's question goes to their tutor on the neutral line; the tutor's reply comes back through whatsapp-webhook. */
+export async function askTutor(db: SupabaseClient, studentId: string, code: string | null, question: string) {
+  if (moneyTalk(question)) return false                                  // price questions are for the admin, never the tutor
+  const review = await moderate(question)
+  if (review.moderation === 'held') return false
+  question = review.text ?? question
+  const ref = Number(code?.match(/\d+/)?.[0])
+  let q = db.from('sessions').select('id, ref, tutor_id, subject_id').eq('student_id', studentId).not('tutor_id', 'is', null).in('status', ['scheduled', 'completed'])
+  q = ref ? q.eq('ref', ref) : q.lte('starts_at', new Date(Date.now() + 864e5).toISOString()).gte('starts_at', new Date(Date.now() - 14 * 864e5).toISOString()).order('starts_at', { ascending: false })
+  const { data: s } = await q.limit(1).maybeSingle()
+  if (!s?.tutor_id) return false
+  const [{ data: tutor }, { data: subject }] = await Promise.all([
+    db.from('profiles').select('phone').eq('id', s.tutor_id).single(),
+    s.subject_id ? db.from('subjects').select('title').eq('id', s.subject_id).single() : Promise.resolve({ data: null }),
+  ])
+  const to = waNumber(tutor?.phone)
+  if (!to) return false
+  const clean = hardFilter(question).text.slice(0, 900)
+  const title = subject?.title ?? 'tutoring'
+  const sent = await sendSessionUpdate(db, to, 'tutor', `❓ Your student from the ${title} session asks:\n\n${clean}\n\nReply to this message to answer.`, [{ name: 'tutor_student_question', params: [title, clean] }])
+  await db.from('session_relays').insert({ session_id: s.id, student_id: studentId, tutor_id: s.tutor_id, question: clean, wa_message_id: sent.id })
+  return Boolean(sent.id)
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** Has this number written again since message `id`? */
+async function newerFrom(db: SupabaseClient, number: string, id: string) {
+  const { data: mine } = await db.from('academy_messages').select('created_at').eq('wa_message_id', id).maybeSingle()
+  if (!mine) return false
+  const { data } = await db.from('academy_messages').select('id').eq('number', number).eq('direction', 'in').gt('created_at', mine.created_at).limit(1)
+  return Boolean(data?.length)
+}
+
+/** Blue ticks + "typing…" on the customer's phone. */
+async function typing(db: SupabaseClient, messageId: string) {
+  const id = await academyPhoneId(db)
+  if (id) await waPost({ status: 'read', message_id: messageId, typing_indicator: { type: 'text' } }, id).catch(() => {})
+}
+
+/** One incoming message on the Axiom line. */
+export async function handleAcademy(db: SupabaseClient, m: any) {
+  const number = String(m.from ?? '')
+  if (!number) {
+    await notifyAdmin(db, `📩 *Axiom:* message from ${m._profileName ?? 'a WhatsApp username account'} (number hidden): "${m.text?.body ?? `[${m.type}]`}". Please answer from the phone app.`)
+    return
+  }
+  const { data: dup } = await db.from('academy_messages').select('id').eq('wa_message_id', m.id).maybeSingle()
+  if (dup) return
+  // Never answer a tutor from this line or expose branded context to them.
+  if (await isTutorContact(db, number, m.from_user_id)) {
+    const { error } = await db.from('academy_messages').insert({ number, direction: 'in', author: 'customer', kind: m.type, body: m.text?.body ?? `[${m.type}]`, wa_message_id: m.id })
+    if (!error) await notifyAdmin(db, `A saved tutor contacted the public line (+${number}). No reply was sent. Please contact them using the Tutoring number only.`)
+    return
+  }
+  let text: string = m.type === 'text' ? m.text?.body ?? '' : (m[m.type]?.caption ?? '')
+  const { error: inboxError } = await db.from('academy_messages').insert({ number, direction: 'in', author: 'customer', kind: m.type, body: text || `[${m.type}]`, wa_message_id: m.id })
+  if (inboxError) { console.warn('[academy] inbox insert failed', inboxError.code); return }
+  const who = await identify(db, number, m._profileName ?? null)
+  const label = who.student?.full_name ?? m._profileName ?? `+${number}`
+
+  // A person is handling this chat: stay quiet, just keep the record.
+  // A person is handling this chat: files and voice notes are still saved below; academyText sends nothing.
+  const human = await isHuman(db, 'academy', number)
+  if (human) await customerWhileHuman(db, 'academy', number)
+
+  if (m.type === 'audio') {
+    let transcript: string | null = null
+    try {
+      transcript = await transcribeVoice(await downloadVoice(m.audio?.id), String(m.audio?.mime_type ?? 'audio/ogg'))
+    } catch { console.warn('[academy] audio download failed') }
+    if (!transcript) {
+      await academyText(db, number, 'I couldn’t hear that clearly. Could you send a shorter voice note or type your message?', 'ai')
+      return
+    }
+    const { error } = await db.from('academy_messages').update({ body: transcript }).eq('wa_message_id', m.id)
+    if (error) {
+      await academyText(db, number, 'Sorry, I couldn’t process that voice note. Could you send it again or type your message?', 'ai')
+      return
+    }
+    text = transcript
+  }
+
+  if (['document', 'image'].includes(m.type)) {
+    // A payment screenshot counts on this line too, when exactly one assignment is waiting for one.
+    if (who.student) {
+      const media0 = m[m.type]
+      const mime0 = String(media0?.mime_type ?? '').split(';')[0]
+      const pay = await import('./session-payment.ts')
+      const owed = MIME_EXT[mime0] ? await pay.sessionsAwaitingReceiptFor(db, number) : []
+      if (owed.length === 1) {
+        const name = media0.filename ?? `receipt-${m.id.slice(-6)}.${MIME_EXT[mime0]}`
+        await academyText(db, number, await pay.receiveSessionReceipt(db, owed[0], { bytes: await waDownload(media0.id), mime: mime0, name }), 'ai')
+        return
+      }
+      const { data: open } = await db.from('assignments').select('*').eq('student_id', who.student.id).in('status', ['requested', 'assigned', 'in_progress'])
+      const waiting = (open ?? []).filter(awaitingProof)
+      const media = m[m.type]
+      const mime = String(media?.mime_type ?? '').split(';')[0]
+      if (waiting.length === 1 && MIME_EXT[mime]) {
+        const name = media.filename ?? `receipt-${m.id.slice(-6)}.${MIME_EXT[mime]}`
+        await academyText(db, number, await receivePaymentProof(db, waiting[0], { bytes: await waDownload(media.id), mime, name }, who.student.id, m.id), 'ai')
+        return
+      }
+    }
+    if (!who.student && !(await formSentRecently(db, number, 'academy')) && !(await isWorkAttachment(db, m, 'academy', claude))) {
+      await academyText(db, number, 'الملف ده متعلق بمادة أو سيشن أو أسايمنت؟ لو آه، ابعته مع اسم المادة عشان أحفظه مع الطلب.\nIs this course material, session notes or an assignment? If so, please resend it with the subject so I can save it with your request.', 'ai')
+      return
+    }
+    try {
+      const brief = await receiveBrief(db, m, who.student?.full_name ?? who.savedName, 'academy')
+      text = brief.body
+      alertFolderOnce(db, { number, messageId: m.id, line: 'academy', label, folderId: brief.folderId, fallbackLink: brief.link, code: brief.code })
+    } catch {
+      await academyText(db, number, 'مقدرتش أحفظ الملف ده. جرّب PDF أو Word أو صورة أقل من 10 ميجا، أو ارفعه من قسم الأسايمنت في الأبلكيشن.\nI couldn’t save that file. Please resend a file under 10 MB or upload it under Assignments in the app.', 'ai')
+      return
+    }
+  }
+
+  if (human) return
+  if (m.type !== 'text' && !text) {
+    await academyText(db, number, 'Thank you — received ✅ Our team will check it and get back to you shortly.', 'ai')
+    await notifyAdmin(db, `📎 *Axiom:* ${label} sent a ${m.type}. Please check it in the phone app.`)
+    return
+  }
+
+  // Reply quickly: a short pause lets a burst of messages be answered together, then "typing…" until the reply is ready.
+  // If they send more in the meantime, this run steps aside and the newest message answers everything.
+  await sleep((await chatCfg(db)).debounce_ms)
+  if (await newerFrom(db, number, m.id)) return
+  await typing(db, m.id)
+
+  const { data: hist } = await db.from('academy_messages').select('direction, author, body').eq('number', number).order('created_at', { ascending: false }).limit(20)
+  const messages: { role: 'user' | 'assistant'; content: string }[] = []
+  for (const h of (hist ?? []).reverse()) {
+    const role = h.direction === 'in' ? 'user' : 'assistant'
+    const content = h.author === 'staff' ? `(team member) ${h.body}` : h.body ?? ''
+    if (messages.at(-1)?.role === role) messages.at(-1)!.content += `\n${content}`
+    else messages.push({ role, content })
+  }
+  if (messages[0]?.role === 'assistant') messages.shift()
+  const audience = who.student
+    ? await studentAudience(db, who.student.id, who.student.full_name)
+    : { kind: 'lead' as const, context: `This is ${who.isNew ? 'a NEW enquiry' : 'a known enquiry (not yet a student)'}.\nSaved contact name: ${who.savedName ?? 'not known'}.\nWhatsApp display name (not a confirmed introduction): ${m._profileName ?? 'unknown'}.\nUse the conversation to check whether they have already introduced themselves or declined to share a name.` }
+  const assignments = audience.kind === 'student' ? audience.assignments : []
+  const out = await claude(workerPrompt(audience), messages.length ? messages : [{ role: 'user', content: text }])
+  // The AI is down, but a plain yes or no to a price still counts. The next step sends its own message.
+  if (!out && await plainQuoteAnswer(db, assignments, text, m.id).catch(() => false)) return
+  if (out && !out.reply && isDecline(out, assignments)) {
+    await applyStudentAction(db, out, assignments, text, m.id, (body) => academyText(db, number, body, 'ai'))
+    return
+  }
+
+  if (!out?.reply || !replyPricesOk(out.reply, assignments)) {
+    await academyText(db, number, /[\u0600-\u06ff]/.test(text) ? 'وصلتني رسالتك، هراجع التفاصيل وأرد عليك.' : 'I’ve received your message. I’ll check the details and get back to you.', 'ai')
+    await notifyAdmin(db, `📩 *Axiom:* ${label}: "${text.slice(0, 300)}"\n(I couldn't answer automatically — please reply from the phone app or tell me what to send.)`)
+    return
+  }
+  if (out.intake && typeof out.intake === 'object') {
+    const intake = out.intake
+    const note = ['Assignment request', typeof intake.subject === 'string' ? `Course: ${intake.subject.slice(0, 300)}` : '', typeof intake.deadline === 'string' ? `Deadline as stated: ${intake.deadline.slice(0, 300)}` : '', typeof intake.details === 'string' ? intake.details.slice(0, 2000) : '', `Latest message: ${text.slice(0, 1000)}`].filter(Boolean).join('\n')
+    try { await saveIntake(db, number, note, who.student?.full_name ?? out.lead?.name ?? who.savedName, typeof intake.subject === 'string' ? intake.subject : null) }
+    catch {
+      await academyText(db, number, /[\u0600-\u06ff]/.test(text) ? 'واجهت مشكلة في حفظ الطلب هنا. ارفع الملف وموعد التسليم من قسم الأسايمنت في الأبلكيشن عشان يفضل محفوظ عندك.' : 'I had trouble saving the request here. Please upload the brief and deadline under Assignments in the app so it stays saved.', 'ai')
+      return
+    }
+  }
+  const submitted = await submitChatAssignment(db, { intake: out.intake, number, studentId: who.student?.id ?? null, name: who.student?.full_name ?? out.lead?.name ?? who.savedName, line: 'academy', arabic: /[\u0600-\u06ff]/.test(text) })
+  const hasOutcome = submitted.status === 'created' || submitted.status === 'session_created' || submitted.status === 'failed'
+  // Owner wants replies as fast as possible: no artificial wait — only skip if a newer message arrived meanwhile.
+  // A submission's outcome is always sent: the newer message's run can't report it.
+  if (!hasOutcome && await newerFrom(db, number, m.id)) return
+  await academyText(db, number, hasOutcome ? submitted.reply : out.reply, 'ai')
+  const wanted = hasOutcome ? null : bookingIntent(out.booking_intent)
+  if (wanted && !(await formSentRecently(db, number, 'academy'))) {
+    for (const body of bookingMessages(wanted, 'academy', /[\u0600-\u06ff]/.test(text))) await academyText(db, number, body, 'ai')
+  }
+  if (submitted.status === 'created') await finishChatAssignment(db, submitted.assignment, number)
+  await applyStudentAction(db, out, assignments, text, m.id, (body) => academyText(db, number, body, 'ai'))
+
+  if (who.student && typeof out.for_tutor === 'string' && out.for_tutor.trim()) {
+    const asked = await askTutor(db, who.student.id, typeof out.session_code === 'string' ? out.session_code : null, out.for_tutor.trim()).catch(() => false)
+    if (!asked) await notifyAdmin(db, `🙋 *Axiom:* ${label} has a question for their tutor that I couldn't pass on (no tutor reachable):\n"${out.for_tutor.slice(0, 300)}"`)
+  }
+  // Keep the lead up to date with what the AI learned.
+  if (who.leadId && out.lead) {
+    const { data: lead } = await db.from('leads').select('name, subject, country, message').eq('id', who.leadId).maybeSingle()
+    const upd: Record<string, string> = {}
+    if (typeof out.lead.name === 'string' && out.lead.name.trim() && out.lead.name.trim() !== lead?.name) upd.name = out.lead.name.trim().slice(0, 120)
+    if (out.lead.subject && !lead?.subject) upd.subject = out.lead.subject
+    if ((out.lead.country || out.lead.university) && !lead?.country) upd.country = [out.lead.university, out.lead.country].filter(Boolean).join(' · ').slice(0, 80)
+    if (!lead?.message) upd.message = text.slice(0, 1000)
+    if (Object.keys(upd).length) await db.from('leads').update(upd).eq('id', who.leadId)
+  }
+  if (who.isNew) await notifyAdmin(db, `🎯 New enquiry: ${label} (+${number})\n"${text.slice(0, 100)}"${out.escalate ? `\n🙋 ${String(out.reason ?? '').slice(0, 120)}` : ''}`)
+  else if (out.escalate) await notifyAdmin(db, `🙋 Axiom +${number} ${label}: ${String(out.reason ?? '').slice(0, 120)}\n"${text.slice(0, 100)}"`)
+}

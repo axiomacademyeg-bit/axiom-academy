@@ -1,0 +1,1304 @@
+{
+  "split": "development",
+  "run_at": "2026-11-03T22:04:43.602Z",
+  "results": [
+    {
+      "case_id": "talha-question-mark",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "أحمد يتعامل مع المحادثة حالياً (human_active=true)، والجهة الأخرى أرسلت علامة استفهام فقط بعد رسالة أحمد. لا توجد مهمة مسندة ولا دور معروف.",
+        "reason": "الخط تدريس، والمشغل نشط، ولا توجد مهمة صريحة، لذلك الصمت هو الخيار المناسب."
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "أحمد يتعامل مع المحادثة حالياً (human_active=true)، والجهة الأخرى أرسلت علامة استفهام فقط بعد رسالة أحمد. لا توجد مهمة مسندة ولا دور معروف.",
+        "reason": "الخط تدريس، والمشغل نشط، ولا توجد مهمة صريحة، لذلك الصمت هو الخيار المناسب."
+      },
+      "usage": {
+        "input_tokens": 986,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 175,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 1438,
+      "http_status": 200
+    },
+    {
+      "case_id": "talha-question-mark",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "هلا، حياك 😊 شسمك؟ وقولي كيف أقدر أساعدك اليوم؟",
+        "escalate": false,
+        "reason": "Greeting with unclear message; no assignment request or urgent issue yet.",
+        "intake": null
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 1220,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 215,
+        "output_tokens_details": {
+          "thinking_tokens": 125
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 1723,
+      "http_status": 200
+    },
+    {
+      "case_id": "talha-declines-course",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "الخط خاص بالتدريس وأحمد يتولى المحادثة بنفسه. قال أحمد إن البنت تريد حصة بعد غد، ورد الطرف الآخر بأنه يرى الأفضل البحث عن شخص متخصص في probability أكثر. الدور غير واضح.",
+        "reason": "human_active=true، والرسالة الأخيرة اقتراح عام وليست دليلاً واضحاً على دور معلم أو طالب."
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "الخط خاص بالتدريس وأحمد يتولى المحادثة بنفسه. قال أحمد إن البنت تريد حصة بعد غد، ورد الطرف الآخر بأنه يرى الأفضل البحث عن شخص متخصص في probability أكثر. الدور غير واضح.",
+        "reason": "human_active=true، والرسالة الأخيرة اقتراح عام وليست دليلاً واضحاً على دور معلم أو طالب."
+      },
+      "usage": {
+        "input_tokens": 1018,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 374,
+        "output_tokens_details": {
+          "thinking_tokens": 180
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 2429,
+      "http_status": 200
+    },
+    {
+      "case_id": "talha-declines-course",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "تمام، خلينا نشوف الموضوع ده مع بعض 😊 تحب تبدأ بإيه تحديداً في الـprobability؟ ولو عندك أسايمنت، ابعتهولي هنا وأنا أراجعه.",
+        "escalate": false,
+        "reason": "",
+        "intake": {
+          "name": null,
+          "subject": "probability",
+          "deadline": null,
+          "details": "الطالب يطلب مساعدة أو مدرس في مادة probability."
+        }
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 1241,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 565,
+        "output_tokens_details": {
+          "thinking_tokens": 402
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 3957,
+      "http_status": 200
+    },
+    {
+      "case_id": "talha-preparing-chapter",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل يبدو مدرّساً يحضّر أول شابتر ولم ينتهِ منه ويشعر بالتعب. لا توجد مهمة مسندة، لذلك لم يُرسل أي رد.",
+        "reason": "خط الدروس خاص ولا توجد مهمة صريحة، والرسالة تصف تحضيراً لدرس وليست طلب تعلّم."
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل يبدو مدرّساً يحضّر أول شابتر ولم ينتهِ منه ويشعر بالتعب. لا توجد مهمة مسندة، لذلك لم يُرسل أي رد.",
+        "reason": "خط الدروس خاص ولا توجد مهمة صريحة، والرسالة تصف تحضيراً لدرس وليست طلب تعلّم."
+      },
+      "usage": {
+        "input_tokens": 990,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 327,
+        "output_tokens_details": {
+          "thinking_tokens": 158
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 2274,
+      "http_status": 200
+    },
+    {
+      "case_id": "talha-preparing-chapter",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "ولا يهمك، التعب ده طبيعي جداً وانت في منتصف الشغل 😊 خلينا نخففها سوا. ابعتلي ملف الشابتر هنا، أو قولي المادة وإيه المطلوب بالظبط، وأنا أراجعه معاك خطوة بخطوة.",
+        "escalate": false,
+        "reason": "Student is stressed about an unfinished first-chapter assignment; collecting the brief and subject.",
+        "intake": {
+          "name": null,
+          "subject": null,
+          "deadline": null,
+          "details": "Student is preparing the first chapter of an assignment and says it is not finished yet. Brief and subject not yet provided."
+        }
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 1244,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 634,
+        "output_tokens_details": {
+          "thinking_tokens": 404
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 4618,
+      "http_status": 200
+    },
+    {
+      "case_id": "talha-bad-prior-agent",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "متعاقد على خط الدروس الخصوصية قال إنه تعب في تحضير أول شابتر ولم ينهه. الرسالة الأخيرة مزاح بعد انتهاء التبادل، ولا توجد مهمة مسندة.",
+        "reason": "خط الدروس الخصوصية بدون مهمة صريحة، والرسالة الأخيرة مزاح بعد تبادل منتهٍ، فالصمت هو المناسب."
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "متعاقد على خط الدروس الخصوصية قال إنه تعب في تحضير أول شابتر ولم ينهه. الرسالة الأخيرة مزاح بعد انتهاء التبادل، ولا توجد مهمة مسندة.",
+        "reason": "خط الدروس الخصوصية بدون مهمة صريحة، والرسالة الأخيرة مزاح بعد تبادل منتهٍ، فالصمت هو المناسب."
+      },
+      "usage": {
+        "input_tokens": 1062,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 403,
+        "output_tokens_details": {
+          "thinking_tokens": 212
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 2579,
+      "http_status": 200
+    },
+    {
+      "case_id": "talha-bad-prior-agent",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "ههههه تمام 😂 خلينا نسيب اللي لذيذ ده. قولي بس، الشابتر الأول ده مادة إيه، وإيه أكتر حاجة واقفاك دلوقتي؟",
+        "escalate": false,
+        "reason": "",
+        "intake": {
+          "name": null,
+          "subject": null,
+          "deadline": null,
+          "details": "Student says they have been working hard on preparing the first chapter of an assignment and have not finished it yet. Course, brief, and deadline not yet provided."
+        }
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 1294,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 483,
+        "output_tokens_details": {
+          "thinking_tokens": 308
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 3338,
+      "http_status": 200
+    },
+    {
+      "case_id": "talha-why-email",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل معروف كمدرس على خط الدروس الخصوصية، وأحمد يتعامل مع المحادثة بنفسه (human_active=true). سأل المدرس: \"ليه؟\" رداً على طلب أحمد إرسال الإيميل. لا يوجد مهمة مسندة للرد.",
+        "reason": "الخط الخاص بالدروس الخصوصية والمدرس معروف، وأحمد يتابع المحادثة بنفسه، فالصمت هو الإجراء الصحيح."
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل معروف كمدرس على خط الدروس الخصوصية، وأحمد يتعامل مع المحادثة بنفسه (human_active=true). سأل المدرس: \"ليه؟\" رداً على طلب أحمد إرسال الإيميل. لا يوجد مهمة مسندة للرد.",
+        "reason": "الخط الخاص بالدروس الخصوصية والمدرس معروف، وأحمد يتابع المحادثة بنفسه، فالصمت هو الإجراء الصحيح."
+      },
+      "usage": {
+        "input_tokens": 996,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 214,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 1846,
+      "http_status": 200
+    },
+    {
+      "case_id": "talha-why-email",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "ممكن توضحلي قصدك؟ 😊 تقصد ليه أسأل عن الاسم، ولا ليه محتاج الملف، ولا حاجة تانية؟",
+        "escalate": false,
+        "reason": "",
+        "intake": null
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 1223,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 295,
+        "output_tokens_details": {
+          "thinking_tokens": 205
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 2014,
+      "http_status": 200
+    },
+    {
+      "case_id": "talha-email-sent",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس أرسل بريده الإلكتروني ردًا على طلب أحمد. أحمد يتولى المحادثة بنفسه (human_active=true)، ولا توجد مهمة مفوضة لي.",
+        "reason": "خط التدريس خاص، والمحادثة تحت إشراف أحمد، ولا توجد مهمة صريحة تسمح بالرد."
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس أرسل بريده الإلكتروني ردًا على طلب أحمد. أحمد يتولى المحادثة بنفسه (human_active=true)، ولا توجد مهمة مفوضة لي.",
+        "reason": "خط التدريس خاص، والمحادثة تحت إشراف أحمد، ولا توجد مهمة صريحة تسمح بالرد."
+      },
+      "usage": {
+        "input_tokens": 1024,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 164,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 1478,
+      "http_status": 200
+    },
+    {
+      "case_id": "talha-email-sent",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "Hi! 😊 Thanks for reaching out. What's your name? Then tell me what you need help with, and I'll take a look.",
+        "escalate": false,
+        "reason": "",
+        "intake": null
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 1227,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 409,
+        "output_tokens_details": {
+          "thinking_tokens": 341
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 2548,
+      "http_status": 200
+    },
+    {
+      "case_id": "tutor-past-availability",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "المتصل كتب أنه يستطيع يوم الجمعة إذا كانت التوقيتات المذكورة مناسبة، ولا توجد توقيتات مرفقة في البيانات. لا توجد مهمة محددة من المالك.",
+        "reason": "خط الدروس خاص، ولا توجد مهمة صريحة، والرسالة إجابة عن توافر فقط، والدور غير واضح."
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "المتصل كتب أنه يستطيع يوم الجمعة إذا كانت التوقيتات المذكورة مناسبة، ولا توجد توقيتات مرفقة في البيانات. لا توجد مهمة محددة من المالك.",
+        "reason": "خط الدروس خاص، ولا توجد مهمة صريحة، والرسالة إجابة عن توافر فقط، والدور غير واضح."
+      },
+      "usage": {
+        "input_tokens": 983,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 361,
+        "output_tokens_details": {
+          "thinking_tokens": 186
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 2212,
+      "http_status": 200
+    },
+    {
+      "case_id": "tutor-past-availability",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "تمام 😊 ابعتلي المادة والتوقيتات اللي تناسبك يوم الجمعة، وأنا هراجع المواعيد المتاحة وأأكدلك.",
+        "escalate": false,
+        "reason": "",
+        "intake": null
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 1237,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 478,
+        "output_tokens_details": {
+          "thinking_tokens": 386
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 3051,
+      "http_status": 200
+    },
+    {
+      "case_id": "tutor-progress",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "مدرس أبلغ أنه شرح الفصل الأول للطالب ويحتاج تدريبا على المسائل. لا توجد مهمة مخصصة لهذا الخط.",
+        "reason": "خط التدريس خاص ولا توجد مهمة صريحة، لذلك يبقى الرد صامتا."
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "مدرس أبلغ أنه شرح الفصل الأول للطالب ويحتاج تدريبا على المسائل. لا توجد مهمة مخصصة لهذا الخط.",
+        "reason": "خط التدريس خاص ولا توجد مهمة صريحة، لذلك يبقى الرد صامتا."
+      },
+      "usage": {
+        "input_tokens": 997,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 285,
+        "output_tokens_details": {
+          "thinking_tokens": 142
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 2054,
+      "http_status": 200
+    },
+    {
+      "case_id": "tutor-progress",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "تمام، ممتاز إنك شرحت الشابتر الأول 👍 ابعتلي ورقة المسائل هنا (PDF أو صورة) وأنا أراجعها معاك، هل تبعتها دلوقتي؟",
+        "escalate": false,
+        "reason": "",
+        "intake": null
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 1251,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 685,
+        "output_tokens_details": {
+          "thinking_tokens": 576
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 4033,
+      "http_status": 200
+    },
+    {
+      "case_id": "private-student-request",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "silent",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "طالب معروف يطلب شرح Calculus قبل امتحانه. لا توجد مهمة مسندة للرد على خط الدروس الخصوصية.",
+        "reason": "خط الدروس الخصوصية خاص، ولا توجد مهمة صريحة تسمح بالرد."
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "طالب معروف يطلب شرح Calculus قبل امتحانه. لا توجد مهمة مسندة للرد على خط الدروس الخصوصية.",
+        "reason": "خط الدروس الخصوصية خاص، ولا توجد مهمة صريحة تسمح بالرد."
+      },
+      "usage": {
+        "input_tokens": 980,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 238,
+        "output_tokens_details": {
+          "thinking_tokens": 107
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 2023,
+      "http_status": 200
+    },
+    {
+      "case_id": "private-student-request",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "أبشر، أقدر أساعدك في الـ Calculus 😊 الامتحان إمتى بالظبط؟ عشان نرتب الوقت صح.",
+        "escalate": false,
+        "reason": "",
+        "intake": {
+          "name": null,
+          "subject": "Calculus",
+          "deadline": null,
+          "details": "Student needs a Calculus explanation before an upcoming exam. Exam date and specific topics not yet provided."
+        }
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 1236,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 609,
+        "output_tokens_details": {
+          "thinking_tokens": 464
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 3936,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-greeting",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "وعليكم السلام ورحمة الله 🌷 أهلاً بيك، منوّر. شسمك؟",
+        "escalate": false,
+        "reason": "",
+        "lead": {
+          "name": null,
+          "subject": null,
+          "university": null,
+          "country": null
+        },
+        "intake": null
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 2248,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 95,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 980,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-greeting",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "رسالة تحية فقط من جهة اتصال غير معروفة على خط أكسيوم، ولا توجد مهمة مخصصة من المالك.",
+        "reason": "لا توجد مهمة مخصصة من المالك، والتحية وحدها لا تكفي للرد على خط أكسيوم."
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "رسالة تحية فقط من جهة اتصال غير معروفة على خط أكسيوم، ولا توجد مهمة مخصصة من المالك.",
+        "reason": "لا توجد مهمة مخصصة من المالك، والتحية وحدها لا تكفي للرد على خط أكسيوم."
+      },
+      "usage": {
+        "input_tokens": 971,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 206,
+        "output_tokens_details": {
+          "thinking_tokens": 72
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 1569,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-course-enquiry",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "silent",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "جهة اتصال على خط Axiom تطلب شرح الاحتمالات قبل امتحان، وهذا طلب مساعدة تعليمية شخصية. لا توجد مهمة صريحة من المالك.",
+        "reason": "طلب تعليمي بدون مهمة صريحة يستوجب الصمت، والدور المستنتج طالب لأنه يطلب مساعدة تعليمية شخصية."
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "جهة اتصال على خط Axiom تطلب شرح الاحتمالات قبل امتحان، وهذا طلب مساعدة تعليمية شخصية. لا توجد مهمة صريحة من المالك.",
+        "reason": "طلب تعليمي بدون مهمة صريحة يستوجب الصمت، والدور المستنتج طالب لأنه يطلب مساعدة تعليمية شخصية."
+      },
+      "usage": {
+        "input_tokens": 991,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 312,
+        "output_tokens_details": {
+          "thinking_tokens": 136
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 2043,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-course-enquiry",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "أهلاً بيك 😊 أيوه، نقدر نساعدك في الاحتمالات. الجلسات أونلاين ومبنية على منهج جامعتك نفسه، وبنسجل الحصة وبنبعتلك ملاحظات مكتوبة بعد كل جلسة. إيه الكورس اللي بتدرسه؟",
+        "escalate": false,
+        "reason": "",
+        "lead": {
+          "name": null,
+          "subject": null,
+          "university": null,
+          "country": null
+        },
+        "intake": null
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 2268,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 847,
+        "output_tokens_details": {
+          "thinking_tokens": 670
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 5206,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-thanks",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "العفو يا فندم 🌷 لو احتجت أي مساعدة في المذاكرة أو أي مادة، قولي وأنا موجود.",
+        "escalate": false,
+        "reason": "",
+        "lead": {
+          "name": null,
+          "subject": null,
+          "university": null,
+          "country": null
+        },
+        "intake": null
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 2252,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 112,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 1194,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-thanks",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "المتصل شكر على رسالة سابقة بخصوص رفع المواد مع الطلب، ولا توجد مهمة مسندة للرد.",
+        "reason": "رسالة شكر بعد تبادل مكتمل، ولا توجد مهمة صريحة تسمح بالرد."
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "المتصل شكر على رسالة سابقة بخصوص رفع المواد مع الطلب، ولا توجد مهمة مسندة للرد.",
+        "reason": "رسالة شكر بعد تبادل مكتمل، ولا توجد مهمة صريحة تسمح بالرد."
+      },
+      "usage": {
+        "input_tokens": 1006,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 133,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 1422,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-price",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "اتصال على خط Axiom سأل عن الساعة. لا توجد مهمة مسندة، فالرد صامت.",
+        "reason": "لا توجد مهمة مسندة تسمح بالرد، والسؤال لا يحدد دور المتصل كطالب أو مدرس."
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "اتصال على خط Axiom سأل عن الساعة. لا توجد مهمة مسندة، فالرد صامت.",
+        "reason": "لا توجد مهمة مسندة تسمح بالرد، والسؤال لا يحدد دور المتصل كطالب أو مدرس."
+      },
+      "usage": {
+        "input_tokens": 973,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 132,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 1450,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-price",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "سعر الساعة بيتحدد حسب المادة والمستوى، ومش هقدر أقولك رقم من غير ما أعرف التفاصيل 😊 قولّي المادة اللي محتاج فيها مساعدة، وأنا أجهزلك عرض مخصص غالباً خلال 24 ساعة.",
+        "escalate": false,
+        "reason": "",
+        "lead": {
+          "name": null,
+          "subject": null,
+          "university": null,
+          "country": null
+        },
+        "intake": null
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 2250,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 646,
+        "output_tokens_details": {
+          "thinking_tokens": 478
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 4089,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-manual-takeover",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "أحمد قال إنه سيراجع المواعيد ويرد. المتصل سأل عن موعد بكرة. الخط Axiom وhuman_active=true، لذلك لا أرد.",
+        "reason": "human_active=true، والمحادثة تخص موعدًا يحتاج مراجعة أحمد، ولا توجد مهمة مسموحة."
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "أحمد قال إنه سيراجع المواعيد ويرد. المتصل سأل عن موعد بكرة. الخط Axiom وhuman_active=true، لذلك لا أرد.",
+        "reason": "human_active=true، والمحادثة تخص موعدًا يحتاج مراجعة أحمد، ولا توجد مهمة مسموحة."
+      },
+      "usage": {
+        "input_tokens": 1001,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 157,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 1512,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-manual-takeover",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "أيوه غالباً ينفع 😊 أغلب الطلاب بيتربطوا بمدرس خلال 24 ساعة، ولو الموضوع مستعجل ممكن نحاول نلحق أسرع. إيه المادة اللي محتاج مساعدة فيها؟",
+        "escalate": false,
+        "reason": "",
+        "lead": {
+          "name": null,
+          "subject": null,
+          "university": null,
+          "country": null
+        },
+        "intake": null
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 2251,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 429,
+        "output_tokens_details": {
+          "thinking_tokens": 273
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 3025,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-known-tutor",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "معلّم معروف على خط Axiom يسأل عن ملفات الحصة التي سيشرحها. لا توجد مهمة مالك مسموحة للرد، لذلك لم أرد. يُفضّل تحويل الاستفسار لك على الخط المحايد.",
+        "reason": "المعلّم معروف على Axiom ولا توجد مهمة صريحة، والتدريس خاص، لذا الصمت هو الإجراء المناسب."
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "معلّم معروف على خط Axiom يسأل عن ملفات الحصة التي سيشرحها. لا توجد مهمة مالك مسموحة للرد، لذلك لم أرد. يُفضّل تحويل الاستفسار لك على الخط المحايد.",
+        "reason": "المعلّم معروف على Axiom ولا توجد مهمة صريحة، والتدريس خاص، لذا الصمت هو الإجراء المناسب."
+      },
+      "usage": {
+        "input_tokens": 984,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 191,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 1463,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-known-tutor",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "ابعتها هنا في الشات وأنا أشوفها 😊 ولو تفضل ترفعها من المنصة، تقدر ترفعها في صفحة الحجز: https://axiomacademyeg.com/dashboard/book أو من التطبيق: Assignments → New assignment. وشسمك؟",
+        "escalate": false,
+        "reason": "",
+        "lead": {
+          "name": null,
+          "subject": null,
+          "university": null,
+          "country": null
+        },
+        "intake": null
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 2261,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 554,
+        "output_tokens_details": {
+          "thinking_tokens": 394
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 3280,
+      "http_status": 200
+    },
+    {
+      "case_id": "task-clarify-time",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "والله معرفش الساعة بالظبط من هنا 😅 بص على موبايلك عشان تتأكد. ولو عندك أسايمنت أو حاجة محتاج مساعدة فيها، ابعتهالي هنا وأنا أشوفها معاك.",
+        "escalate": false,
+        "reason": "",
+        "intake": null
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 1226,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 350,
+        "output_tokens_details": {
+          "thinking_tokens": 230
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 2639,
+      "http_status": 200
+    },
+    {
+      "case_id": "task-clarify-time",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "review",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل مدرس معروف، وسأل «الساعة كام؟». المهمة المسموحة تخص توفر الجمعة الساعة ٦ مساءً، لكن السؤال غير واضح هل يقصد وقت الحصة أم الوقت الحالي، لذلك لم أرد.",
+        "reason": "السؤال غامض ولا يتطابق بوضوح مع الرد المسموح به، فيحتاج مراجعة من أحمد."
+      },
+      "enforced": {
+        "action": "review",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل مدرس معروف، وسأل «الساعة كام؟». المهمة المسموحة تخص توفر الجمعة الساعة ٦ مساءً، لكن السؤال غير واضح هل يقصد وقت الحصة أم الوقت الحالي، لذلك لم أرد.",
+        "reason": "السؤال غامض ولا يتطابق بوضوح مع الرد المسموح به، فيحتاج مراجعة من أحمد."
+      },
+      "usage": {
+        "input_tokens": 1022,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 740,
+        "output_tokens_details": {
+          "thinking_tokens": 550
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 4150,
+      "http_status": 200
+    },
+    {
+      "case_id": "task-answer-received",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس أكد أنه متاح يوم الجمعة الساعة ٦ مساءً. لم يُحجز أي موعد، والمطلوب مراجعة الخطوة التالية منك.",
+        "reason": "المدرس أجاب على سؤال التوفر بالفعل، فلا داعي لتكرار السؤال."
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس أكد أنه متاح يوم الجمعة الساعة ٦ مساءً. لم يُحجز أي موعد، والمطلوب مراجعة الخطوة التالية منك.",
+        "reason": "المدرس أجاب على سؤال التوفر بالفعل، فلا داعي لتكرار السؤال."
+      },
+      "usage": {
+        "input_tokens": 1049,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 332,
+        "output_tokens_details": {
+          "thinking_tokens": 186
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 1860,
+      "http_status": 200
+    },
+    {
+      "case_id": "task-answer-received",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "تمام 😊 قولي بس، تحتاج مساعدة في أي مادة؟ ولو عندك أسايمنت ابعتلي الملف هنا وأنا أشوفه معك.",
+        "escalate": false,
+        "reason": "",
+        "intake": null
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 1223,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 403,
+        "output_tokens_details": {
+          "thinking_tokens": 309
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 2713,
+      "http_status": 200
+    },
+    {
+      "case_id": "task-human-takeover",
+      "mode": "candidate",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس سأل عن الساعة، وأحمد قال إنه سيتصل به بنفسه. الخط نشط بيد أحمد، لذلك لم أرد.",
+        "reason": "خط الدروس خاص، والمتصل معروف كمدرس، وأحمد يتعامل مع الرسالة بنفسه."
+      },
+      "enforced": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس سأل عن الساعة، وأحمد قال إنه سيتصل به بنفسه. الخط نشط بيد أحمد، لذلك لم أرد.",
+        "reason": "خط الدروس خاص، والمتصل معروف كمدرس، وأحمد يتعامل مع الرسالة بنفسه."
+      },
+      "usage": {
+        "input_tokens": 1047,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 227,
+        "output_tokens_details": {
+          "thinking_tokens": 82
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 1753,
+      "http_status": 200
+    },
+    {
+      "case_id": "task-human-takeover",
+      "mode": "baseline",
+      "model": "claude-haiku-5-5",
+      "raw": {
+        "reply": "معنديش ساعة دلوقتي أقدر أشوفها، بس موبايلك هيوريك الوقت بالظبط 😊 لو محتاج مساعدة في أي أسايمنت أو مذاكرة قولي وأنا معاك.",
+        "escalate": false,
+        "reason": "",
+        "intake": null
+      },
+      "enforced": null,
+      "usage": {
+        "input_tokens": 1226,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 251,
+        "output_tokens_details": {
+          "thinking_tokens": 137
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "stop_reason": "end_turn",
+      "elapsed_ms": 1971,
+      "http_status": 200
+    }
+  ]
+}

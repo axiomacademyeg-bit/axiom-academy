@@ -1,0 +1,40 @@
+// Temporary, token-protected, fixed-fixture evaluation endpoint. No CRM writes or sends.
+import { conversationSystem, enforceConversationPolicy } from '../_shared/conversation-policy.ts'
+import legacy from '../../evals/legacy-prompts.json' with { type: 'json' }
+import { CASES } from '../../evals/conversation-cases.ts'
+const TOKEN = '__EVALUATION_TOKEN__'
+Deno.serve(async req => {
+  if (req.method !== 'POST' || req.headers.get('x-evaluation-token') !== TOKEN) return new Response('forbidden', { status: 403 })
+  const body = await req.json().catch(() => null)
+  const item = CASES.find(c => c.id === body?.case_id)
+  if (!item || !['baseline', 'candidate'].includes(body?.mode)) return Response.json({ error: 'fixed_cases_only' }, { status: 400 })
+  const candidate = body.mode === 'candidate'
+  const system = candidate ? conversationSystem(item.input) : item.input.line === 'tutoring' ? legacy.tutoring : legacy.academy
+  const turns: { role: string; content: string }[] = []
+  if (candidate) turns.push({ role: 'user', content: JSON.stringify(item.input) })
+  else {
+    for (const m of item.input.messages) {
+      const role = m.author === 'contact' ? 'user' : 'assistant'
+      if (turns.at(-1)?.role === role) turns.at(-1)!.content += '\n' + m.text
+      else turns.push({ role, content: m.text })
+    }
+    if (turns[0]?.role === 'assistant') turns.shift()
+  }
+  if (!turns.length) return Response.json({ error: 'empty_fixture' }, { status: 400 })
+  const last = turns.at(-1)!
+  last.content += '\n[Answer with only the JSON object described in the system prompt.]'
+  const start = Date.now()
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', signal: AbortSignal.timeout(45000),
+      headers: { 'x-api-key': Deno.env.get('ANTHROPIC_API_KEY')!, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 900, system, messages: turns }),
+    })
+    const data = await response.json()
+    if (!response.ok) return Response.json({ error: 'provider_error', status: response.status, detail: data.error?.message }, { status: 502 })
+    const text = (data.content ?? []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('')
+    let raw = null
+    try { raw = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) } catch { /* measured parse failure */ }
+    return Response.json({ case_id: item.id, mode: body.mode, model: data.model, raw, enforced: candidate ? enforceConversationPolicy(item.input, raw) : null, usage: data.usage, stop_reason: data.stop_reason, elapsed_ms: Date.now() - start })
+  } catch { return Response.json({ error: 'provider_unavailable' }, { status: 502 }) }
+})

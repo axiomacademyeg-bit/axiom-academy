@@ -1,0 +1,47 @@
+// Temporary fixed-fixture evaluator. No database writes, WhatsApp sends or file downloads.
+import { conversationSystem as v3System, enforceConversationPolicy as v3Fence, SIMPLE_CONVERSATION_MODEL_CONFIG, conversationModelConfig } from '../_shared/conversation-policy.ts'
+import { conversationSystem as v2System, enforceConversationPolicy as v2Fence } from '../../evals/policy-v2.ts'
+import type { ConversationInput } from '../_shared/conversation-policy.ts'
+import { STORIES } from '../../evals/multiturn-cases.ts'
+import { CASES } from '../../evals/conversation-cases.ts'
+const TOKEN = '__EVALUATION_TOKEN__'
+Deno.serve(async req => {
+  if (req.method !== 'POST' || req.headers.get('x-evaluation-token') !== TOKEN) return new Response('forbidden', { status: 403 })
+  const body = await req.json().catch(() => null)
+  if (!body || !['v2', 'v3', 'v3fast', 'v3selected'].includes(body.mode)) return Response.json({ error: 'invalid_mode' }, { status: 400 })
+  let input: ConversationInput | undefined
+  if (body.case_id) input = CASES.find(item => item.id === body.case_id)?.input
+  else {
+    const story = STORIES.find(item => item.id === body.story_id)
+    const index = story?.checkpoints.findIndex(point => point.id === body.checkpoint_id) ?? -1
+    if (story && index >= 0) {
+      input = { ...story.initial, messages: [] }
+      for (let i = 0; i <= index; i++) {
+        const point = story.checkpoints[i]
+        input = { ...input, ...point.state, messages: [...input.messages, ...point.append] }
+        if (i < index) {
+          const previous = body.previous_replies?.[point.id]
+          if (typeof previous === 'string' && previous.trim()) input.messages.push({ author: 'agent', text: previous.slice(0, 500) })
+        }
+      }
+    }
+  }
+  if (!input) return Response.json({ error: 'fixed_fixtures_only' }, { status: 400 })
+  const system = body.mode !== 'v2' ? v3System(input) : v2System(input)
+  const start = Date.now()
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', signal: AbortSignal.timeout(45000),
+      headers: { 'x-api-key': Deno.env.get('ANTHROPIC_API_KEY')!, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ ...(body.mode === 'v3selected' ? conversationModelConfig(input) : body.mode === 'v3fast' ? SIMPLE_CONVERSATION_MODEL_CONFIG : { model: 'claude-haiku-5-5', max_tokens: 900 }), system,
+        messages: [{ role: 'user', content: JSON.stringify(input) + '\nReturn only the JSON decision described in the system prompt.' }] }),
+    })
+    const data = await response.json()
+    if (!response.ok) return Response.json({ error: 'provider_error', status: response.status, detail: data.error?.message }, { status: 502 })
+    const text = (data.content ?? []).filter((block: { type: string }) => block.type === 'text').map((block: { text: string }) => block.text).join('')
+    let raw = null
+    try { raw = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) } catch { /* measured failure */ }
+    return Response.json({ story_id: body.story_id, checkpoint_id: body.checkpoint_id, case_id: body.case_id, mode: body.mode, raw,
+      enforced: body.mode !== 'v2' ? v3Fence(input, raw) : v2Fence(input, raw), usage: data.usage, model: data.model, elapsed_ms: Date.now() - start })
+  } catch { return Response.json({ error: 'provider_unavailable' }, { status: 502 }) }
+})

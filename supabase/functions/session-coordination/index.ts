@@ -1,0 +1,35 @@
+import { createClient } from 'npm:@supabase/supabase-js@2'
+import { coordinationMaintenance } from '../_shared/session-coordination.ts'
+const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,apikey,content-type,x-client-info', 'Content-Type': 'application/json' }
+const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers })
+Deno.serve(async req => {
+ if (req.method === 'OPTIONS') return reply({})
+ if (req.method !== 'POST') return reply({ error: 'method' }, 405)
+ const user = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } })
+ const { data: { user: identity } } = await user.auth.getUser()
+ if (!identity) return reply({ error: 'unauthorized' }, 401)
+ const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+ const { session_id, revision, action, at } = await req.json().catch(() => ({}))
+ const { data: c } = await db.from('session_coordination').select('*').eq('session_id', session_id).maybeSingle()
+ const { data: profile } = await db.from('profiles').select('role').eq('id', identity.id).single()
+ if (!c || (c.student_id !== identity.id && profile?.role !== 'admin')) return reply({ error: 'not_found' }, 404)
+ if (action === 'read') {
+  if (profile?.role !== 'admin') return reply({ thread: c, events: [] })
+  // The admin's history: who proposed which time, and every payment step, oldest first.
+  const [{ data: rows }, { data: audit }] = await Promise.all([
+   db.from('session_coordination_events').select('id, created_at, actor, kind, payload').eq('session_id', session_id).order('id').limit(80),
+   db.from('session_audit_logs').select('created_at, event, detail').eq('session_id', session_id).like('event', 'payment_%').order('created_at').limit(40),
+  ])
+  const who = (id: string | null) => !id ? 'system' : id === c.student_id ? 'student' : id === c.tutor_id ? 'tutor' : 'admin'
+  const events = [
+   ...(rows ?? []).map(e => ({ id: `c${e.id}`, created_at: e.created_at, kind: e.kind, by: who(e.actor), at: e.payload?.proposed_at ?? null, text: typeof e.payload?.text === 'string' ? e.payload.text.slice(0, 300) : null })),
+   ...(audit ?? []).map((e, i) => ({ id: `p${i}`, created_at: e.created_at, kind: e.event, by: e.event === 'payment_proof_received' ? 'student' : 'admin', at: null, text: e.detail?.amount ? `${e.detail.amount} ${e.detail.currency ?? 'AED'}` : (e.detail?.reason ?? null) })),
+  ].sort((a, b) => a.created_at.localeCompare(b.created_at))
+  return reply({ thread: c, events })
+ }
+ if (!((c.student_id === identity.id && ['accept', 'propose', 'reject'].includes(action)) || (profile?.role === 'admin' && action === 'resolve'))) return reply({ error: 'forbidden' }, 403)
+ const { data, error } = await db.rpc('coordinate_session', { p_session: session_id, p_actor: identity.id, p_revision: revision, p_action: action, p_at: ['propose','resolve'].includes(action) ? at : null })
+ if (error || !data?.ok) return reply({ error: data?.error || 'unavailable' }, 409)
+ await coordinationMaintenance(db)
+ return reply({ ok: true })
+})

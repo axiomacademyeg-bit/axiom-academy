@@ -1,0 +1,121 @@
+import { useState } from 'react'
+import { BarChart3, CalendarDays, ClipboardList, MessagesSquare, CreditCard, ExternalLink, Globe, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, Target, Users, UserCog } from 'lucide-react'
+import { Link, usePath } from '../../lib/router'
+import { useAuth } from '../../lib/auth'
+import Guard from '../Guard'
+import { LogoMark } from '../Shell'
+import { CrmProvider, useCrm, useS } from './data'
+import { Avatar } from './ui'
+import Overview from './Overview'
+import Leads from './Leads'
+import FormLeads, { FormLeadAlerts } from './FormLeads'
+import Students from './Students'
+import Sessions from './Sessions'
+import Assignments from './Assignments'
+import Payments from './Payments'
+import FollowUps from './FollowUps'
+import Team from './Team'
+import Chats from './Chats'
+import Growth from './Growth'
+import Assistant from './Assistant'
+import WhatsAppStop from './WhatsAppStop'
+import { isNative } from '../../lib/native'
+import './crm.css'
+
+const NAV = [
+  { href: '/admin', key: 'overview', icon: LayoutDashboard, Page: Overview },
+  { href: '/admin/leads', key: 'leads', icon: Target, Page: Leads },
+  { href: '/admin/form-leads', key: 'formLeadsNav', icon: Megaphone, Page: FormLeads },
+  { href: '/admin/students', key: 'students', icon: Users, Page: Students },
+  { href: '/admin/sessions', key: 'sessions', icon: CalendarDays, Page: Sessions },
+  { href: '/admin/assignments', key: 'assignmentsNav', icon: ClipboardList, Page: Assignments },
+  { href: '/admin/payments', key: 'payments', icon: CreditCard, Page: Payments },
+  { href: '/admin/follow-ups', key: 'followUps', icon: ListChecks, Page: FollowUps },
+  { href: '/admin/chats', key: 'chats', icon: MessagesSquare, Page: Chats },
+  { href: '/admin/growth', key: 'growthNav', icon: BarChart3, Page: Growth },
+  { href: '/admin/team', key: 'team', icon: UserCog, Page: Team },
+] as const
+
+export default function AdminApp() {
+  const { lang } = useS()
+  return (
+    <div className="crm" dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang}>
+      <Guard roles={['admin']}>
+        <CrmProvider>
+          <Layout />
+        </CrmProvider>
+      </Guard>
+    </div>
+  )
+}
+
+function Layout() {
+  const { s, toggle, lang } = useS()
+  const { profile, signOut } = useAuth()
+  const { data } = useCrm()
+  const path = usePath()
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  const current = NAV.find((n) => n.href !== '/admin' && path.startsWith(n.href)) ?? NAV[0]
+  const Page = current.Page
+
+  // Small counters in the sidebar: what needs action.
+  const newLeads = data.leads.filter((l) => l.status === 'new').length
+  const [now] = useState(() => Date.now())
+  const overdue = data.followUps.filter((f) => !f.done && new Date(f.due_at).getTime() < now).length
+  const requests = data.sessions.filter((x) => x.status === 'requested').length
+  const tasksWaiting = data.tasks.filter((x) => x.status === 'requested').length + data.messages.filter((m) => m.moderation === 'held').length
+  const badges: Partial<Record<string, number>> = { leads: newLeads, followUps: overdue, sessions: requests, assignmentsNav: tasksWaiting }
+
+  const name = profile?.full_name || profile?.email || ''
+
+  return (
+    <div className={`crm-layout ${menuOpen ? 'menu-open' : ''}`}>
+      <aside className="sidebar">
+        <Link href="/admin" className="brand" onClick={() => setMenuOpen(false)}>
+          <LogoMark size={32} />
+          <span><b>Axiom</b><small>CRM</small></span>
+        </Link>
+        <nav>
+          {NAV.map(({ href, key, icon: Icon }) => (
+            <Link key={href} href={href} className={current.href === href ? 'active' : ''} onClick={() => setMenuOpen(false)}
+              aria-current={current.href === href ? 'page' : undefined}>
+              <Icon size={18} aria-hidden />
+              <span>{s[key]}</span>
+              {!!badges[key] && <em className={key === 'followUps' ? 'warn' : ''}>{badges[key]}</em>}
+            </Link>
+          ))}
+        </nav>
+        <div className="sidebar-foot">
+          {!isNative && <a href="/" className="side-link"><ExternalLink size={16} aria-hidden /> {s.site}</a>}
+          <button className="side-link" onClick={toggle}><Globe size={16} aria-hidden /> {lang === 'ar' ? 'English' : 'العربية'}</button>
+          <div className="me">
+            <Avatar name={name} />
+            <div style={{ minWidth: 0 }}>
+              <b className="truncate" dir="auto">{profile?.full_name || 'Admin'}</b>
+              <small className="truncate">{profile?.email}</small>
+            </div>
+            <button className="icon" onClick={signOut} aria-label={s.signOut} title={s.signOut}>
+              <LogOut size={16} style={{ transform: lang === 'ar' ? 'scaleX(-1)' : undefined }} />
+            </button>
+          </div>
+        </div>
+      </aside>
+      <div className="scrim" onClick={() => setMenuOpen(false)} />
+
+      <div className="main">
+        <div className="mobile-bar">
+          <button className="icon" onClick={() => setMenuOpen(true)} aria-label="Menu"><Menu size={20} /></button>
+          <b>{s[current.key]}</b>
+          <LogoMark size={26} />
+        </div>
+        <main className="content">
+          <WhatsAppStop />
+          <Page />
+        </main>
+      </div>
+      <Assistant />
+      <FormLeadAlerts />
+    </div>
+  )
+}

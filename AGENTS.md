@@ -1,0 +1,42 @@
+# AGENTS.md — Axiom Academy platform
+_Last updated: 2026-12-16_
+
+Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
+
+## What this is
+Axiom Academy (أكسيوم أكاديمي): online 1-on-1 tutoring on Zoom for Egyptian private and national (ahleya) university students, Foundation year especially. Brand book: `brand/BRAND.md` and `brand/tokens.json`.
+Stack: React + Vite website, student app and admin CRM; Supabase (Postgres, Edge Functions, Realtime); WhatsApp Cloud API agent; Capacitor iOS/Android apps; Cloudflare deploy.
+
+## Hard rule: brand isolation
+Axiom is a fully independent business. The code, data, accounts, assets and copy must never mention, link to or share an identifier with any other academy.
+- `npm run build` runs `scripts/brand-guard.mjs` first. It **fails the build** on any trace of another brand: name, domain, Supabase project, Meta/Apple ids, phone numbers or palette. Never weaken it. If it fires, fix the source.
+- Every account is Axiom's own: Supabase project, Meta Business portfolio (Page, Instagram, WABA, number, app, Pixel), Apple/Google developer, Firebase, Resend domain, Zoom, Google Drive, payment provider.
+- Tutor-facing text never names the academy. The filters in `_shared/relay.ts`, `conversation-policy.ts`, `outbound-review.ts` and `zoom-links.ts` strip `axiom` and `أكسيوم`.
+
+## Naming in code
+- "academy line" is the main student WhatsApp number: tables `academy_messages` and `academy_threads`, `_shared/academy.ts`, and line value `'academy'`.
+- "tutoring line" is the neutral number for tutors.
+
+## Placeholders to fill (Phase 0 accounts)
+| Placeholder | Where | Value |
+|---|---|---|
+| `YOUR_SUPABASE_REF` | `.env`, functions config | new Supabase project ref |
+| `__WA_PHONE_ID__` / `__WA_WABA_ID__` | migrations `…071`/`…072`, `_shared/whatsapp-conversions.ts`, tests | Axiom WhatsApp number / WABA |
+| `__META_APP_ID__` | `_shared/whatsapp-conversion-operations.ts` | Axiom Meta app |
+| `__LEAD_FORM_ID__` | `meta-leads-webhook/index.ts` | Axiom lead form |
+| `201100359496` | config, prompts | Axiom WhatsApp number (E.164) |
+| `201000000001` | former secondary contact | decide or remove |
+| `APP_STORE_URL` / `APK_URL` (empty) | `src/portal/InstallPage.tsx` | after the apps ship |
+| Instagram `@axiomacademy` | `src/config.ts` | confirm the handle |
+
+## Status
+- **Phase 1 (done, 2026-12-16):** codebase copied with no history. Brand renamed (EN + AR), ids replaced with placeholders, old branded images, APK and native projects removed, Axiom icons added, palette mapped to Axiom tokens, brand guard added, and the build is green.
+- **Phase 2 (in progress):** first static mockup at `design/home-preview.html` (Arabic home, no prices shown: price depends on group size and number of sessions; WhatsApp +201100359496).
+  Remaining: full website redesign on the Axiom brand (Sora/Questrial/Alexandria, charcoal/lime, flat). Pages: Home, Subjects, Foundation year, Pricing, Tutors, Book. Egyptian Arabic copy. New OG image.
+- **Phase 3:** adapt the backend and agent for Egypt. Brand guard "soft" counts track what is left: AED/Ziina → EGP provider, GCC wording → Egyptian universities, Cairo timezone, Egyptian dialect prompts, tutor pay vs 800 EGP/hr price.
+- **Phase 4:** native apps (`npx cap add ios/android`, bundle `com.axiomacademyeg.app`, new Firebase).
+- **Phase 5:** WhatsApp templates, Lead Ads, end-to-end test, launch.
+
+## Commands
+- `npm run build`: runs the brand guard, then tsc and vite build, then prerender.
+- `node scripts/brand-guard.mjs`: runs the brand check alone.

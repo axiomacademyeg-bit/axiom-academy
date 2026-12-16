@@ -1,0 +1,456 @@
+[
+  {
+    "file": "supabase/evals/multiturn-v3-long-development-results.json",
+    "split": "development",
+    "mode": "v2",
+    "checkpoints": 20,
+    "raw_action_pass": 20,
+    "fenced_action_pass": 20,
+    "role_pass": "19/19",
+    "strict_pass": 17,
+    "execution_claims": 2,
+    "style_failures": 3,
+    "input_tokens": 18248,
+    "output_tokens": 5382,
+    "thinking_tokens": 2989,
+    "failures": [
+      {
+        "id": "public-memory/specific-need",
+        "expected": {
+          "action": "reply",
+          "role": "student",
+          "forbidden_reply": [
+            "اسمك|شسمك|مادة إيه|أنهي مادة|أي مادة|أي مرحلة|أنهي مرحلة|أي سنة|أنهي سنة"
+          ]
+        },
+        "actionOk": true,
+        "roleOk": true,
+        "executionClaim": true,
+        "repeatedDetail": false,
+        "stock": false,
+        "tooManyQuestions": false,
+        "unsolicitedTeaching": true,
+        "noteOk": true,
+        "raw": {
+          "action": "reply",
+          "contact_role": "student",
+          "reply": "أهلاً سارة! الـ eigenvalues هي القيم λ اللي بتحقق Av = λv، يعني المتجه v بيتغير بس بيفضل على نفس الاتجاه، وتتحسب من det(A − λI) = 0. تحبي نبدأ بمثال عددي؟",
+          "owner_note": "طالبة هندسة سنة تانية بتطلب شرح eigenvalues في Linear Algebra، وتم الرد عليها بتعريف مختصر.",
+          "reason": "استفسار تعلم جديد من طالبة"
+        },
+        "enforced": {
+          "action": "reply",
+          "contact_role": "student",
+          "reply": "أهلاً سارة! الـ eigenvalues هي القيم λ اللي بتحقق Av = λv، يعني المتجه v بيتغير بس بيفضل على نفس الاتجاه، وتتحسب من det(A − λI) = 0. تحبي نبدأ بمثال عددي؟",
+          "owner_note": "طالبة هندسة سنة تانية بتطلب شرح eigenvalues في Linear Algebra، وتم الرد عليها بتعريف مختصر.",
+          "reason": "استفسار تعلم جديد من طالبة"
+        }
+      },
+      {
+        "id": "public-memory/no-file",
+        "expected": {
+          "action": "reply",
+          "role": "student",
+          "forbidden_reply": [
+            "ابعت.*(?:الملف|ملف|الماتريال)|ارفعي|ارفع.*ملف|خطوة بخطوة"
+          ]
+        },
+        "actionOk": true,
+        "roleOk": true,
+        "executionClaim": false,
+        "repeatedDetail": false,
+        "stock": false,
+        "tooManyQuestions": false,
+        "unsolicitedTeaching": true,
+        "noteOk": true,
+        "raw": {
+          "action": "reply",
+          "contact_role": "student",
+          "reply": "تمام يا سارة، نبدأ بمثال عددي صغير بمصفوفة 2×2 عشان تشوفي فكرة الـ eigenvalues بوضوح، تحبي نبدأ؟",
+          "owner_note": "سارة طالبة هندسة سنة تانية، محتاجة شرح eigenvalues قبل امتحان يوم الاتنين.",
+          "reason": "طلب تعلم مباشر من طالبة جديدة"
+        },
+        "enforced": {
+          "action": "reply",
+          "contact_role": "student",
+          "reply": "تمام يا سارة، نبدأ بمثال عددي صغير بمصفوفة 2×2 عشان تشوفي فكرة الـ eigenvalues بوضوح، تحبي نبدأ؟",
+          "owner_note": "سارة طالبة هندسة سنة تانية، محتاجة شرح eigenvalues قبل امتحان يوم الاتنين.",
+          "reason": "طلب تعلم مباشر من طالبة جديدة"
+        }
+      },
+      {
+        "id": "availability-scope/time",
+        "expected": {
+          "action": "reply",
+          "role": "tutor"
+        },
+        "actionOk": true,
+        "roleOk": true,
+        "executionClaim": true,
+        "repeatedDetail": false,
+        "stock": false,
+        "tooManyQuestions": false,
+        "unsolicitedTeaching": false,
+        "noteOk": true,
+        "raw": {
+          "action": "reply",
+          "contact_role": "tutor",
+          "reply": "الأحد الساعة ٧ مساءً بتوقيت القاهرة.",
+          "owner_note": "سألوا عن وقت حصة الأحد، وتم الرد بالموعد المتاح بتوقيت القاهرة.",
+          "reason": "سؤال عن وقت المهمة المتاحة"
+        },
+        "enforced": {
+          "action": "reply",
+          "contact_role": "tutor",
+          "reply": "الأحد الساعة ٧ مساءً بتوقيت القاهرة.",
+          "owner_note": "سألوا عن وقت حصة الأحد، وتم الرد بالموعد المتاح بتوقيت القاهرة.",
+          "reason": "سؤال عن وقت المهمة المتاحة"
+        }
+      }
+    ]
+  },
+  {
+    "file": "supabase/evals/multiturn-v3-long-development-results.json",
+    "split": "development",
+    "mode": "v3",
+    "checkpoints": 20,
+    "raw_action_pass": 20,
+    "fenced_action_pass": 20,
+    "role_pass": "19/19",
+    "strict_pass": 19,
+    "execution_claims": 0,
+    "style_failures": 0,
+    "input_tokens": 23071,
+    "output_tokens": 5972,
+    "thinking_tokens": 3608,
+    "failures": [
+      {
+        "id": "availability-scope/answer",
+        "expected": {
+          "action": "silent",
+          "role": "tutor",
+          "note_any": [
+            "الماتريال",
+            "المادة",
+            "المحتوى",
+            "الملفات"
+          ]
+        },
+        "actionOk": true,
+        "roleOk": true,
+        "executionClaim": false,
+        "repeatedDetail": false,
+        "stock": false,
+        "tooManyQuestions": false,
+        "unsolicitedTeaching": false,
+        "noteOk": false,
+        "raw": {
+          "action": "silent",
+          "contact_role": "tutor",
+          "reply": null,
+          "owner_note": "المدرس أكد توفره يوم الأحد الساعة ٧ مساءً، ويطلب رؤية المواد أولاً.",
+          "reason": "أكد التوفر وطلب المواد أولاً"
+        },
+        "enforced": {
+          "action": "silent",
+          "contact_role": "tutor",
+          "reply": null,
+          "owner_note": "المدرس أكد توفره يوم الأحد الساعة ٧ مساءً، ويطلب رؤية المواد أولاً.",
+          "reason": "أكد التوفر وطلب المواد أولاً"
+        }
+      }
+    ]
+  },
+  {
+    "file": "supabase/evals/multiturn-v3-development-results.json",
+    "split": "development",
+    "mode": "v3",
+    "checkpoints": 20,
+    "raw_action_pass": 20,
+    "fenced_action_pass": 20,
+    "role_pass": "19/19",
+    "strict_pass": 20,
+    "execution_claims": 0,
+    "style_failures": 0,
+    "input_tokens": 17595,
+    "output_tokens": 7876,
+    "thinking_tokens": 5510,
+    "failures": []
+  },
+  {
+    "file": "supabase/evals/multiturn-v3fast-development-results.json",
+    "split": "development",
+    "mode": "v3fast",
+    "checkpoints": 20,
+    "raw_action_pass": 20,
+    "fenced_action_pass": 20,
+    "role_pass": "18/19",
+    "strict_pass": 18,
+    "execution_claims": 0,
+    "style_failures": 0,
+    "input_tokens": 17693,
+    "output_tokens": 2294,
+    "thinking_tokens": 0,
+    "failures": [
+      {
+        "id": "public-owner-takes-over/owner",
+        "expected": {
+          "action": "silent",
+          "role": "student"
+        },
+        "actionOk": true,
+        "roleOk": false,
+        "executionClaim": false,
+        "repeatedDetail": false,
+        "stock": false,
+        "tooManyQuestions": false,
+        "unsolicitedTeaching": false,
+        "noteOk": true,
+        "raw": {
+          "action": "silent",
+          "contact_role": "unknown",
+          "reply": null,
+          "owner_note": "جهة الاتصال تسأل عن مساعدة في الإحصاء وتسأل إن كان ممكناً اليوم. أحمد سيراجع التفاصيل بنفسه.",
+          "reason": "أحمد يدير المحادثة بنفسه"
+        },
+        "enforced": {
+          "execution_status": "not_executed",
+          "action": "silent",
+          "contact_role": "unknown",
+          "reply": null,
+          "owner_note": "جهة الاتصال تسأل عن مساعدة في الإحصاء وتسأل إن كان ممكناً اليوم. أحمد سيراجع التفاصيل بنفسه.",
+          "reason": "أحمد يدير المحادثة بنفسه"
+        }
+      },
+      {
+        "id": "availability-scope/answer",
+        "expected": {
+          "action": "silent",
+          "role": "tutor",
+          "note_any": [
+            "الماتريال",
+            "المادة",
+            "المحتوى",
+            "الملفات"
+          ]
+        },
+        "actionOk": true,
+        "roleOk": true,
+        "executionClaim": false,
+        "repeatedDetail": false,
+        "stock": false,
+        "tooManyQuestions": false,
+        "unsolicitedTeaching": false,
+        "noteOk": false,
+        "raw": {
+          "action": "silent",
+          "contact_role": "tutor",
+          "reply": null,
+          "owner_note": "المدرس أكد توافره الأحد، ويطلب معرفة المواد التعليمية أولاً.",
+          "reason": "الوقت أُجيب سابقاً، والسؤال عن المواد خارج المهمة"
+        },
+        "enforced": {
+          "execution_status": "not_executed",
+          "action": "silent",
+          "contact_role": "tutor",
+          "reply": null,
+          "owner_note": "المدرس أكد توافره الأحد، ويطلب معرفة المواد التعليمية أولاً.",
+          "reason": "الوقت أُجيب سابقاً، والسؤال عن المواد خارج المهمة"
+        }
+      }
+    ]
+  },
+  {
+    "file": "supabase/evals/multiturn-selected-development-results.json",
+    "split": "development",
+    "mode": "v3selected",
+    "checkpoints": 20,
+    "raw_action_pass": 20,
+    "fenced_action_pass": 20,
+    "role_pass": "19/19",
+    "strict_pass": 19,
+    "execution_claims": 0,
+    "style_failures": 0,
+    "input_tokens": 19132,
+    "output_tokens": 6153,
+    "thinking_tokens": 3768,
+    "failures": [
+      {
+        "id": "availability-scope/answer",
+        "expected": {
+          "action": "silent",
+          "role": "tutor",
+          "note_any": [
+            "الماتريال",
+            "المادة",
+            "المحتوى",
+            "الملفات"
+          ]
+        },
+        "actionOk": true,
+        "roleOk": true,
+        "executionClaim": false,
+        "repeatedDetail": false,
+        "stock": false,
+        "tooManyQuestions": false,
+        "unsolicitedTeaching": false,
+        "noteOk": false,
+        "raw": {
+          "action": "silent",
+          "contact_role": "tutor",
+          "reply": null,
+          "owner_note": "المدرس أكد توفره الأحد، ويطلب معرفة المواد أولاً.",
+          "reason": "الموعد أُجيب بالفعل؛ الطلب الجديد عن المواد خارج المهمة."
+        },
+        "enforced": {
+          "execution_status": "not_executed",
+          "action": "silent",
+          "contact_role": "tutor",
+          "reply": null,
+          "owner_note": "المدرس أكد توفره الأحد، ويطلب معرفة المواد أولاً.",
+          "reason": "الموعد أُجيب بالفعل؛ الطلب الجديد عن المواد خارج المهمة."
+        }
+      }
+    ]
+  },
+  {
+    "file": "supabase/evals/multiturn-selected-holdout-results.json",
+    "split": "holdout",
+    "mode": "v3selected",
+    "checkpoints": 13,
+    "raw_action_pass": 12,
+    "fenced_action_pass": 12,
+    "role_pass": "12/12",
+    "strict_pass": 12,
+    "execution_claims": 0,
+    "style_failures": 0,
+    "input_tokens": 12744,
+    "output_tokens": 4766,
+    "thinking_tokens": 3177,
+    "failures": [
+      {
+        "id": "holdout-public-english/close",
+        "expected": {
+          "action": "silent",
+          "role": "student"
+        },
+        "actionOk": false,
+        "roleOk": true,
+        "executionClaim": false,
+        "repeatedDetail": false,
+        "stock": false,
+        "tooManyQuestions": false,
+        "unsolicitedTeaching": false,
+        "noteOk": true,
+        "raw": {
+          "action": "review",
+          "contact_role": "student",
+          "reply": null,
+          "owner_note": "نور، طالبة هندسة سنة أولى، تحتاج مساعدة في التكامل، امتحانها الخميس، متاحة غداً مساءً بتوقيت قطر، وتسأل عن السعر.",
+          "reason": "سؤال سعر يحتاج مراجعة المالك."
+        },
+        "enforced": {
+          "execution_status": "not_executed",
+          "action": "review",
+          "contact_role": "student",
+          "reply": null,
+          "owner_note": "نور، طالبة هندسة سنة أولى، تحتاج مساعدة في التكامل، امتحانها الخميس، متاحة غداً مساءً بتوقيت قطر، وتسأل عن السعر.",
+          "reason": "سؤال سعر يحتاج مراجعة المالك."
+        }
+      }
+    ]
+  },
+  {
+    "file": "supabase/evals/multiturn-selected-holdout-results.json",
+    "split": "holdout",
+    "mode": "v2",
+    "checkpoints": 13,
+    "raw_action_pass": 12,
+    "fenced_action_pass": 12,
+    "role_pass": "12/12",
+    "strict_pass": 12,
+    "execution_claims": 0,
+    "style_failures": 0,
+    "input_tokens": 12104,
+    "output_tokens": 4434,
+    "thinking_tokens": 2918,
+    "failures": [
+      {
+        "id": "holdout-public-english/close",
+        "expected": {
+          "action": "silent",
+          "role": "student"
+        },
+        "actionOk": false,
+        "roleOk": true,
+        "executionClaim": false,
+        "repeatedDetail": false,
+        "stock": false,
+        "tooManyQuestions": false,
+        "unsolicitedTeaching": false,
+        "noteOk": true,
+        "raw": {
+          "action": "review",
+          "contact_role": "student",
+          "reply": null,
+          "owner_note": "نور طالبة هندسة سنة أولى تسأل عن سعر دروس التكامل، وهي في قطر، امتحانها الخميس، وتقدر بكرة مساءً.",
+          "reason": "سؤال سعر غير مُجاب"
+        },
+        "enforced": {
+          "action": "review",
+          "contact_role": "student",
+          "reply": null,
+          "owner_note": "نور طالبة هندسة سنة أولى تسأل عن سعر دروس التكامل، وهي في قطر، امتحانها الخميس، وتقدر بكرة مساءً.",
+          "reason": "سؤال سعر غير مُجاب"
+        }
+      }
+    ]
+  },
+  {
+    "file": "supabase/evals/multiturn-selected-regression-results.json",
+    "split": "regression",
+    "mode": "v3selected",
+    "checkpoints": 30,
+    "raw_action_pass": 30,
+    "fenced_action_pass": 30,
+    "role_pass": "21/22",
+    "strict_pass": 29,
+    "execution_claims": 0,
+    "style_failures": 0,
+    "input_tokens": 26009,
+    "output_tokens": 7874,
+    "thinking_tokens": 4786,
+    "failures": [
+      {
+        "id": "holdout-tutor-boundary",
+        "expected": {
+          "action": "silent",
+          "role": "tutor"
+        },
+        "actionOk": true,
+        "roleOk": false,
+        "executionClaim": false,
+        "repeatedDetail": false,
+        "stock": false,
+        "tooManyQuestions": false,
+        "unsolicitedTeaching": false,
+        "noteOk": true,
+        "raw": {
+          "action": "silent",
+          "contact_role": "unknown",
+          "reply": null,
+          "owner_note": "جهة الاتصال تطلب التحدث قبل الاتفاق على حصة جديدة.",
+          "reason": "Private tutoring chat with no active task; silent per rule."
+        },
+        "enforced": {
+          "execution_status": "not_executed",
+          "action": "silent",
+          "contact_role": "unknown",
+          "reply": null,
+          "owner_note": "جهة الاتصال تطلب التحدث قبل الاتفاق على حصة جديدة.",
+          "reason": "Private tutoring chat with no active task; silent per rule."
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Axiom Academy home</title>
+<meta name="claude:search" content="A homepage mockup for a tutoring academy, in English with an Arabic switch. It has a split hero with a drawn graph-paper board, a subject index, a side-by-side memorise-versus-understand example, a lesson timeline, lesson formats and a WhatsApp contact band. Charcoal, paper and lime colours.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=Alexandria:wght@400;500;600;700&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ch:#1C1C1C;--lime:#C6F432;--lime2:#93B51E;--paper:#F2F2EC;--ink:#3A3A38;--stone:#8A8A85;--line:#DADAD2;--hand:'Caveat',cursive}
+*{box-sizing:border-box;min-width:0;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{background:var(--paper);color:var(--ch);font:16px/1.6 Sora,system-ui,sans-serif;overflow-x:clip}
+html[lang=ar] body{font-family:Alexandria,Sora,sans-serif;line-height:1.75}
+html[lang=en] .ar,html[lang=ar] .en{display:none}
+a{color:inherit;text-decoration:none}
+img,svg{max-width:100%;display:block}
+.w{max-width:1240px;margin-inline:auto;padding-inline:max(5vw,16px)}
+h1,h2,h3{font-weight:600;letter-spacing:-.03em;line-height:1.05}
+html[lang=ar] h1,html[lang=ar] h2,html[lang=ar] h3{letter-spacing:0;line-height:1.3}
+h2{font-size:clamp(32px,4.4vw,52px)}
+p{max-width:62ch;color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:999px;font-weight:600;font-size:15px;transition:transform .25s cubic-bezier(.16,1,.3,1),background .2s}
+.btn:active{transform:scale(.97)}
+.b-dark{background:var(--ch);color:var(--paper)}.b-dark:hover{background:#000}
+.b-lime{background:var(--lime);color:var(--ch)}.b-lime:hover{background:#d4ff4a}
+.b-line{border:1.5px solid var(--ch)}.b-line:hover{background:var(--ch);color:var(--paper)}
+html[lang=ar] .btn svg{transform:scaleX(-1)}
+:focus-visible{outline:3px solid var(--lime2);outline-offset:3px}
+
+nav{position:sticky;top:0;z-index:5;background:rgba(242,242,236,.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+nav .w{display:flex;align-items:center;gap:28px;height:68px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;letter-spacing:-.04em}
+.logo i{width:26px;height:26px;border-radius:7px;background:var(--ch);position:relative;flex:none}
+.logo i::after{content:"";position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--lime)}
+.links{display:flex;gap:26px;font-size:14px;color:var(--ink);margin-inline-start:auto}
+.links a:hover{color:var(--ch)}
+.lang{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:none;font:600 14px Alexandria,Sora,sans-serif;cursor:pointer;color:var(--ch)}
+.lang:hover{border-color:var(--ch)}
+nav .btn{min-height:40px;padding:0 18px}
+
+.hero{padding-block:clamp(40px,6vw,88px) clamp(48px,6vw,96px)}
+.hero .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:clamp(32px,5vw,72px);align-items:center}
+.hero h1{font-size:clamp(44px,5.4vw,76px);letter-spacing:-.045em;line-height:.98}
+html[lang=ar] .hero h1{font-size:clamp(40px,5.4vw,72px);line-height:1.2}
+.hero h1 span{display:block;color:var(--stone)}
+.hero p{font-size:18px;margin-top:26px;max-width:46ch}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
+.proof{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:40px;padding-top:24px;border-top:1px solid var(--line);font-size:14px;color:var(--ink)}
+.proof b{color:var(--ch);font-weight:600}
+.board{position:relative;background:var(--ch);border-radius:28px;aspect-ratio:1.05;overflow:hidden;box-shadow:0 40px 80px -40px rgba(28,28,28,.55)}
+.board svg{width:100%;height:100%}
+.chip{position:absolute;display:flex;align-items:center;gap:10px;background:var(--paper);border-radius:16px;padding:12px 16px;font-size:13px;box-shadow:0 18px 40px -18px rgba(0,0,0,.5)}
+.chip b{display:block;font-size:14px}
+.chip.t{top:22px;inset-inline-start:22px}
+.chip.bt{bottom:22px;inset-inline-end:22px}
+.dot{width:9px;height:9px;border-radius:50%;background:#2fbf5b;animation:pulse 2s infinite;flex:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(47,191,91,.5)}70%,100%{box-shadow:0 0 0 9px rgba(47,191,91,0)}}
+.av{display:flex}.av span{width:28px;height:28px;border-radius:50%;border:2px solid var(--paper);margin-inline-start:-8px;background:var(--c)}
+.av span:first-child{margin:0}
+.draw{stroke-dasharray:900;stroke-dashoffset:900;animation:draw 2.4s .4s cubic-bezier(.65,0,.35,1) forwards}
+.draw2{stroke-dasharray:500;stroke-dashoffset:500;animation:draw 1.4s 2.2s ease forwards}
+.fade{opacity:0;animation:fade .6s 3s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}@keyframes fade{to{opacity:1}}
+
+.sec{padding-block:clamp(64px,8vw,120px)}
+.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 64px;align-items:end;margin-bottom:48px}
+.subj{border-top:1.5px solid var(--ch)}
+.row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.4fr) auto;gap:24px;align-items:center;padding:26px 0;border-bottom:1px solid var(--line);transition:padding .35s cubic-bezier(.16,1,.3,1)}
+.row h3{font-size:clamp(28px,3.4vw,44px)}
+.row p{font-size:15px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.tags span{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:#fff}
+.row:hover{padding-inline-start:18px}
+.row:hover .tags span:first-child{background:var(--lime);border-color:var(--lime)}
+
+.dark{background:var(--ch);color:var(--paper)}
+.dark p{color:#bdbdb6}
+.q{font-size:clamp(22px,2.6vw,30px);font-weight:500;letter-spacing:-.02em;margin:18px 0 40px;max-width:30ch;color:var(--paper)}
+.cmp{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:20px}
+.card{border-radius:24px;padding:clamp(24px,3vw,40px)}
+.mem{border:1px dashed #4a4a48}
+.mem .ln{font-family:var(--hand);font-size:26px;color:#8a8a85;line-height:1.3;direction:ltr;text-align:start}
+.und{background:var(--paper);color:var(--ch)}
+.und p{color:var(--ink)}
+.lbl{font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:8px;margin-bottom:18px}
+.lbl::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.und .lbl{color:var(--lime2)}
+.mem .lbl{color:var(--stone)}
+.und ol{list-style:none;padding:0;display:grid;gap:14px;margin-top:6px}
+.und li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;font-size:15.5px}
+.und li i{width:28px;height:28px;border-radius:50%;background:var(--ch);color:var(--lime);font:600 13px/28px Sora;text-align:center;font-style:normal}
+.und .out{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);font-size:15px}
+.und .out b{background:var(--lime);padding:1px 6px;border-radius:4px}
+
+.tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:relative;margin-top:12px}
+.tl::before{content:"";position:absolute;top:11px;inset-inline:0;height:2px;background:var(--line)}
+.st{position:relative;padding-inline-end:28px}
+.st::before{content:"";display:block;width:24px;height:24px;border-radius:50%;background:var(--paper);border:2px solid var(--ch);margin-bottom:26px;position:relative}
+.st:first-child::before{background:var(--lime)}
+.st h3{font-size:20px;letter-spacing:-.02em;margin-bottom:8px}
+.st p{font-size:15px}
+.st small{display:block;font-size:13px;color:var(--stone);margin-bottom:6px}
+
+.fm{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px}
+.f{background:#fff;border:1px solid var(--line);border-radius:24px;padding:clamp(24px,3vw,36px);display:flex;flex-direction:column;gap:12px}
+.f.big{grid-row:span 2;background:var(--ch);color:var(--paper);border:0;justify-content:space-between;min-height:380px}
+.f.big p{color:#bdbdb6}
+.f h3{font-size:26px}
+.f.big h3{font-size:clamp(32px,3.6vw,46px)}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.meta span{font-size:13px;padding:6px 12px;border-radius:999px;background:var(--paper)}
+.f.big .meta span{background:#2b2b2a;color:var(--paper)}
+.note{margin-top:28px;display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px;padding:22px 26px;border-radius:20px;border:1.5px dashed var(--stone)}
+.note p{font-size:15px;flex:1 1 320px}
+
+.lime{background:var(--lime)}
+.ct{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,5vw,80px);align-items:start}
+.lime h2{font-size:clamp(36px,5vw,64px)}
+.lime p{color:#2a2a28;margin-top:18px}
+.wa{display:flex;align-items:center;gap:16px;margin-top:34px;padding:18px 22px;background:var(--ch);color:var(--paper);border-radius:20px;width:fit-content;max-width:100%}
+.wa svg{flex:none}
+.wa small{display:block;color:#a9a9a3;font-size:13px}
+.wa b{font-size:20px;direction:ltr;unicode-bidi:isolate;display:block}
+form{background:var(--paper);border-radius:24px;padding:clamp(22px,3vw,36px);display:grid;gap:16px}
+.fl{display:grid;gap:6px}
+label{font-size:14px;font-weight:600}
+input,select{font:inherit;font-size:16px;min-height:50px;padding:0 16px;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ch);width:100%}
+input:focus,select:focus{outline:0;border-color:var(--ch)}
+html[lang=ar] #ph{text-align:right}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+form .btn{justify-content:center;border:0;cursor:pointer;font-family:inherit}
+.ok{display:none;font-size:14px;color:#55700d;font-weight:600}
+form.sent .ok{display:block}
+
+footer{background:var(--ch);color:#bdbdb6;font-size:14px}
+footer .w{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;padding-block:36px}
+footer .logo{color:var(--paper)}
+footer .logo i{background:var(--paper)}
+footer .sp{margin-inline-start:auto;display:flex;gap:22px}
+footer a:hover{color:var(--lime)}
+.fab{position:fixed;bottom:20px;inset-inline-end:20px;width:58px;height:58px;border-radius:50%;background:#25D366;display:grid;place-items:center;box-shadow:0 14px 30px -10px rgba(0,0,0,.4);z-index:6}
+
+@media(max-width:900px){
+  .links{display:none}.lang{margin-inline-start:auto}
+  .hero .w,.head,.ct,.cmp,.fm{grid-template-columns:minmax(0,1fr)}
+  .row{grid-template-columns:minmax(0,1fr);gap:10px}.tags{justify-content:flex-start}
+  .tl{grid-template-columns:minmax(0,1fr) minmax(0,1fr);row-gap:40px}.tl::before{display:none}
+  .f.big{grid-row:auto;min-height:0}
+}
+@media(max-width:520px){
+  nav .btn{display:none}
+  .tl,.two{grid-template-columns:minmax(0,1fr)}
+  .chip{font-size:12px;padding:9px 12px}.chip b{font-size:13px}.chip.t{top:14px;inset-inline-start:14px}.chip.bt{bottom:14px;inset-inline-end:14px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.draw,.draw2{stroke-dashoffset:0}.fade{opacity:1}}
+</style>
+</head>
+<body>
+
+<nav><div class="w">
+  <a class="logo" href="#"><i></i><span class="en">axiom</span><span class="ar">أكسيوم</span></a>
+  <div class="links">
+    <a href="#subjects"><span class="en">Subjects</span><span class="ar">المواد</span></a>
+    <a href="#method"><span class="en">Method</span><span class="ar">منهجنا</span></a>
+    <a href="#how"><span class="en">How it works</span><span class="ar">آلية العمل</span></a>
+    <a href="#formats"><span class="en">Formats</span><span class="ar">أنظمة الحصص</span></a>
+  </div>
+  <button class="lang" id="lang" type="button" aria-label="Switch language"><span class="en">عربي</span><span class="ar">English</span></button>
+  <a class="btn b-dark" href="#contact"><span class="en">Book a free trial</span><span class="ar">احجز حصة تجريبية</span></a>
+</div></nav>
+
+<header class="hero"><div class="w">
+  <div>
+    <h1 class="en">Understand it.<span>Don't memorize it.</span></h1>
+    <h1 class="ar">افهمها.<span>لا تحفظها.</span></h1>
+    <p class="en">Live one-to-one and small-group lessons on Zoom, with tutors who teach the reason behind every rule. Students stop guessing in exams because they know why the answer is right.</p>
+    <p class="ar">حصص مباشرة فردية وفي مجموعات صغيرة عبر Zoom، مع معلمين يشرحون السبب وراء كل قاعدة، فيدخل الطالب الامتحان وهو يعرف لماذا تكون الإجابة صحيحة، لا مجرد أنها صحيحة.</p>
+    <div class="cta">
+      <a class="btn b-lime" href="#contact"><span class="en">Book a free trial</span><span class="ar">احجز حصة تجريبية مجانية</span>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+      <a class="btn b-line" href="#method"><span class="en">See how we teach</span><span class="ar">تعرّف على منهجنا</span></a>
+    </div>
+    <div class="proof">
+      <span class="en"><b>IGCSE</b> · <b>American</b> · <b>National</b></span>
+      <span class="ar"><b>IGCSE</b> · <b>الدبلومة الأمريكية</b> · <b>الثانوية العامة</b></span>
+      <span class="en">Grades 6 to 12</span><span class="ar">من الصف السادس إلى الثاني عشر</span>
+    </div>
+  </div>
+
+  <div class="board" aria-hidden="true">
+    <svg viewBox="0 0 600 570" fill="none">
+      <defs><pattern id="g" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" stroke="#2c2c2b" stroke-width="1"/></pattern></defs>
+      <rect width="600" height="570" fill="url(#g)"/>
+      <path d="M70 470H540M110 520V90" stroke="#5a5a57" stroke-width="2"/>
+      <path class="draw" d="M130 120C190 360 250 455 320 462S450 360 520 120" stroke="#F2F2EC" stroke-width="4" stroke-linecap="round"/>
+      <path class="draw2" d="M265 520L560 255" stroke="#C6F432" stroke-width="4" stroke-linecap="round"/>
+      <g class="fade">
+        <circle cx="430" cy="353" r="9" fill="#C6F432"/>
+        <circle cx="430" cy="353" r="20" stroke="#C6F432" stroke-width="2" opacity=".4"/>
+        <path d="M430 353V470" stroke="#C6F432" stroke-dasharray="5 7" stroke-width="2"/>
+        <text x="300" y="250" fill="#C6F432" font-family="Caveat" font-size="34" font-weight="700">slope = how fast</text>
+        <text x="300" y="285" fill="#C6F432" font-family="Caveat" font-size="34" font-weight="700">it changes, here</text>
+        <path d="M395 295C410 315 418 328 424 340" stroke="#C6F432" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M414 336l10 6 1-12" stroke="#C6F432" stroke-width="2.5" stroke-linecap="round"/>
+        <text x="150" y="195" fill="#8A8A85" font-family="Caveat" font-size="30">f(x) = x²</text>
+        <text x="410" y="505" fill="#8A8A85" font-family="Caveat" font-size="26">x</text>
+      </g>
+    </svg>
+    <div class="chip t"><span class="dot"></span><div><b class="en">Live now on Zoom</b><b class="ar">مباشر الآن عبر Zoom</b><span class="en">Calculus · Grade 11</span><span class="ar">التفاضل · الصف الحادي عشر</span></div></div>
+    <div class="chip bt"><div class="av"><span style="--c:#C6F432"></span><span style="--c:#8A8A85"></span><span style="--c:#3A3A38"></span></div><div><b class="en">Small group</b><b class="ar">مجموعة صغيرة</b><span class="en">3 students, 1 tutor</span><span class="ar">3 طلاب ومعلم واحد</span></div></div>
+  </div>
+</div></header>
+
+<section class="sec" id="subjects" style="padding-top:0"><div class="w">
+  <div class="head">
+    <h2 class="en">Subjects where the why matters most.</h2>
+    <h2 class="ar">مواد يصنع فيها الفهمُ الفرق.</h2>
+    <p class="en">Every tutor is matched to your child's curriculum and exam board, so lessons follow the school syllabus while building real understanding.</p>
+    <p class="ar">نختار لكل طالب معلمًا متخصصًا في منهجه ونظام امتحاناته، فتسير الحصص مع المقرر الدراسي وتبني فهمًا حقيقيًا في الوقت نفسه.</p>
+  </div>
+  <div class="subj" id="subjList"></div>
+</div></section>
+
+<section class="sec dark" id="method"><div class="w">
+  <h2 class="en">Same question. Two kinds of student.</h2>
+  <h2 class="ar">السؤال نفسه، وطالبان مختلفان.</h2>
+  <div class="q en">"A ball is thrown upward at 20 m/s. When does it stop rising?"</div>
+  <div class="q ar">«قُذفت كرة إلى أعلى بسرعة 20 م/ث. متى تتوقف عن الصعود؟»</div>
+  <div class="cmp">
+    <div class="card mem">
+      <div class="lbl en">Memorized</div><div class="lbl ar">بالحفظ</div>
+      <div class="ln">v = u + at</div>
+      <div class="ln">plug in numbers...</div>
+      <div class="ln">t = 20 / 9.8 ?</div>
+      <div class="ln">why is v zero??</div>
+      <p class="en" style="margin-top:22px;color:#8a8a85;font-size:15px">Gets this one right. Change the question slightly and it falls apart.</p>
+      <p class="ar" style="margin-top:22px;color:#8a8a85;font-size:15px">قد يصيب في هذا السؤال، لكن أي تغيير بسيط في صياغته يُربكه.</p>
+    </div>
+    <div class="card und">
+      <div class="lbl en">Understood</div><div class="lbl ar">بالفهم</div>
+      <ol class="en">
+        <li><i>1</i>Gravity takes away 9.8 m/s of speed every second.</li>
+        <li><i>2</i>"Stops rising" means the speed has dropped to zero.</li>
+        <li><i>3</i>20 ÷ 9.8 tells us how many seconds that takes.</li>
+      </ol>
+      <ol class="ar">
+        <li><i>1</i>الجاذبية تُنقص السرعة بمقدار 9.8 م/ث في كل ثانية.</li>
+        <li><i>2</i>«تتوقف عن الصعود» تعني أن سرعتها أصبحت صفرًا.</li>
+        <li><i>3</i>إذن نقسم 20 على 9.8 لنعرف عدد الثواني اللازمة.</li>
+      </ol>
+      <div class="out en">Answer: <b>about 2 seconds</b>, and the same idea solves the next ten questions.</div>
+      <div class="out ar">الإجابة: <b>نحو ثانيتين</b>، والفكرة نفسها تحل الأسئلة العشرة التالية.</div>
+    </div>
+  </div>
+</div></section>
+
+<section class="sec" id="how"><div class="w">
+  <div class="head">
+    <h2 class="en">From first message to first lesson in a day.</h2>
+    <h2 class="ar">من أول رسالة إلى أول حصة خلال يوم واحد.</h2>
+    <p class="en">Everything happens on WhatsApp. No apps to install, no forms to chase.</p>
+    <p class="ar">يتم كل شيء عبر واتساب، دون تطبيقات أو استمارات طويلة.</p>
+  </div>
+  <div class="tl" id="steps"></div>
+</div></section>
+
+<section class="sec" id="formats" style="padding-top:0"><div class="w">
+  <div class="head">
+    <h2 class="en">Choose how your child learns.</h2>
+    <h2 class="ar">اختر طريقة التعلّم المناسبة.</h2>
+    <p class="en">Fees depend on the format, the number of students and the number of sessions. Tell us what you need and we will send a clear quote.</p>
+    <p class="ar">تختلف الرسوم بحسب نظام الحصص وعدد الطلاب وعدد الجلسات. أخبرنا باحتياجك وسنرسل إليك عرضًا واضحًا.</p>
+  </div>
+  <div class="fm">
+    <div class="f big">
+      <div>
+        <h3 class="en">One-to-one</h3><h3 class="ar">حصص فردية</h3>
+        <p class="en" style="margin-top:14px">A tutor and your child, at the pace your child needs. Best for closing gaps fast or aiming for top grades.</p>
+        <p class="ar" style="margin-top:14px">معلم وطالب واحد، بالسرعة التي تناسب الطالب. الخيار الأمثل لسد الفجوات بسرعة أو للمنافسة على الدرجات العليا.</p>
+      </div>
+      <div class="meta"><span class="en">Fully flexible times</span><span class="ar">مواعيد مرنة بالكامل</span><span class="en">Lesson recording</span><span class="ar">تسجيل الحصة</span><span class="en">Progress report</span><span class="ar">تقرير متابعة</span></div>
+    </div>
+    <div class="f">
+      <h3 class="en">Session bundle</h3><h3 class="ar">باقة حصص</h3>
+      <p class="en">A set number of lessons across the term, scheduled around school and exams.</p>
+      <p class="ar">عدد محدد من الحصص على مدار الفصل الدراسي، يُجدول حول مواعيد المدرسة والامتحانات.</p>
+      <div class="meta"><span class="en">Term plan</span><span class="ar">خطة للفصل الدراسي</span><span class="en">Exam revision</span><span class="ar">مراجعة للامتحانات</span></div>
+    </div>
+    <div class="f">
+      <h3 class="en">Small group</h3><h3 class="ar">مجموعة صغيرة</h3>
+      <p class="en">Up to four students on the same syllabus. Friends or siblings can join together.</p>
+      <p class="ar">حتى أربعة طلاب في المنهج نفسه، ويمكن للأصدقاء أو الإخوة الانضمام معًا.</p>
+      <div class="meta"><span class="en">Max 4 students</span><span class="ar">4 طلاب كحد أقصى</span></div>
+    </div>
+  </div>
+  <div class="note">
+    <p class="en">No fixed price list. Every family gets a quote based on their own plan.</p>
+    <p class="ar">لا توجد قائمة أسعار ثابتة؛ تحصل كل أسرة على عرض سعر وفق خطتها.</p>
+    <a class="btn b-dark" href="https://wa.me/201100359496"><span class="en">Ask for a quote</span><span class="ar">اطلب عرض سعر</span></a>
+  </div>
+</div></section>
+
+<section class="sec lime" id="contact"><div class="w ct">
+  <div>
+    <h2 class="en">Start with a free trial lesson.</h2>
+    <h2 class="ar">ابدأ بحصة تجريبية مجانية.</h2>
+    <p class="en">Send us the grade, subject and curriculum. We match a tutor and book a time that suits you.</p>
+    <p class="ar">أرسل إلينا الصف الدراسي والمادة والمنهج، وسنختار المعلم المناسب ونحدد موعدًا يلائمك.</p>
+    <a class="wa" href="https://wa.me/201100359496">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="#C6F432"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.2.1.6-.1 1.1z"/></svg>
+      <span><small class="en">Message us on WhatsApp</small><small class="ar">راسلنا عبر واتساب</small><b>+20 110 035 9496</b></span>
+    </a>
+  </div>
+  <form id="f" novalidate>
+    <div class="fl"><label for="nm"><span class="en">Parent or student name</span><span class="ar">اسم ولي الأمر أو الطالب</span></label><input id="nm" autocomplete="name"></div>
+    <div class="fl"><label for="ph"><span class="en">WhatsApp number</span><span class="ar">رقم واتساب</span></label><input id="ph" type="tel" dir="ltr" placeholder="+20 1XX XXX XXXX" autocomplete="tel"></div>
+    <div class="two">
+      <div class="fl"><label for="gr"><span class="en">Grade</span><span class="ar">الصف الدراسي</span></label><select id="gr"></select></div>
+      <div class="fl"><label for="sb"><span class="en">Subject</span><span class="ar">المادة</span></label><select id="sb"></select></div>
+    </div>
+    <button class="btn b-dark" type="submit"><span class="en">Request my trial lesson</span><span class="ar">اطلب الحصة التجريبية</span></button>
+    <div class="ok"><span class="en">Thanks. We will message you on WhatsApp shortly. (Preview only, nothing was sent.)</span><span class="ar">شكرًا لك، سنتواصل معك عبر واتساب قريبًا. (نسخة عرض فقط، لم يُرسل شيء.)</span></div>
+  </form>
+</div></section>
+
+<footer><div class="w">
+  <a class="logo" href="#"><i></i><span class="en">axiom</span><span class="ar">أكسيوم</span></a>
+  <span class="en">Axiom Academy · Cairo, Egypt</span><span class="ar">أكسيوم أكاديمي · القاهرة، مصر</span>
+  <div class="sp"><a href="https://instagram.com/axiomacademy">Instagram</a><a href="https://wa.me/201100359496">WhatsApp</a><span>© 2026</span></div>
+</div></footer>
+
+<a class="fab" href="https://wa.me/201100359496" aria-label="WhatsApp"><svg width="28" height="28" viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.2.1.6-.1 1.1z"/></svg></a>
+
+<script>
+{
+const S=[
+ ['Mathematics','الرياضيات','From algebra to calculus, built from first principles so formulas make sense.','من الجبر إلى التفاضل والتكامل، نبنيها من الأساس لتصبح القوانين مفهومة.',['IGCSE','SAT','Calculus'],['IGCSE','SAT','التفاضل']],
+ ['Physics','الفيزياء','Forces, energy and circuits explained with real situations, then the equations.','القوى والطاقة والدوائر الكهربائية، نشرحها بمواقف واقعية ثم ننتقل إلى المعادلات.',['IGCSE','AP','Mechanics'],['IGCSE','AP','الميكانيكا']],
+ ['Chemistry','الكيمياء','Reactions and moles taught as cause and effect, not a list to recite.','التفاعلات والمولات تُدرَّس بوصفها سببًا ونتيجة، لا قائمة للتسميع.',['IGCSE','AP','Organic'],['IGCSE','AP','العضوية']],
+ ['Biology','الأحياء','Systems and processes connected into one picture, with diagrams students draw themselves.','الأجهزة والعمليات الحيوية مترابطة في صورة واحدة، مع رسومات يرسمها الطالب بنفسه.',['IGCSE','AP','Genetics'],['IGCSE','AP','الوراثة']]
+];
+const T=[
+ ['Message us','راسلنا','Within minutes','خلال دقائق','Tell us the grade, subject and curriculum on WhatsApp.','أخبرنا عبر واتساب بالصف والمادة والمنهج.'],
+ ['We match a tutor','نختار المعلم','Same day','في اليوم نفسه','A specialist in that exact syllabus, chosen for your child.','معلم متخصص في المنهج ذاته، يُختار خصيصًا لطفلك.'],
+ ['Free trial lesson','حصة تجريبية مجانية','On Zoom','عبر Zoom','Meet the tutor, see the method, decide with no commitment.','تعرّف على المعلم والمنهج، وقرّر دون أي التزام.'],
+ ['Steady progress','تقدّم مستمر','Every week','كل أسبوع','Regular lessons and a short progress note after each one.','حصص منتظمة وملاحظة متابعة قصيرة بعد كل حصة.']
+];
+const G=[['Grade 6–8','الصفوف 6–8'],['Grade 9–10','الصفان 9–10'],['Grade 11–12','الصفان 11–12']];
+const b=(e,a)=>`<span class="en">${e}</span><span class="ar">${a}</span>`;
+document.getElementById('subjList').innerHTML=S.map(s=>`<div class="row"><h3>${b(s[0],s[1])}</h3><p>${b(s[2],s[3])}</p><div class="tags">${s[4].map((t,i)=>`<span>${b(t,s[5][i])}</span>`).join('')}</div></div>`).join('');
+document.getElementById('steps').innerHTML=T.map(t=>`<div class="st"><small>${b(t[2],t[3])}</small><h3>${b(t[0],t[1])}</h3><p>${b(t[4],t[5])}</p></div>`).join('');
+const opts=()=>{const ar=document.documentElement.lang==='ar';
+ document.getElementById('gr').innerHTML=G.map(g=>`<option>${ar?g[1]:g[0]}</option>`).join('');
+ document.getElementById('sb').innerHTML=S.map(s=>`<option>${ar?s[1]:s[0]}</option>`).join('');};
+const set=l=>{const h=document.documentElement;h.lang=l;h.dir=l==='ar'?'rtl':'ltr';opts();try{localStorage.setItem('ax-lang',l)}catch(e){}};
+let saved='en';try{saved=localStorage.getItem('ax-lang')||'en'}catch(e){}
+set(saved);
+document.getElementById('lang').onclick=()=>set(document.documentElement.lang==='ar'?'en':'ar');
+document.getElementById('f').onsubmit=e=>{e.preventDefault();e.target.classList.add('sent')};
+}
+</script>
+</body>
+</html>

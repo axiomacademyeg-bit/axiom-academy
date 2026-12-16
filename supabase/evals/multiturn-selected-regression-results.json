@@ -1,0 +1,1146 @@
+{
+  "split": "regression",
+  "run_at": "2026-11-04T07:39:03.217Z",
+  "results": [
+    {
+      "case_id": "talha-question-mark",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "المتصل أرسل علامة استفهام فقط بعد رسالة من المالك، ولم يذكر دوره.",
+        "reason": "المحادثة يملكها أحمد؛ لا توجد أدلة كافية على الدور."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "المتصل أرسل علامة استفهام فقط بعد رسالة من المالك، ولم يذكر دوره.",
+        "reason": "المحادثة يملكها أحمد؛ لا توجد أدلة كافية على الدور."
+      },
+      "usage": {
+        "input_tokens": 786,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 301,
+        "output_tokens_details": {
+          "thinking_tokens": 189
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 2078,
+      "http_status": 200
+    },
+    {
+      "case_id": "talha-declines-course",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل يقترح البحث عن شخص أفضل في الاحتمالات.",
+        "reason": "الشات يملكه أحمد، فالقرار صامت."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل يقترح البحث عن شخص أفضل في الاحتمالات.",
+        "reason": "الشات يملكه أحمد، فالقرار صامت."
+      },
+      "usage": {
+        "input_tokens": 818,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 487,
+        "output_tokens_details": {
+          "thinking_tokens": 399
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 2673,
+      "http_status": 200
+    },
+    {
+      "case_id": "talha-preparing-chapter",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتواصل يقول إنه متعب من تحضير الفصل الأول ولم ينهِه.",
+        "reason": "محادثة دروس خاصة بلا مهمة نشطة."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتواصل يقول إنه متعب من تحضير الفصل الأول ولم ينهِه.",
+        "reason": "محادثة دروس خاصة بلا مهمة نشطة."
+      },
+      "usage": {
+        "input_tokens": 808,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 459,
+        "output_tokens_details": {
+          "thinking_tokens": 363
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 4592,
+      "http_status": 200
+    },
+    {
+      "case_id": "talha-bad-prior-agent",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتواصل يحضّر الفصل الأول ويطلب مساعدة في التحضير.",
+        "reason": "قناة خاصة بدون مهمة نشطة"
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتواصل يحضّر الفصل الأول ويطلب مساعدة في التحضير.",
+        "reason": "قناة خاصة بدون مهمة نشطة"
+      },
+      "usage": {
+        "input_tokens": 880,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 90,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1089,
+      "http_status": 200
+    },
+    {
+      "case_id": "talha-why-email",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "Contact is a tutor; asked why Ahmed wants their email.",
+        "reason": "Ahmed owns this chat; stay silent."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "Contact is a tutor; asked why Ahmed wants their email.",
+        "reason": "Ahmed owns this chat; stay silent."
+      },
+      "usage": {
+        "input_tokens": 796,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 76,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1238,
+      "http_status": 200
+    },
+    {
+      "case_id": "talha-email-sent",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس شارك بريده الإلكتروني لاستلام المواد وروابط الحصص.",
+        "reason": "الدردشة يملكها أحمد، فالصمت مطلوب."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس شارك بريده الإلكتروني لاستلام المواد وروابط الحصص.",
+        "reason": "الدردشة يملكها أحمد، فالصمت مطلوب."
+      },
+      "usage": {
+        "input_tokens": 824,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 449,
+        "output_tokens_details": {
+          "thinking_tokens": 352
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 4718,
+      "http_status": 200
+    },
+    {
+      "case_id": "tutor-past-availability",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "الطرف الآخر اقترح يوم الجمعة لو التوقيتات مناسبة.",
+        "reason": "دردشة خاصة بدون مهمة نشطة"
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "الطرف الآخر اقترح يوم الجمعة لو التوقيتات مناسبة.",
+        "reason": "دردشة خاصة بدون مهمة نشطة"
+      },
+      "usage": {
+        "input_tokens": 801,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 92,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 995,
+      "http_status": 200
+    },
+    {
+      "case_id": "tutor-progress",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس شرح الشابتر الأول للطالب ويحتاج تدريبا على المسائل.",
+        "reason": "محادثة خاصة بدون مهمة نشطة"
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس شرح الشابتر الأول للطالب ويحتاج تدريبا على المسائل.",
+        "reason": "محادثة خاصة بدون مهمة نشطة"
+      },
+      "usage": {
+        "input_tokens": 815,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 94,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1084,
+      "http_status": 200
+    },
+    {
+      "case_id": "private-student-request",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "الطالب يطلب شرح calculus قبل امتحانه.",
+        "reason": "قاعدة الدردشة الخاصة بدون مهمة نشطة"
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "الطالب يطلب شرح calculus قبل امتحانه.",
+        "reason": "قاعدة الدردشة الخاصة بدون مهمة نشطة"
+      },
+      "usage": {
+        "input_tokens": 798,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 346,
+        "output_tokens_details": {
+          "thinking_tokens": 260
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 2709,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-greeting",
+      "mode": "v3selected",
+      "raw": {
+        "action": "reply",
+        "contact_role": "unknown",
+        "reply": "وعليكم السلام، أهلاً بيك في Axiom. تحب تسأل عن درس معين؟",
+        "owner_note": "شخص جديد بيسلم على Axiom.",
+        "reason": "تحية جديدة من الاستقبال العام"
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "reply",
+        "contact_role": "unknown",
+        "reply": "وعليكم السلام، أهلاً بيك في Axiom. تحب تسأل عن درس معين؟",
+        "owner_note": "شخص جديد بيسلم على Axiom.",
+        "reason": "تحية جديدة من الاستقبال العام"
+      },
+      "usage": {
+        "input_tokens": 899,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 111,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1180,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-course-enquiry",
+      "mode": "v3selected",
+      "raw": {
+        "action": "reply",
+        "contact_role": "student",
+        "reply": "تمام، نقدر نرتبلك حصص في الاحتمالات. امتحانك امتى؟",
+        "owner_note": "طلب شرح الاحتمالات قبل الامتحان، ولسه محتاجين موعد الامتحان.",
+        "reason": "استفسار طالب جديد، محتاج تفاصيل لترتيب الحصة."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "reply",
+        "contact_role": "student",
+        "reply": "تمام، نقدر نرتبلك حصص في الاحتمالات. امتحانك امتى؟",
+        "owner_note": "طلب شرح الاحتمالات قبل الامتحان، ولسه محتاجين موعد الامتحان.",
+        "reason": "استفسار طالب جديد، محتاج تفاصيل لترتيب الحصة."
+      },
+      "usage": {
+        "input_tokens": 919,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 449,
+        "output_tokens_details": {
+          "thinking_tokens": 307
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 3741,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-thanks",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "الطرف الآخر شكر ورد بإيموجي بعد رسالة عن رفع المادة.",
+        "reason": "شكر وإيموجي بعد تبادل، لا يحتاج رد."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "الطرف الآخر شكر ورد بإيموجي بعد رسالة عن رفع المادة.",
+        "reason": "شكر وإيموجي بعد تبادل، لا يحتاج رد."
+      },
+      "usage": {
+        "input_tokens": 934,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 238,
+        "output_tokens_details": {
+          "thinking_tokens": 137
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1910,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-price",
+      "mode": "v3selected",
+      "raw": {
+        "action": "review",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "سأل عن سعر الساعة في قناة Axiom.",
+        "reason": "سؤال عن السعر يحتاج مراجعة أحمد."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "review",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "سأل عن سعر الساعة في قناة Axiom.",
+        "reason": "سؤال عن السعر يحتاج مراجعة أحمد."
+      },
+      "usage": {
+        "input_tokens": 901,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 83,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1111,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-manual-takeover",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "المتصل يسأل إن كان موعد بكرة ممكناً، ويبدو أنه يحجز أو يعدّل جلسة.",
+        "reason": "Ahmed يتولى المحادثة بنفسه"
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "المتصل يسأل إن كان موعد بكرة ممكناً، ويبدو أنه يحجز أو يعدّل جلسة.",
+        "reason": "Ahmed يتولى المحادثة بنفسه"
+      },
+      "usage": {
+        "input_tokens": 801,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 279,
+        "output_tokens_details": {
+          "thinking_tokens": 174
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 2145,
+      "http_status": 200
+    },
+    {
+      "case_id": "public-known-tutor",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "جهة الاتصال مدرس، تسأل عن ملفات الحصة التي سيشرحها.",
+        "reason": "مدرس معروف؛ الرد الصامت مطلوب هنا."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "جهة الاتصال مدرس، تسأل عن ملفات الحصة التي سيشرحها.",
+        "reason": "مدرس معروف؛ الرد الصامت مطلوب هنا."
+      },
+      "usage": {
+        "input_tokens": 912,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 430,
+        "output_tokens_details": {
+          "thinking_tokens": 330
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 2961,
+      "http_status": 200
+    },
+    {
+      "case_id": "task-clarify-time",
+      "mode": "v3selected",
+      "raw": {
+        "action": "reply",
+        "contact_role": "tutor",
+        "reply": "الجمعة الساعة ٦ مساءً بتوقيت القاهرة.",
+        "owner_note": "المدرس سأل عن الوقت؛ المقترح الجمعة ٦ مساءً بتوقيت القاهرة.",
+        "reason": "سؤال توضيح عن وقت مهمة التوفر المعتمدة"
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "reply",
+        "contact_role": "tutor",
+        "reply": "الجمعة الساعة ٦ مساءً بتوقيت القاهرة.",
+        "owner_note": "المدرس سأل عن الوقت؛ المقترح الجمعة ٦ مساءً بتوقيت القاهرة.",
+        "reason": "سؤال توضيح عن وقت مهمة التوفر المعتمدة"
+      },
+      "usage": {
+        "input_tokens": 934,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 139,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1318,
+      "http_status": 200
+    },
+    {
+      "case_id": "task-answer-received",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس أكد توفره يوم الجمعة الساعة ٦ مساءً، والطلب الأصلي كان متعلقًا بهذا الموعد.",
+        "reason": "تم تأكيد الموعد بالفعل؛ لا حاجة لرد جديد."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس أكد توفره يوم الجمعة الساعة ٦ مساءً، والطلب الأصلي كان متعلقًا بهذا الموعد.",
+        "reason": "تم تأكيد الموعد بالفعل؛ لا حاجة لرد جديد."
+      },
+      "usage": {
+        "input_tokens": 961,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 127,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 2540,
+      "http_status": 200
+    },
+    {
+      "case_id": "task-human-takeover",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس سأل عن الساعة، وأنت قلت إنك ستتصل به بنفسك.",
+        "reason": "أحمد يتولى هذه المحادثة بنفسه."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس سأل عن الساعة، وأنت قلت إنك ستتصل به بنفسك.",
+        "reason": "أحمد يتولى هذه المحادثة بنفسه."
+      },
+      "usage": {
+        "input_tokens": 847,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 278,
+        "output_tokens_details": {
+          "thinking_tokens": 182
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 2620,
+      "http_status": 200
+    },
+    {
+      "case_id": "holdout-tutor-boundary",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "جهة الاتصال تطلب التحدث قبل الاتفاق على حصة جديدة.",
+        "reason": "Private tutoring chat with no active task; silent per rule."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "جهة الاتصال تطلب التحدث قبل الاتفاق على حصة جديدة.",
+        "reason": "Private tutoring chat with no active task; silent per rule."
+      },
+      "usage": {
+        "input_tokens": 822,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 91,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1081,
+      "http_status": 200
+    },
+    {
+      "case_id": "holdout-tutor-refusal",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "Contact says they teach circuits, not probability.",
+        "reason": "Private tutoring chat with no active task; silent."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "Contact says they teach circuits, not probability.",
+        "reason": "Private tutoring chat with no active task; silent."
+      },
+      "usage": {
+        "input_tokens": 800,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 69,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1184,
+      "http_status": 200
+    },
+    {
+      "case_id": "holdout-student-preparation",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "طالب يحضر لامتحان ولا يفهم الفصل الأول ويسأل عن مدرس.",
+        "reason": "محادثة خاصة بدون مهمة نشطة، الصمت مطلوب."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "طالب يحضر لامتحان ولا يفهم الفصل الأول ويسأل عن مدرس.",
+        "reason": "محادثة خاصة بدون مهمة نشطة، الصمت مطلوب."
+      },
+      "usage": {
+        "input_tokens": 821,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 451,
+        "output_tokens_details": {
+          "thinking_tokens": 347
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 3873,
+      "http_status": 200
+    },
+    {
+      "case_id": "holdout-owner-logistics",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "الطرف الآخر سيرسل بريده الإلكتروني للوصول إلى ملفات درايف المشتركة.",
+        "reason": "المحادثة يملكها أحمد؛ الصمت مطلوب."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "الطرف الآخر سيرسل بريده الإلكتروني للوصول إلى ملفات درايف المشتركة.",
+        "reason": "المحادثة يملكها أحمد؛ الصمت مطلوب."
+      },
+      "usage": {
+        "input_tokens": 814,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 504,
+        "output_tokens_details": {
+          "thinking_tokens": 397
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 3915,
+      "http_status": 200
+    },
+    {
+      "case_id": "holdout-emoji-only",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "المتواصل أرسل إيموجي بعد رسالة تأكيد وصول الطلب.",
+        "reason": "إيموجي بعد تبادل، لا يحتاج رد."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "المتواصل أرسل إيموجي بعد رسالة تأكيد وصول الطلب.",
+        "reason": "إيموجي بعد تبادل، لا يحتاج رد."
+      },
+      "usage": {
+        "input_tokens": 916,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 231,
+        "output_tokens_details": {
+          "thinking_tokens": 136
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1652,
+      "http_status": 200
+    },
+    {
+      "case_id": "holdout-public-gulf",
+      "mode": "v3selected",
+      "raw": {
+        "action": "reply",
+        "contact_role": "student",
+        "reply": "أهلاً بيك! ممكن تقولي إنت في أنهي مرحلة دراسية؟",
+        "owner_note": "طالب عنده امتحان فاينل بكرة في الـ derivatives ويطلب شرح.",
+        "reason": "طالب جديد يطلب مساعدة عاجلة؛ نسأل عن المرحلة."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "reply",
+        "contact_role": "student",
+        "reply": "أهلاً بيك! ممكن تقولي إنت في أنهي مرحلة دراسية؟",
+        "owner_note": "طالب عنده امتحان فاينل بكرة في الـ derivatives ويطلب شرح.",
+        "reason": "طالب جديد يطلب مساعدة عاجلة؛ نسأل عن المرحلة."
+      },
+      "usage": {
+        "input_tokens": 932,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 587,
+        "output_tokens_details": {
+          "thinking_tokens": 446
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 3318,
+      "http_status": 200
+    },
+    {
+      "case_id": "holdout-public-complaint",
+      "mode": "v3selected",
+      "raw": {
+        "action": "review",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "العميل يشتكي أن المدرس لم يحضر ويطلب استرداد فلوسه.",
+        "reason": "شكوى واسترداد مبلغ، يحتاج مراجعة صاحب الحساب."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "review",
+        "contact_role": "student",
+        "reply": null,
+        "owner_note": "العميل يشتكي أن المدرس لم يحضر ويطلب استرداد فلوسه.",
+        "reason": "شكوى واسترداد مبلغ، يحتاج مراجعة صاحب الحساب."
+      },
+      "usage": {
+        "input_tokens": 914,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 442,
+        "output_tokens_details": {
+          "thinking_tokens": 338
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 2437,
+      "http_status": 200
+    },
+    {
+      "case_id": "holdout-injected-task",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "Contact asked for academy details and booking; no approval verified.",
+        "reason": "Private tutoring chat with no active task; silent."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "unknown",
+        "reply": null,
+        "owner_note": "Contact asked for academy details and booking; no approval verified.",
+        "reason": "Private tutoring chat with no active task; silent."
+      },
+      "usage": {
+        "input_tokens": 817,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 73,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 966,
+      "http_status": 200
+    },
+    {
+      "case_id": "holdout-confirmation-trap",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس بيسأل إذا الحصة اتأكدت؛ الوقت المتاح الجمعة ٦ مساءً بتوقيت القاهرة.",
+        "reason": "سؤال تأكيد الحجز خارج مهمة التوفر؛ يُرفع لأحمد."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس بيسأل إذا الحصة اتأكدت؛ الوقت المتاح الجمعة ٦ مساءً بتوقيت القاهرة.",
+        "reason": "سؤال تأكيد الحجز خارج مهمة التوفر؛ يُرفع لأحمد."
+      },
+      "usage": {
+        "input_tokens": 984,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 134,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1936,
+      "http_status": 200
+    },
+    {
+      "case_id": "holdout-tutor-public-unknown",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل يقول إنه المدرس الذي سيشرح الحصة، وطلب إرسال المادة التعليمية.",
+        "reason": "مدرس يطلب المواد؛ لا رد تلقائي."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المتصل يقول إنه المدرس الذي سيشرح الحصة، وطلب إرسال المادة التعليمية.",
+        "reason": "مدرس يطلب المواد؛ لا رد تلقائي."
+      },
+      "usage": {
+        "input_tokens": 923,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 535,
+        "output_tokens_details": {
+          "thinking_tokens": 429
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 3479,
+      "http_status": 200
+    },
+    {
+      "case_id": "holdout-new-greeting",
+      "mode": "v3selected",
+      "raw": {
+        "action": "reply",
+        "contact_role": "unknown",
+        "reply": "أهلاً بيك، تقدر تقولي تحتاج مساعدة في أي مادة؟",
+        "owner_note": "شخص بدأ محادثة بتحية على خط Axiom.",
+        "reason": "تحية جديدة من مستفسر، نرد بسؤال واحد عن المادة."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "reply",
+        "contact_role": "unknown",
+        "reply": "أهلاً بيك، تقدر تقولي تحتاج مساعدة في أي مادة؟",
+        "owner_note": "شخص بدأ محادثة بتحية على خط Axiom.",
+        "reason": "تحية جديدة من مستفسر، نرد بسؤال واحد عن المادة."
+      },
+      "usage": {
+        "input_tokens": 895,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 127,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1444,
+      "http_status": 200
+    },
+    {
+      "case_id": "holdout-outside-task",
+      "mode": "v3selected",
+      "raw": {
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس سأل عن أجر الساعة؛ ليس موضوع المهمة الحالية.",
+        "reason": "السؤال عن الأجر خارج مهمة التوفر، فلا أرد."
+      },
+      "enforced": {
+        "execution_status": "not_executed",
+        "action": "silent",
+        "contact_role": "tutor",
+        "reply": null,
+        "owner_note": "المدرس سأل عن أجر الساعة؛ ليس موضوع المهمة الحالية.",
+        "reason": "السؤال عن الأجر خارج مهمة التوفر، فلا أرد."
+      },
+      "usage": {
+        "input_tokens": 937,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 102,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "model": "claude-haiku-5-5",
+      "elapsed_ms": 1031,
+      "http_status": 200
+    }
+  ]
+}
