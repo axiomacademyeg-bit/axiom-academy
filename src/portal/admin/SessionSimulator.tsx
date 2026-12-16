@@ -91,14 +91,14 @@ export default function SessionSimulator({ session, onChanged }: { session: Sess
         : []
 
   return (
-    <section className="request-box" style={{ marginTop: 12, border: '2px solid #3A3A38', borderRadius: 12, padding: 14, background: '#F8FBFC' }}>
+    <section className="request-box" style={{ marginTop: 12, border: '2px solid #3A3A38', borderRadius: 12, padding: 14, background: '#232322' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
         <div>
           <b style={{ color: '#3A3A38', fontSize: 15 }}>🧪 {s.simulatorTitle}</b>
           <p className="hint" style={{ margin: '2px 0 0' }}>{s.simZeroExternalTraffic}</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className="tag" style={{ background: '#E6F4F6', color: '#3A3A38', fontWeight: 700 }}>
+          <span className="tag" style={{ background: 'rgba(198,244,50,.1)', color: '#3A3A38', fontWeight: 700 }}>
             {session.lifecycle_state ?? 'NEW_BOOKING'}
           </span>
           {session.offer_sla_label && (
@@ -111,7 +111,7 @@ export default function SessionSimulator({ session, onChanged }: { session: Sess
       </div>
 
       {statusMsg && (
-        <p className="hint" style={{ padding: '6px 10px', borderRadius: 8, background: statusMsg.startsWith('⚠️') ? '#FEE2E2' : '#DCFCE7', color: statusMsg.startsWith('⚠️') ? '#991B1B' : '#166534', marginBottom: 10 }}>
+        <p className="hint" style={{ padding: '6px 10px', borderRadius: 8, background: statusMsg.startsWith('⚠️') ? '#FEE2E2' : '#DCFCE7', color: statusMsg.startsWith('⚠️') ? '#F3A6B5' : '#8FE3B0', marginBottom: 10 }}>
           {statusMsg}
         </p>
       )}
@@ -119,8 +119,8 @@ export default function SessionSimulator({ session, onChanged }: { session: Sess
       {/* 3-Column Simulator Layout */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, alignItems: 'start' }}>
         {/* Column 1: Student WhatsApp Preview */}
-        <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: 10, padding: 10 }}>
-          <header style={{ borderBottom: '1px solid #F1F5F9', paddingBottom: 6, marginBottom: 8 }}>
+        <div style={{ background: '#232322', border: '1px solid #E2E8F0', borderRadius: 10, padding: 10 }}>
+          <header style={{ borderBottom: '1px solid #232322', paddingBottom: 6, marginBottom: 8 }}>
             <b style={{ fontSize: 13 }}>📱 {s.simColStudent}</b>
             <small className="muted" style={{ display: 'block' }}>{nameOf(session.student_id)}</small>
           </header>
@@ -131,14 +131,14 @@ export default function SessionSimulator({ session, onChanged }: { session: Sess
               studentMsgs.map((m) => {
                 const det = (m.detail ?? {}) as { body?: string; join_url?: string; zoom_link_included?: boolean; buttons?: string[] }
                 return (
-                  <div key={m.id} style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: 8, padding: 8, fontSize: 12 }}>
+                  <div key={m.id} style={{ background: 'rgba(47,163,107,.12)', border: '1px solid #A7F3D0', borderRadius: 8, padding: 8, fontSize: 12 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                       <b>{m.event}</b>
                       <small className="muted">{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</small>
                     </div>
                     {det.body && <p style={{ whiteSpace: 'pre-line', margin: '4px 0' }} dir="auto">{det.body}</p>}
                     {det.zoom_link_included === false && (
-                      <small style={{ color: '#047857', fontWeight: 600 }}>✓ No Zoom URL in confirmation (T-5m deferred)</small>
+                      <small style={{ color: '#8FE3B0', fontWeight: 600 }}>✓ No Zoom URL in confirmation (T-5m deferred)</small>
                     )}
                     {det.join_url && (
                       <small style={{ display: 'block', color: '#3A3A38', wordBreak: 'break-all' }}>🔗 {det.join_url}</small>
@@ -148,7 +148,7 @@ export default function SessionSimulator({ session, onChanged }: { session: Sess
               })
             )}
           </div>
-          <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid #F1F5F9', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid #232322', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             <button type="button" className="btn sm" disabled={Boolean(busy)} onClick={() => void trigger('simulate_join', { party: 'student' })}>
               <Video size={13} /> [{s.simStudentJoin}]
             </button>
@@ -159,8 +159,8 @@ export default function SessionSimulator({ session, onChanged }: { session: Sess
         </div>
 
         {/* Column 2: Admin Controls & Time-Travel Triggers */}
-        <div style={{ background: '#fff', border: '1px solid #CBD5E1', borderRadius: 10, padding: 10 }}>
-          <header style={{ borderBottom: '1px solid #F1F5F9', paddingBottom: 6, marginBottom: 8 }}>
+        <div style={{ background: '#232322', border: '1px solid #CBD5E1', borderRadius: 10, padding: 10 }}>
+          <header style={{ borderBottom: '1px solid #232322', paddingBottom: 6, marginBottom: 8 }}>
             <b style={{ fontSize: 13 }}>🎛️ {s.simColAdmin}</b>
             {session.offer_expires_at && (
               <small className="muted" style={{ display: 'block' }}>
@@ -170,7 +170,7 @@ export default function SessionSimulator({ session, onChanged }: { session: Sess
           </header>
 
           {/* Checkpoint 1: Tutor Assignment + Urgent Race Mode + SLA Override */}
-          <div style={{ marginBottom: 10, padding: 8, background: '#F8FAFC', borderRadius: 8 }}>
+          <div style={{ marginBottom: 10, padding: 8, background: '#232322', borderRadius: 8 }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
               <input type="checkbox" checked={raceMode} onChange={(e) => setRaceMode(e.target.checked)} />
               {s.raceMode}
@@ -249,8 +249,8 @@ export default function SessionSimulator({ session, onChanged }: { session: Sess
         </div>
 
         {/* Column 3: Tutor WhatsApp Preview */}
-        <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: 10, padding: 10 }}>
-          <header style={{ borderBottom: '1px solid #F1F5F9', paddingBottom: 6, marginBottom: 8 }}>
+        <div style={{ background: '#232322', border: '1px solid #E2E8F0', borderRadius: 10, padding: 10 }}>
+          <header style={{ borderBottom: '1px solid #232322', paddingBottom: 6, marginBottom: 8 }}>
             <b style={{ fontSize: 13 }}>🎓 {s.simColTutor}</b>
             <small className="muted" style={{ display: 'block' }}>
               {candidates.length ? candidates.map((id) => nameOf(id)).join(' · ') : nameOf(session.tutor_id)}
@@ -263,7 +263,7 @@ export default function SessionSimulator({ session, onChanged }: { session: Sess
               tutorMsgs.map((m) => {
                 const det = (m.detail ?? {}) as { body?: string; tutor_id?: string; tutor_name?: string; offer_expires_at?: string; join_url?: string }
                 return (
-                  <div key={m.id} style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 8, padding: 8, fontSize: 12 }}>
+                  <div key={m.id} style={{ background: 'rgba(74,144,217,.14)', border: '1px solid #BFDBFE', borderRadius: 8, padding: 8, fontSize: 12 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                       <b>{m.event}</b>
                       <small className="muted">{det.tutor_name ?? (det.tutor_id ? nameOf(det.tutor_id) : '')}</small>
@@ -273,14 +273,14 @@ export default function SessionSimulator({ session, onChanged }: { session: Sess
                       <small style={{ display: 'block', color: '#B45309', fontWeight: 600 }}>⏳ SLA Deadline: {fmtDate(det.offer_expires_at)}</small>
                     )}
                     {det.join_url && (
-                      <small style={{ display: 'block', color: '#1D4ED8', wordBreak: 'break-all' }}>🔗 {det.join_url}</small>
+                      <small style={{ display: 'block', color: '#8DB8F0', wordBreak: 'break-all' }}>🔗 {det.join_url}</small>
                     )}
                   </div>
                 )
               })
             )}
           </div>
-          <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid #F1F5F9', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid #232322', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {candidates.map((tid) => (
               <button
                 key={tid}

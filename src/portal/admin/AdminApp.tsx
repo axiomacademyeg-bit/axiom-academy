@@ -21,6 +21,7 @@ import Assistant from './Assistant'
 import WhatsAppStop from './WhatsAppStop'
 import { isNative } from '../../lib/native'
 import './crm.css'
+import '../axiom.css'
 
 const NAV = [
   { href: '/admin', key: 'overview', icon: LayoutDashboard, Page: Overview },

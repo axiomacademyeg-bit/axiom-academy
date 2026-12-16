@@ -241,7 +241,7 @@ function AssignmentCard({ a }: { a: Assignment }) {
 
         {/* Ziina Payment Link & Screenshot Verification Box */}
         {['LINK_SENT', 'PROOF_SUBMITTED', 'PROOF_REJECTED'].includes(payState) && (
-          <div className="panel" style={{ marginTop: 10, marginBottom: 12, padding: 12, background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 8 }}>
+          <div className="panel" style={{ marginTop: 10, marginBottom: 12, padding: 12, background: '#232322', border: '1px solid #333331', borderRadius: 8 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               <div>
                 <b><CreditCard size={15} /> {s.ziinaPayBoxTitle}</b>
@@ -275,7 +275,7 @@ function AssignmentCard({ a }: { a: Assignment }) {
         )}
 
         {payState === 'VERIFIED' && a.status === 'in_progress' && (
-          <p className="hint" style={{ color: '#15803d' }}>
+          <p className="hint" style={{ color: '#8FE3B0' }}>
             <CheckCircle2 size={14} /> {s.ziinaVerifiedHint}
           </p>
         )}

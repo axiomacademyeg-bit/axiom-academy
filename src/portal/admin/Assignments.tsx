@@ -252,26 +252,26 @@ export default function Assignments() {
       {/* 1. Top KPI Summary Bar & Operational Metrics */}
       <section className="panel" style={{ marginBottom: 14, padding: 14 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 10 }}>
-          <div className="stat-box" style={{ padding: 10, borderRadius: 8, background: 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #e2e8f0)' }}>
+          <div className="stat-box" style={{ padding: 10, borderRadius: 8, background: 'var(--surface-2, #232322)', border: '1px solid var(--border, #333331)' }}>
             <small className="muted">{s.kpiActive}</small>
             <div style={{ fontSize: 22, fontWeight: 700 }}>{kpis.active}</div>
           </div>
-          <div className="stat-box" style={{ padding: 10, borderRadius: 8, background: kpis.due24h > 0 ? '#fffbeb' : 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #e2e8f0)' }}>
+          <div className="stat-box" style={{ padding: 10, borderRadius: 8, background: kpis.due24h > 0 ? '#fffbeb' : 'var(--surface-2, #232322)', border: '1px solid var(--border, #333331)' }}>
             <small className="muted">{s.kpiDue24h}</small>
             <div style={{ fontSize: 22, fontWeight: 700, color: kpis.due24h > 0 ? '#b45309' : undefined }}>{kpis.due24h}</div>
           </div>
           <div
             className="stat-box"
             onClick={() => setSavedView('verify_ziina')}
-            style={{ cursor: 'pointer', padding: 10, borderRadius: 8, background: kpis.proofsPending > 0 ? '#eff6ff' : 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #e2e8f0)' }}
+            style={{ cursor: 'pointer', padding: 10, borderRadius: 8, background: kpis.proofsPending > 0 ? 'rgba(74,144,217,.14)' : 'var(--surface-2, #232322)', border: '1px solid var(--border, #333331)' }}
           >
             <small className="muted">{s.kpiProofs}</small>
-            <div style={{ fontSize: 22, fontWeight: 700, color: kpis.proofsPending > 0 ? '#1d4ed8' : undefined }}>{kpis.proofsPending}</div>
+            <div style={{ fontSize: 22, fontWeight: 700, color: kpis.proofsPending > 0 ? '#8DB8F0' : undefined }}>{kpis.proofsPending}</div>
           </div>
           <div
             className="stat-box"
             onClick={() => setSavedView('pending_sanitization')}
-            style={{ cursor: 'pointer', padding: 10, borderRadius: 8, background: 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #e2e8f0)' }}
+            style={{ cursor: 'pointer', padding: 10, borderRadius: 8, background: 'var(--surface-2, #232322)', border: '1px solid var(--border, #333331)' }}
           >
             <small className="muted">{s.kpiSanitize}</small>
             <div style={{ fontSize: 22, fontWeight: 700 }}>{kpis.sanitizePending}</div>
@@ -279,7 +279,7 @@ export default function Assignments() {
           <div
             className="stat-box"
             onClick={() => setSavedView('qa_queue')}
-            style={{ cursor: 'pointer', padding: 10, borderRadius: 8, background: 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #e2e8f0)' }}
+            style={{ cursor: 'pointer', padding: 10, borderRadius: 8, background: 'var(--surface-2, #232322)', border: '1px solid var(--border, #333331)' }}
           >
             <small className="muted">{s.kpiQaQueue}</small>
             <div style={{ fontSize: 22, fontWeight: 700 }}>{kpis.qaQueue}</div>
@@ -287,14 +287,14 @@ export default function Assignments() {
           <div
             className="stat-box"
             onClick={() => setSavedView('disputes')}
-            style={{ cursor: 'pointer', padding: 10, borderRadius: 8, background: kpis.exceptions > 0 ? '#fef2f2' : 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #e2e8f0)' }}
+            style={{ cursor: 'pointer', padding: 10, borderRadius: 8, background: kpis.exceptions > 0 ? 'rgba(194,54,79,.12)' : 'var(--surface-2, #232322)', border: '1px solid var(--border, #333331)' }}
           >
             <small className="muted">{s.kpiExceptions}</small>
             <div style={{ fontSize: 22, fontWeight: 700, color: kpis.exceptions > 0 ? '#dc2626' : undefined }}>{kpis.exceptions}</div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border, #e2e8f0)', fontSize: 13 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border, #333331)', fontSize: 13 }}>
           <span><b>{s.metricOnTime}:</b> {kpis.onTimeRate}%</span>
           <span><b>{s.metricFirstPassQa}:</b> {kpis.firstPassQaRate}%</span>
           <span><b>{s.metricTutorAccept}:</b> {kpis.tutorAcceptRate}%</span>
@@ -369,7 +369,7 @@ export default function Assignments() {
 
       {/* 4. Restricted Bulk Actions Bar */}
       {selectedIds.length > 0 && (
-        <div className="panel" style={{ marginBottom: 12, padding: '10px 14px', display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: '#eff6ff', border: '1px solid #bfdbfe' }}>
+        <div className="panel" style={{ marginBottom: 12, padding: '10px 14px', display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: 'rgba(74,144,217,.14)', border: '1px solid #bfdbfe' }}>
           <b>{selectedIds.length} {s.bulkSelected}</b>
           <button type="button" className="btn sm" disabled={bulkBusy} onClick={() => runBulkAction('ASSIGN_ADMIN_OWNER')}>
             <UserCheck size={14} /> {s.bulkAssignOwner}
@@ -423,7 +423,7 @@ export default function Assignments() {
                       <td>
                         <b>{code}</b>
                         {a.exception_state && a.exception_state !== 'NONE' && (
-                          <span className="tag" style={{ background: '#fee2e2', color: '#991b1b', marginInlineStart: 4 }}>{a.exception_state}</span>
+                          <span className="tag" style={{ background: 'rgba(194,54,79,.16)', color: '#F3A6B5', marginInlineStart: 4 }}>{a.exception_state}</span>
                         )}
                       </td>
                       <td>
@@ -437,8 +437,8 @@ export default function Assignments() {
                         <span
                           className="tag"
                           style={{
-                            background: pay === 'VERIFIED' ? '#dcfce7' : pay === 'PROOF_SUBMITTED' ? '#dbeafe' : pay === 'PROOF_REJECTED' ? '#fee2e2' : undefined,
-                            color: pay === 'VERIFIED' ? '#166534' : pay === 'PROOF_SUBMITTED' ? '#1e40af' : pay === 'PROOF_REJECTED' ? '#991b1b' : undefined,
+                            background: pay === 'VERIFIED' ? 'rgba(47,163,107,.14)' : pay === 'PROOF_SUBMITTED' ? '#dbeafe' : pay === 'PROOF_REJECTED' ? 'rgba(194,54,79,.16)' : undefined,
+                            color: pay === 'VERIFIED' ? '#8FE3B0' : pay === 'PROOF_SUBMITTED' ? '#1e40af' : pay === 'PROOF_REJECTED' ? '#F3A6B5' : undefined,
                           }}
                         >
                           {pay}
@@ -467,7 +467,7 @@ export default function Assignments() {
                     <div
                       key={a.id}
                       onClick={() => setOpenId(a.id)}
-                      style={{ cursor: 'pointer', padding: 10, borderRadius: 8, background: 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #e2e8f0)' }}
+                      style={{ cursor: 'pointer', padding: 10, borderRadius: 8, background: 'var(--surface-2, #232322)', border: '1px solid var(--border, #333331)' }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
                         <b>{a.a_code || `A-${a.ref}`}</b>
@@ -1003,7 +1003,7 @@ function AssignmentWorkspaceDrawer({
           <section className="wa-flow" style={{ marginBottom: 14 }}>
             <h3><ShieldCheck size={16} /> {s.proofsSection}</h3>
             {hasDuplicateProof && (
-              <div className="panel" style={{ background: '#fef2f2', border: '2px solid #dc2626', color: '#991b1b', padding: 10, marginBottom: 10, fontWeight: 700 }}>
+              <div className="panel" style={{ background: 'rgba(194,54,79,.12)', border: '2px solid #dc2626', color: '#F3A6B5', padding: 10, marginBottom: 10, fontWeight: 700 }}>
                 <AlertTriangle size={16} /> {s.duplicateHashAlert}
               </div>
             )}
@@ -1012,11 +1012,11 @@ function AssignmentWorkspaceDrawer({
               <p className="muted">{s.noProofsYet}</p>
             ) : (
               proofs.map((proof: AssignmentPaymentProof) => (
-                <div key={proof.id} className="panel" style={{ padding: 12, marginBottom: 10, border: '1px solid var(--border, #cbd5e1)' }}>
+                <div key={proof.id} className="panel" style={{ padding: 12, marginBottom: 10, border: '1px solid var(--border, #333331)' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                     <div>
                       <b>Expected Amount</b>
-                      <div style={{ fontSize: 18, fontWeight: 700, color: '#1d4ed8' }}>
+                      <div style={{ fontSize: 18, fontWeight: 700, color: '#8DB8F0' }}>
                         {a.student_price_final ?? proof.expected_amount ?? '—'} {a.currency ?? proof.currency}
                       </div>
                       <small className="muted" style={{ display: 'block', marginTop: 4 }}>
@@ -1041,7 +1041,7 @@ function AssignmentWorkspaceDrawer({
                   </div>
 
                   {proof.status === 'PENDING_REVIEW' && (
-                    <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border, #e2e8f0)' }}>
+                    <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border, #333331)' }}>
                       <div className="form-grid" style={{ marginBottom: 8 }}>
                         <input
                           placeholder={s.ziinaRefPlaceholder}

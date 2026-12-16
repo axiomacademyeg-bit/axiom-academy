@@ -116,8 +116,10 @@ export default function Login() {
   return (
     <Shell>
       <div style={{ display: 'grid', placeItems: 'center', minHeight: '72vh' }}>
-        <div className="glass-card" style={{ width: 'min(100%, 430px)', padding: 'clamp(24px, 5vw, 36px)' }}>
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 14 }}><LogoMark size={52} /></div>
+        <div className="glass-card ax-frame" style={{ width: 'min(100%, 430px)', padding: 'clamp(24px, 5vw, 36px)' }}>
+          <i /><i /><i /><i />
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}><LogoMark size={56} /></div>
+          <p className="ax-eyebrow" style={{ textAlign: 'center', marginBottom: 18 }}>{t.lang === 'English' ? 'بوابة أكسيوم' : 'Axiom portal'}</p>
 
           {state.kind === 'sent' ? (
             <CodeStep email={state.email} redirectTo={redirectTo} onBack={() => setState({ kind: 'idle' })} />
@@ -125,7 +127,7 @@ export default function Login() {
             <>
               {booking ? (
                 <>
-                  <h1 style={{ fontSize: 'var(--fs-xl)', fontWeight: 800, textAlign: 'center' }}>{t.bookTitle}</h1>
+                  <h1 style={{ fontSize: 'var(--fs-xl)', fontWeight: 600, textAlign: 'center' }}>{t.bookTitle}</h1>
                   <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--fs-base)', textAlign: 'center', margin: '8px 0 20px' }}>{t.bookSub}</p>
                 </>
               ) : (<>
@@ -221,14 +223,14 @@ function CodeStep({ email, redirectTo, onBack }: { email: string; redirectTo: st
 
   return (
     <div style={{ textAlign: 'center' }}>
-      <h1 style={{ fontSize: 'var(--fs-xl)', fontWeight: 800 }}>{t.enterCode}</h1>
+      <h1 style={{ fontSize: 'var(--fs-xl)', fontWeight: 600 }}>{t.enterCode}</h1>
       <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--fs-base)', margin: '10px 0 20px' }}>
         {t.codeSentTo} <bdi style={{ color: '#F2F2EC' }}>{email}</bdi>. {t.codeOrLink}
       </p>
       <form onSubmit={verify} noValidate style={{ display: 'grid', gap: 12 }}>
         <label htmlFor="otp" className="sr-only">{t.enterCode}</label>
         <input id="otp" className="neon-input" inputMode="numeric" autoComplete="one-time-code" maxLength={10} autoFocus dir="ltr"
-          style={{ textAlign: 'center', fontSize: 'var(--fs-xl)', letterSpacing: '0.5em', fontFamily: "'IBM Plex Mono', monospace" }}
+          style={{ textAlign: 'center', fontSize: 'var(--fs-xl)', letterSpacing: '0.5em', fontFamily: "'Chakra Petch', monospace" }}
           value={code} placeholder="••••••" aria-invalid={status === 'error'}
           onChange={(e) => { setCode(e.target.value.replace(/[^\d]/g, '')); if (status === 'error') setStatus('idle') }} />
         <button className="portal-btn solid" type="submit" disabled={status === 'busy'} style={{ justifyContent: 'center' }}>

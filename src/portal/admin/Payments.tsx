@@ -189,8 +189,8 @@ export default function Payments() {
             style={{
               padding: '12px 16px',
               marginBottom: 16,
-              background: '#f8fafc',
-              border: '1px solid #cbd5e1',
+              background: '#232322',
+              border: '1px solid #333331',
               borderRadius: 8,
               display: 'flex',
               gap: 12,
@@ -261,14 +261,14 @@ export default function Payments() {
                       </td>
                       <td className="hide-sm">
                         {item.amount && item.amount > 0 ? (
-                          <span className="tag" style={{ background: '#dcfce7', color: '#166534', fontWeight: 600, padding: '4px 8px' }}>
+                          <span className="tag" style={{ background: 'rgba(47,163,107,.14)', color: '#8FE3B0', fontWeight: 600, padding: '4px 8px' }}>
                             {item.amount} {item.currency ?? 'AED'}
                           </span>
                         ) : (
                           <button
                             type="button"
                             className="tag"
-                            style={{ background: '#fef3c7', color: '#92400e', cursor: 'pointer', border: '1px dashed #f59e0b', padding: '3px 8px' }}
+                            style={{ background: 'rgba(217,164,65,.14)', color: '#F2C27B', cursor: 'pointer', border: '1px dashed #f59e0b', padding: '3px 8px' }}
                             onClick={() => setEditingZiina(item)}
                             title="Click to assign amount"
                           >

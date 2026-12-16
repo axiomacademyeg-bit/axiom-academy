@@ -289,7 +289,7 @@ export default function Growth() {
               onClick={() =>
                 downloadCsv(
                   `audience_${tierFilter}.csv`,
-                  ['Name', 'Email', 'Phone', 'University', 'Country', 'Tier', 'Paid Sessions', 'Total Value AED', 'Next Exam', 'Churn Risk'],
+                  ['Name', 'Email', 'Phone', 'University', 'Country', 'Tier', 'Paid Sessions', 'Total Value EGP', 'Next Exam', 'Churn Risk'],
                   filteredStudents
                     .filter((st) => !st.analytics_opt_out)
                     .map((st) => [

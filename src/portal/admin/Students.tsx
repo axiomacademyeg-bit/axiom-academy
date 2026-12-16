@@ -145,7 +145,7 @@ function StudentDrawer({ student, onClose }: { student: Profile; onClose: () => 
       <ul className="rows compact">
         {tasks.map((x) => (
           <li key={x.id}>
-            <div className="grow"><b>{x.a_code || `A-${x.ref}`} · <bdi>{x.title}</bdi></b><small><bdi>{x.tutor_id ? nameOf(x.tutor_id) : s.noTutor}</bdi> · {x.due_at ? fmtDate(x.due_at) : '—'}{x.student_price_final != null ? ` · ${fmtMoney(Number(x.student_price_final), x.currency ?? 'AED')}` : ''}</small></div>
+            <div className="grow"><b>{x.a_code || `A-${x.ref}`} · <bdi>{x.title}</bdi></b><small><bdi>{x.tutor_id ? nameOf(x.tutor_id) : s.noTutor}</bdi> · {x.due_at ? fmtDate(x.due_at) : '—'}{x.student_price_final != null ? ` · ${fmtMoney(Number(x.student_price_final), x.currency ?? 'EGP')}` : ''}</small></div>
             <Pill value={x.status} label={x.lifecycle_state ?? x.status} />
           </li>
         ))}

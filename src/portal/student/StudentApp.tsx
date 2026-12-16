@@ -18,6 +18,7 @@ import ProfilePage from './Profile'
 import '../admin/crm.css'
 import './student.css'
 import './planner.css'
+import '../axiom.css'
 
 const NAV = [
   { href: '/dashboard', key: 'home', icon: HomeIcon, Page: Home },

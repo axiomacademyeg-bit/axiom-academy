@@ -1,0 +1,98 @@
+/* Axiom portal skin: charcoal, lime, square pixel language. Loaded last; overrides the inherited glass/aurora look
+   for /login, /dashboard and /admin so they match the public site (design/motion). */
+@import url('https://fonts.googleapis.com/css2?family=Tomorrow:wght@400;500;600;700&family=Chakra+Petch:wght@400;500;600&family=Reem+Kufi:wght@500;600;700&family=Noto+Kufi+Arabic:wght@300;400;500;600&display=swap');
+
+:root {
+  --ax-bg: #1C1C1C; --ax-panel: #232322; --ax-panel-2: #2A2A28; --ax-rule: #333331;
+  --ax-lime: #C6F432; --ax-lime-2: #93B51E; --ax-paper: #F2F2EC; --ax-mute: #A3A39C; --ax-dim: #6E6E69;
+  --ax-font: 'Tomorrow', 'Noto Kufi Arabic', sans-serif; --ax-mono: 'Chakra Petch', monospace;
+  --color-text-muted: #A3A39C; --color-pen-light: #C6F432;
+}
+.portal, .crm { font-family: var(--ax-font) !important; }
+[dir='rtl'].portal, [dir='rtl'] .crm, .crm[dir='rtl'] { font-family: 'Noto Kufi Arabic', 'Tomorrow', sans-serif !important; }
+[dir='rtl'] .portal h1, [dir='rtl'] .portal h2, [dir='rtl'] .crm h1, [dir='rtl'] .crm h2 { font-family: 'Reem Kufi', sans-serif; }
+.portal h1, .portal h2, .crm h1, .crm h2 { letter-spacing: -0.01em; font-weight: 600; }
+.portal ::selection, .crm ::selection { background: var(--ax-lime); color: var(--ax-bg); }
+
+/* ── Shared surfaces (login, legal, install) ───────────── */
+.portal .glass-pill, .portal .glass-card {
+  background: var(--ax-panel) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--ax-rule) !important; box-shadow: none !important; border-radius: 4px !important;
+}
+.portal .glass-card::before, .portal .glass-card::after { display: none !important; }
+.portal .neon-input {
+  background: var(--ax-bg) !important; border: 1px solid var(--ax-rule) !important; border-radius: 2px !important;
+  color: var(--ax-paper) !important; box-shadow: none !important; font-family: inherit; min-height: 52px;
+}
+.portal .neon-input::placeholder { color: var(--ax-dim) !important; }
+.portal .neon-input:focus { border-color: var(--ax-lime) !important; outline: none; box-shadow: 0 0 0 1px var(--ax-lime) !important; }
+.portal .neon-input option { background: var(--ax-panel); }
+.portal-btn {
+  border-radius: 2px !important; background: transparent !important; border: 1px solid var(--ax-rule) !important;
+  color: var(--ax-paper) !important; font-family: var(--ax-mono) !important; letter-spacing: 0.04em; box-shadow: none !important;
+}
+.portal-btn:hover { border-color: var(--ax-lime) !important; color: var(--ax-lime) !important; }
+.portal-btn.solid {
+  background: var(--ax-lime) !important; border-color: var(--ax-lime) !important; color: var(--ax-bg) !important;
+  font-weight: 600; text-transform: uppercase; min-height: 52px;
+}
+.portal-btn.solid:hover { background: var(--ax-paper) !important; border-color: var(--ax-paper) !important; color: var(--ax-bg) !important; }
+.text-btn { color: var(--ax-lime) !important; font-family: var(--ax-mono); }
+.portal .muted { color: var(--ax-mute) !important; }
+.badge { border-radius: 2px !important; font-family: var(--ax-mono); letter-spacing: 0.04em; }
+.badge-teal { color: var(--ax-lime) !important; border-color: rgba(198,244,50,.4) !important; background: rgba(198,244,50,.08) !important; }
+
+/* Lime corner brackets + blinking-pixel eyebrow */
+.ax-frame { position: relative; }
+.ax-frame > i { position: absolute; width: 14px; height: 14px; border: 0 solid var(--ax-lime); pointer-events: none; }
+.ax-frame > i:nth-of-type(1) { top: -1px; inset-inline-start: -1px; border-top-width: 2px; border-inline-start-width: 2px; }
+.ax-frame > i:nth-of-type(2) { top: -1px; inset-inline-end: -1px; border-top-width: 2px; border-inline-end-width: 2px; }
+.ax-frame > i:nth-of-type(3) { bottom: -1px; inset-inline-start: -1px; border-bottom-width: 2px; border-inline-start-width: 2px; }
+.ax-frame > i:nth-of-type(4) { bottom: -1px; inset-inline-end: -1px; border-bottom-width: 2px; border-inline-end-width: 2px; }
+.ax-eyebrow { font: 500 12px var(--ax-mono); letter-spacing: .24em; text-transform: uppercase; color: var(--ax-lime); }
+.ax-eyebrow::before { content: ''; display: inline-block; width: 8px; height: 8px; background: var(--ax-lime); margin-inline-end: 10px; vertical-align: 1px; animation: ax-blink 1.1s steps(1) infinite; }
+@keyframes ax-blink { 50% { opacity: 0; } }
+
+/* ── Backdrop: pixel grid + drifting lime pixels ───────── */
+.ax-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: var(--ax-bg); overflow: hidden; }
+.ax-bg::before {
+  content: ''; position: absolute; inset: 0;
+  background-image: linear-gradient(rgba(242,242,236,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(242,242,236,.035) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse 90% 70% at 50% 30%, #000 30%, transparent 100%);
+}
+.ax-bg span { position: absolute; width: 6px; height: 6px; background: var(--ax-lime); opacity: 0; animation: ax-px 9s linear infinite; }
+@keyframes ax-px { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: .55; } 70% { opacity: .25; } 100% { opacity: 0; transform: translateY(-140px); } }
+@media (prefers-reduced-motion: reduce) { .ax-bg span, .ax-eyebrow::before { animation: none; opacity: .3; } }
+
+/* ── CRM + student app: dark Axiom tokens ──────────────── */
+.crm {
+  --bg: #1C1C1C; --panel: #232322; --line: #333331; --line-2: #2A2A28;
+  --ink: #F2F2EC; --ink-2: #C9C9C2; --muted: #8A8A85;
+  --burgundy: #C6F432; --burgundy-deep: #161616; --teal: #C6F432; --teal-soft: rgba(198,244,50,.1);
+  --radius: 4px; --shadow: none;
+  background: var(--bg) !important; color: var(--ink);
+}
+.crm .sidebar { background: #161616 !important; background-image: none !important; border-inline-end: 1px solid var(--line); }
+.sidebar .brand small { font-family: var(--ax-mono) !important; color: var(--ax-lime) !important; }
+.crm .btn { border-radius: 2px !important; background: var(--panel); color: var(--ink); border-color: var(--line); font-family: var(--ax-mono); }
+.crm .btn:hover { background: var(--line-2) !important; border-color: var(--ax-lime) !important; }
+.crm .btn.primary { background: var(--ax-lime) !important; border-color: var(--ax-lime) !important; color: var(--ax-bg) !important; font-weight: 600; }
+.crm .btn.primary:hover { background: var(--ax-paper) !important; border-color: var(--ax-paper) !important; }
+.crm .btn.wa { background: transparent !important; color: #25D366 !important; }
+.crm .btn.wa.primary { background: #25D366 !important; color: #10200f !important; }
+.crm .assistant-admin > p { color: var(--ax-bg) !important; background: var(--ax-lime) !important; }
+.crm .assistant-tab { color: var(--ax-bg) !important; background: var(--ax-lime) !important; border-radius: 2px !important; font-family: var(--ax-mono) !important; }
+.crm input, .crm select, .crm textarea { background: var(--bg) !important; color: var(--ink) !important; border-color: var(--line) !important; border-radius: 2px !important; }
+.crm input:focus, .crm select:focus, .crm textarea:focus { border-color: var(--ax-lime) !important; outline: none; }
+.crm .eyebrow, .crm .num, .crm code { font-family: var(--ax-mono); }
+.side-cta { background: var(--ax-lime) !important; color: var(--ax-bg) !important; box-shadow: none !important; border-radius: 2px !important; font-family: var(--ax-mono); text-transform: uppercase; letter-spacing: .06em; }
+.hero-card { background: var(--ax-panel) !important; border: 1px solid var(--ax-rule); border-radius: 4px !important; box-shadow: none !important; }
+.hero-card::after { border: 0 !important; border-radius: 0 !important; width: 120px !important; height: 120px !important; top: 0 !important; inset-inline-end: 0 !important;
+  background-image: radial-gradient(var(--ax-lime) 1.5px, transparent 1.6px); background-size: 12px 12px; opacity: .35; }
+.hero-main .eyebrow { font-family: var(--ax-mono) !important; }
+.countdown { border-radius: 2px !important; background: var(--ax-bg) !important; border-color: var(--ax-rule) !important; }
+.portal .tabs { border-radius: 2px !important; background: var(--ax-bg) !important; border: 1px solid var(--ax-rule) !important; box-shadow: none !important; }
+.portal .tabs button { border-radius: 2px !important; font-family: var(--ax-mono); letter-spacing: .06em; text-transform: uppercase; font-size: 13px; }
+.portal .tabs button.active { background: var(--ax-lime) !important; color: var(--ax-bg) !important; box-shadow: none !important; }
+.portal .field > span, .portal label.field { font-family: var(--ax-mono); letter-spacing: .04em; }

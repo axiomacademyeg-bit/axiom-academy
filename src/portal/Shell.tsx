@@ -1,17 +1,30 @@
 import type { ReactNode } from 'react'
 import { Globe, LogOut } from 'lucide-react'
-import Background from '../components/Background'
 import { Link } from '../lib/router'
 import { useAuth } from '../lib/auth'
 import { useI18n } from './i18n'
+import './axiom.css'
 
+/** Axiom mark: three lime books, charcoal A, lime triangle (same as the public site). */
 export function LogoMark({ size = 34 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden>
-      <rect width="64" height="64" rx="12" fill="#F2F2EC" />
-      <path d="M19.5 50V14H34a10.5 10.5 0 0 1 0 21H19.5" fill="none" stroke="#3A3A38" strokeWidth="7" />
-      <path d="M36 46l7 7 13-16" fill="none" stroke="#3A3A38" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+    <svg width={size} height={size} viewBox="0 0 120 120" aria-hidden>
+      <rect x="8" y="10" width="104" height="32" rx="6" fill="#C6F432" /><rect x="20" y="10" width="2.5" height="32" fill="#93B51E" /><rect x="26" y="10" width="2.5" height="32" fill="#93B51E" /><rect x="94" y="10" width="2.5" height="32" fill="#93B51E" /><rect x="100" y="10" width="2.5" height="32" fill="#93B51E" /><rect x="4" y="44" width="104" height="32" rx="6" fill="#C6F432" /><rect x="16" y="44" width="2.5" height="32" fill="#93B51E" /><rect x="22" y="44" width="2.5" height="32" fill="#93B51E" /><rect x="90" y="44" width="2.5" height="32" fill="#93B51E" /><rect x="96" y="44" width="2.5" height="32" fill="#93B51E" /><rect x="11" y="78" width="104" height="32" rx="6" fill="#C6F432" /><rect x="23" y="78" width="2.5" height="32" fill="#93B51E" /><rect x="29" y="78" width="2.5" height="32" fill="#93B51E" /><rect x="97" y="78" width="2.5" height="32" fill="#93B51E" /><rect x="103" y="78" width="2.5" height="32" fill="#93B51E" />
+      <path d="M60 12 L100 108 H81 L60 58 L39 108 H20 Z" fill="#93B51E" transform="translate(0 3)" />
+      <path d="M60 12 L100 108 H81 L60 58 L39 108 H20 Z" fill="#1C1C1C" />
+      <path d="M60 80 L70 108 H50 Z" fill="#C6F432" />
     </svg>
+  )
+}
+
+const PIXELS = Array.from({ length: 18 }, (_, i) => ({ left: `${(i * 37) % 100}%`, top: `${20 + ((i * 53) % 75)}%`, delay: `${-(i * 0.9) % 9}s` }))
+
+/** Charcoal pixel grid with a few drifting lime pixels. */
+function PixelBackdrop() {
+  return (
+    <div className="ax-bg" aria-hidden>
+      {PIXELS.map((p, i) => <span key={i} style={{ left: p.left, top: p.top, animationDelay: p.delay }} />)}
+    </div>
   )
 }
 
@@ -22,12 +35,12 @@ export default function Shell({ children, wide = false }: { children: ReactNode;
 
   return (
     <div dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang} className="portal" style={{ position: 'relative', minHeight: '100vh' }}>
-      <Background />
+      <PixelBackdrop />
       <header style={{ position: 'relative', zIndex: 2, padding: '14px 16px' }}>
-        <div className="glass-pill" style={{ maxWidth: wide ? 1280 : 1040, margin: '0 auto', borderRadius: 999, padding: '8px 10px 8px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div className="glass-pill" style={{ maxWidth: wide ? 1280 : 1040, margin: '0 auto', padding: '8px 10px 8px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
           <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: 'inherit' }} aria-label={t.backToSite}>
             <LogoMark />
-            <span style={{ fontWeight: 800, fontSize: 'var(--fs-md)' }}>{t.brand}</span>
+            <span style={{ fontWeight: 600, fontSize: 'var(--fs-md)', letterSpacing: '.18em', textTransform: 'uppercase' }}>{t.brand}</span>
           </Link>
           <span style={{ flex: 1 }} />
           <button className="portal-btn ghost" onClick={toggle} aria-label="Language">
