@@ -1,0 +1,124 @@
+/* Axiom student skin: replaces the inherited "paper planner" look (cream panels, red margin, ink shadows,
+   handwritten stamps) with the charcoal/lime HUD used by the admin CRM and the public site. Imported last by StudentApp. */
+.crm.student { --hand: 'Chakra Petch', monospace; --lime: #C6F432; background: #1C1C1C !important; }
+
+/* Work surface: pixel grid, no exercise-book margin */
+.crm.student .main, .crm.student[dir='rtl'] .main {
+  background-color: #1C1C1C !important;
+  background-image: linear-gradient(rgba(242,242,236,.028) 1px, transparent 1px), linear-gradient(90deg, rgba(242,242,236,.028) 1px, transparent 1px) !important;
+  background-size: 32px 32px !important; background-attachment: fixed;
+}
+.crm.student .content { padding-inline-start: clamp(16px, 3vw, 36px); max-width: 1180px; margin: 0 auto; }
+
+/* Sidebar: same terminal rail as the admin CRM */
+.crm.student .sidebar, .crm.student[dir='rtl'] .sidebar { background: #161616 !important; box-shadow: none !important; border-inline-end: 1px solid #333331; overflow: hidden; }
+.crm.student .sidebar .brand b { font: 600 var(--fs-md)/1 'Tomorrow', sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+.crm.student .side-cta { margin: 4px 0 18px; border-radius: 2px; box-shadow: none; background: var(--lime) !important; color: #1C1C1C !important; }
+.crm.student .side-cta svg { color: #1C1C1C; }
+.crm.student .side-cta:hover { transform: translateY(-1px); background: #F2F2EC !important; box-shadow: none; }
+.crm.student .sidebar nav { gap: 2px; margin-inline-end: 0; }
+.crm.student .sidebar nav a { border-radius: 2px !important; padding: 10px 12px; color: #A3A39C; font-family: 'Chakra Petch', monospace; letter-spacing: .03em; }
+.crm.student .sidebar nav a.active { background: rgba(198,244,50,.1) !important; color: var(--lime) !important; box-shadow: inset 2px 0 0 var(--lime) !important; }
+.crm.student[dir='rtl'] .sidebar nav a.active { box-shadow: inset -2px 0 0 var(--lime) !important; }
+.crm.student .sidebar nav a.active svg { color: var(--lime); }
+.crm.student .sidebar nav em { background: var(--lime) !important; color: #1C1C1C !important; border-radius: 2px; }
+
+/* Headings */
+.crm.student .page-head { border-block-end: 1px solid #333331; }
+.crm.student .page-head h1 { font: 600 var(--fs-xl)/1.15 'Tomorrow', 'Noto Kufi Arabic', sans-serif !important; letter-spacing: -0.01em; }
+.crm.student[dir='rtl'] .page-head h1 { font-family: 'Reem Kufi', 'Noto Kufi Arabic', sans-serif !important; }
+.crm.student .page-head h1::first-letter { color: inherit; }
+.crm.student .page-head p { color: #8A8A85; }
+
+/* Buttons */
+.crm.student .btn { border-radius: 2px; box-shadow: none !important; }
+.crm.student .btn.primary { background: var(--lime) !important; color: #1C1C1C !important; border-color: var(--lime) !important; box-shadow: none !important; }
+.crm.student .btn.primary:hover { background: #F2F2EC !important; border-color: #F2F2EC !important; transform: translateY(-1px); }
+.crm.student .btn.primary:active { transform: translateY(0); }
+.ink-btn { border-radius: 2px !important; font-family: 'Chakra Petch', monospace; border-color: #333331 !important; box-shadow: none !important; }
+.ink-btn:hover { border-color: #C6F432 !important; color: #C6F432; }
+.ink-btn.solid { background: #C6F432 !important; color: #1C1C1C !important; border-color: #C6F432 !important; box-shadow: none !important; }
+.ink-btn.solid:hover { background: #F2F2EC !important; border-color: #F2F2EC !important; }
+.ink-link { color: #C6F432 !important; font-family: 'Chakra Petch', monospace; }
+.ink-link.danger, .ink-btn.danger { color: #F07A8E !important; }
+
+/* Tabs */
+.ledger-tabs { border-color: #333331 !important; }
+.ledger-tabs button { font: 600 var(--fs-sm) 'Chakra Petch', monospace !important; letter-spacing: .1em; text-transform: uppercase; }
+.ledger-tabs button.on { color: #C6F432 !important; }
+.ledger-tabs button.on::after { background: #C6F432 !important; height: 2px !important; }
+
+/* Panels, KPIs, hero */
+.crm.student .panel { background: linear-gradient(180deg, #252524, #212120) !important; border: 1px solid #333331 !important; border-radius: 2px !important; position: relative; }
+.crm.student .panel h2 { font: 600 13px 'Chakra Petch', monospace !important; letter-spacing: .12em; text-transform: uppercase; }
+.crm.student .kpis { gap: 12px !important; border-block: 0 !important; }
+.crm.student .kpi { background: linear-gradient(180deg, #252524, #212120) !important; border: 1px solid #333331 !important; border-radius: 2px !important; padding: 16px 18px; }
+.crm.student .kpi:last-child { border-inline-end: 1px solid #333331 !important; }
+.crm.student .kpi-value { font: 600 var(--fs-2xl)/1 'Chakra Petch', monospace !important; color: #C6F432; letter-spacing: 0 !important; }
+.crm.student .hero-card {
+  background: #232322 !important; border: 1px solid #333331 !important; box-shadow: none !important; border-radius: 2px !important;
+  position: relative; overflow: hidden; margin-inline-end: 0 !important;
+}
+.crm.student .hero-card::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(60% 120% at 100% 0%, rgba(198,244,50,.12), transparent 60%); }
+.crm.student[dir='rtl'] .hero-card::before { background: radial-gradient(60% 120% at 0% 0%, rgba(198,244,50,.12), transparent 60%); }
+.crm.student .hero-card::after { display: block !important; content: ''; position: absolute; top: 0; inset-inline-end: 0; width: 140px; height: 100%;
+  background-image: radial-gradient(#C6F432 1.4px, transparent 1.6px); background-size: 14px 14px; opacity: .18; pointer-events: none;
+  mask-image: linear-gradient(to bottom, #000, transparent); border: 0 !important; }
+.crm.student .hero-card > * { position: relative; z-index: 1; }
+.crm.student .hero-main .eyebrow { color: #C6F432 !important; letter-spacing: .24em; text-transform: uppercase; font-size: 12px; }
+.crm.student .hero-main .eyebrow::before { content: ''; display: inline-block; width: 8px; height: 8px; background: #C6F432; margin-inline-end: 10px; vertical-align: 1px; animation: ax-blink 1.1s steps(1) infinite; }
+.crm.student .hero-main h2 { font: 600 var(--fs-2xl)/1.1 'Tomorrow', 'Noto Kufi Arabic', sans-serif !important; }
+.crm.student .countdown { border: 1px solid #333331 !important; background: #1C1C1C !important; border-radius: 2px !important; }
+.crm.student .countdown b { font: 600 var(--fs-xl) 'Chakra Petch', monospace !important; color: #C6F432; }
+.crm.student .btn.hero-btn { background: #C6F432 !important; color: #1C1C1C !important; box-shadow: none !important; border-radius: 2px; }
+.crm.student .btn.hero-btn:hover { background: #F2F2EC !important; }
+
+/* Onboarding steps + quick actions */
+.crm.student .steps li { border: 1px dashed #333331 !important; border-radius: 2px !important; background: #1C1C1C; }
+.crm.student .steps li.done { border-style: solid !important; border-color: rgba(198,244,50,.35) !important; }
+.crm.student .steps .dot { border-radius: 2px !important; font-family: 'Chakra Petch', monospace; }
+.crm.student .steps li.done .dot { background: #C6F432 !important; color: #1C1C1C !important; }
+.crm.student .steps a { color: #C6F432; }
+.crm.student .quick-btn { border-radius: 2px !important; border: 1px solid #333331 !important; background: #1C1C1C !important; box-shadow: none !important; }
+.crm.student .quick-btn:hover { border-color: #C6F432 !important; color: #C6F432; }
+
+/* Sessions list */
+.entry { border-color: #333331 !important; }
+.entry-date b { font: 600 var(--fs-2xl)/1 'Chakra Petch', monospace !important; color: #C6F432; letter-spacing: 0 !important; }
+.entry-time { color: #A3A39C !important; }
+.entry-main h3 { font: 600 var(--fs-lg)/1.2 'Tomorrow', 'Noto Kufi Arabic', sans-serif !important; }
+.entry-note { font: 400 var(--fs-sm)/1.6 'Tomorrow', 'Noto Kufi Arabic', sans-serif !important; border-color: #C6F432 !important; }
+.entry-note.tutor { border-color: #6E6E69 !important; }
+.entry-note.tutor b { color: #A3A39C !important; }
+.paper-tags button { transform: none !important; box-shadow: none !important; border-radius: 2px !important; background: #1C1C1C !important; }
+.paper-tags button svg { color: #C6F432 !important; }
+.paper-tags button:hover { border-color: #C6F432 !important; }
+.ink-stamp { transform: none !important; mix-blend-mode: normal !important; opacity: 1 !important; border-width: 1px !important; border-radius: 2px !important;
+  padding: 3px 10px !important; font: 600 11px/1.4 'Chakra Petch', monospace !important; letter-spacing: .12em; text-transform: uppercase; background: color-mix(in srgb, currentColor 10%, transparent); }
+.ink-scheduled { color: #C6F432 !important; }
+.ink-requested, .ink-pending { color: #F0C062 !important; }
+.ink-cancelled, .ink-no_show, .ink-refunded, .ink-failed { color: #F07A8E !important; }
+
+/* Booking flow */
+.crm.student .stepper .dot { border-radius: 2px !important; }
+.crm.student .stepper li.on .dot { background: #C6F432 !important; color: #1C1C1C !important; }
+.crm.student .choice, .crm.student .day-pill, .crm.student .time { border-radius: 2px !important; box-shadow: none !important; background: #1C1C1C !important; border-color: #333331 !important; }
+.crm.student .choice:hover, .crm.student .day-pill:hover:not(:disabled), .crm.student .time:hover { border-color: #C6F432 !important; }
+.crm.student .choice.on, .crm.student .day-pill.on, .crm.student .time.on { background: rgba(198,244,50,.1) !important; border-color: #C6F432 !important; color: #F2F2EC !important; box-shadow: inset 0 0 0 1px #C6F432 !important; }
+.crm.student .day-pill.on small, .crm.student .day-pill.on b, .crm.student .time.on b, .crm.student .time.on small { color: #C6F432 !important; }
+.crm.student .drop, .crm.student .new-subject, .crm.student .folder-empty { border-radius: 2px !important; border-color: #333331 !important; background: #1C1C1C !important; }
+.crm.student .seg { border-radius: 2px !important; background: #161616 !important; }
+.crm.student .seg button.on { background: #C6F432 !important; color: #1C1C1C !important; }
+.crm.student input:not([type='checkbox']), .crm.student select, .crm.student textarea { border-radius: 2px !important; background: #1C1C1C !important; border-color: #333331 !important; box-shadow: none !important; }
+.crm.student input:focus, .crm.student select:focus, .crm.student textarea:focus { border-color: #C6F432 !important; }
+
+/* Threads */
+.bubble { border-radius: 2px !important; background: #232322 !important; border-color: #333331 !important; }
+.bubble.mine { background: rgba(198,244,50,.08) !important; border-color: rgba(198,244,50,.3) !important; }
+
+/* Mobile top bar + tables */
+.crm.student .mobile-bar { background: #161616 !important; border-block-end: 1px solid #333331; box-shadow: none !important; }
+.crm.student .tbl th { font: 600 11px 'Chakra Petch', monospace !important; letter-spacing: .1em; text-transform: uppercase; color: #8A8A85 !important; }
+@media (max-width: 640px) { .crm.student .hero-card { box-shadow: none !important; } }
+@media (prefers-reduced-motion: reduce) { .crm.student .hero-main .eyebrow::before { animation: none; } }
