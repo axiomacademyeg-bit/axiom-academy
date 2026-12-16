@@ -1,5 +1,5 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-16_
+_Last updated: 2026-12-17_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
 
@@ -20,7 +20,7 @@ Axiom is a fully independent business. The code, data, accounts, assets and copy
 ## Placeholders to fill (Phase 0 accounts)
 | Placeholder | Where | Value |
 |---|---|---|
-| `YOUR_SUPABASE_REF` | `.env`, functions config | new Supabase project ref |
+| Supabase ref | `.env.local`, migration …018 | `hlliwyksbgbafjnjgtmv` (eu-west-1, Axiom account). All 75 migrations applied 2026-12-17 via the Management API. Token in `~/.config/axiom/supabase.env` |
 | `__WA_PHONE_ID__` / `__WA_WABA_ID__` | migrations `…071`/`…072`, `_shared/whatsapp-conversions.ts`, tests | Axiom WhatsApp number / WABA |
 | `__META_APP_ID__` | `_shared/whatsapp-conversion-operations.ts` | Axiom Meta app |
 | `__LEAD_FORM_ID__` | `meta-leads-webhook/index.ts` | Axiom lead form |
@@ -36,6 +36,11 @@ Axiom is a fully independent business. The code, data, accounts, assets and copy
 - **Phase 3:** adapt the backend and agent for Egypt. Brand guard "soft" counts track what is left: AED/Ziina → EGP provider, GCC wording → Egyptian universities, Cairo timezone, Egyptian dialect prompts, tutor pay vs 800 EGP/hr price.
 - **Phase 4:** native apps (`npx cap add ios/android`, bundle `com.axiomacademyeg.app`, new Firebase).
 - **Phase 5:** WhatsApp templates, Lead Ads, end-to-end test, launch.
+
+## Live site (Cloudflare Pages `axiom-academy`, axiomacademyeg.com)
+- `/` = `design/motion/index.html`. The React build's index.html is shipped as `portal.html`; `_redirects` rewrites `/login`, `/dashboard*`, `/admin*` to `/portal` (200). Prerendered `/ar`, `/subjects`, `/app`, `/privacy` still come from the old React pages.
+- Deploy: `npm run build`, copy `dist` (minus wrangler.json) to a folder, rename index.html → portal.html, add design index.html + img + `_redirects`, then `npx wrangler pages deploy <dir> --project-name axiom-academy --branch main` with `~/.config/axiom/cloudflare.env` loaded.
+- Supabase auth site_url = https://axiomacademyeg.com. Edge Functions NOT deployed yet; email sender (Resend) not set up yet.
 
 ## Commands
 - `npm run build`: runs the brand guard, then tsc and vite build, then prerender.
