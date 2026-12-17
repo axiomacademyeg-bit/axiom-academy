@@ -4,7 +4,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
 export type Line = 'academy' | 'tutoring'
 export type ChatCfg = { pause_min: number; reminder_min: number; debounce_ms: number }
-export const DEFAULT_CHAT_CFG: ChatCfg = { pause_min: 120, reminder_min: 15, debounce_ms: 2500 }
+export const DEFAULT_CHAT_CFG: ChatCfg = { pause_min: 10, reminder_min: 15, debounce_ms: 2500 }
 
 export async function chatCfg(db: SupabaseClient): Promise<ChatCfg> {
   const { data } = await db.from('assistant_state').select('value').eq('key', 'chat_human_config').maybeSingle()
@@ -99,4 +99,12 @@ export async function heldSchedulingReply(db: SupabaseClient, line: Line, number
   if (data?.length) return false
   await notify(`⏸ *${offer.code}* · +${number} answered the scheduling offer while you're handling their chat (bot paused):\n"${text.slice(0, 300)}"\nI did NOT act on it. Answer them yourself, or send "#bot ${number}" and ask them to reply again.`)
   return true
+}
+
+/** The admin has this chat open in the CRM: keep the AI quiet for a short rolling window (renewed by the open page). */
+export async function holdWhileViewing(db: SupabaseClient, line: Line, number: string, seconds = 90) {
+  const until = Date.now() + seconds * 1000
+  const { data } = await db.from('chat_modes').select('human_until').eq('line', line).eq('number', number).maybeSingle()
+  if (data?.human_until && Date.parse(data.human_until) >= until) return
+  await db.from('chat_modes').upsert({ line, number, human_until: new Date(until).toISOString(), updated_at: new Date().toISOString() })
 }

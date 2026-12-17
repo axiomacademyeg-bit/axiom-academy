@@ -17,7 +17,7 @@ const T = {
     pick: 'Choose a conversation', empty: 'No conversations yet. Messages to the WhatsApp number, the Facebook page and the Instagram account appear here.',
     you: 'You', bot: 'Bot', placeholder: 'Write a reply…', send: 'Send', sending: 'Sending…',
     closed: 'More than 24 hours since their last message. Meta only allows a reply after they write again (WhatsApp: use a template).',
-    human: 'You are handling this chat. The bot is quiet until', botOn: 'The bot answers this chat. Sending a reply hands it to you for 2 hours.',
+    human: 'You are handling this chat. The AI is quiet until', botOn: 'The AI answers this chat. While it is open here, or for 10 minutes after you reply, it stays quiet.', aiBack: 'Let the AI reply', takeOver: 'I will reply',
     failed: 'Not sent', back: 'Back', attachment: 'Attachment', record: 'Record a voice note', stop: 'Send voice note', cancel: 'Cancel', recording: 'Recording', voiceNote: 'Voice note', noMic: 'Microphone not allowed. Allow it from the lock icon in the address bar.', noVoice: 'This browser cannot record a format WhatsApp accepts. Use Chrome, Safari or Firefox (latest).', voiceOnly: 'Voice notes are WhatsApp only for now.', undelivered: 'Not delivered', loading: 'Loading…', openMeta: 'Reply in Business Suite', metaBlocked: 'Meta does not let the platform reply to this person until the app passes App Review. Reply from Meta Business Suite.',
   },
   ar: {
@@ -26,7 +26,7 @@ const T = {
     pick: 'اختار محادثة', empty: 'مفيش محادثات لسه. الرسائل اللي بتيجي على رقم الواتساب وصفحة الفيسبوك وحساب الانستجرام هتظهر هنا.',
     you: 'أنت', bot: 'البوت', placeholder: 'اكتب ردك…', send: 'إرسال', sending: 'بيتبعت…',
     closed: 'عدّى أكتر من 24 ساعة على آخر رسالة منه. ميتا مش بتسمح بالرد غير لما يكتب تاني (واتساب: لازم قالب).',
-    human: 'أنت اللي ماسك المحادثة دي. البوت ساكت لحد', botOn: 'البوت هو اللي بيرد هنا. أول ما تبعت رد المحادثة بتبقى معاك لمدة ساعتين.',
+    human: 'إنت اللي ماسك المحادثة دي. الـ AI ساكت لحد', botOn: 'الـ AI هو اللي بيرد هنا. وهي مفتوحة قدامك هنا، أو لمدة 10 دقايق بعد ما ترد، بيسكت.', aiBack: 'خلّي الـ AI يرد', takeOver: 'أنا هرد',
     failed: 'متبعتش', back: 'رجوع', attachment: 'مرفق', record: 'سجّل فويس نوت', stop: 'ابعت الفويس', cancel: 'إلغاء', recording: 'بيسجّل', voiceNote: 'فويس نوت', noMic: 'المايك مش متسمح. اسمح بيه من علامة القفل جنب اللينك.', noVoice: 'المتصفح ده مش بيسجّل بصيغة الواتساب بيقبلها. استخدم أحدث كروم أو سفاري أو فايرفوكس.', voiceOnly: 'الفويس نوت على الواتساب بس حالياً.', undelivered: 'موصلتش', loading: 'بيحمّل…', openMeta: 'رد من Business Suite', metaBlocked: 'ميتا مش سامحة للبلاتفورم يرد على الشخص ده لحد ما التطبيق يعدّي App Review. رد من Meta Business Suite.',
   },
 } as const
@@ -116,8 +116,11 @@ export default function Inbox() {
     setLoaded(true)
   }, [])
 
+  // Chats where the admin pressed "Let the AI reply": the open page stops holding the AI until they reply again.
+  const released = useRef(new Set<string>())
   const loadThread = useCallback(async (s: { channel: Channel; id: string }) => {
-    const { data } = await supabase.functions.invoke('inbox', { body: { action: 'thread', ...s } })
+    const watching = s.channel === 'whatsapp' && !document.hidden && !released.current.has(s.id)
+    const { data } = await supabase.functions.invoke('inbox', { body: { action: 'thread', ...s, watching } })
     if (data?.messages) setDetail(data)
   }, [])
 
@@ -157,6 +160,7 @@ export default function Inbox() {
     e.preventDefault()
     if (!sel || !text.trim() || sending) return
     setSending(true); setError('')
+    released.current.delete(sel.id)
     const { data, error: err } = await supabase.functions.invoke('inbox', { body: { action: 'send', ...sel, text } })
     setSending(false)
     if (err || !data?.ok) {
@@ -214,6 +218,12 @@ export default function Inbox() {
   const stopVoice = (send: boolean) => { keep.current = send; recorder.current?.stop(); recorder.current = null }
   const clock = (ms: number) => { const sec = Math.floor(ms / 1000); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` }
 
+  const setAi = async (ai: boolean) => {
+    if (!sel || sel.channel !== 'whatsapp') return
+    if (ai) released.current.add(sel.id); else released.current.delete(sel.id)
+    await supabase.functions.invoke('inbox', { body: { action: 'mode', channel: 'whatsapp', id: sel.id, ai } })
+    void loadThread(sel)
+  }
   const humanActive = !!detail?.human_until && new Date(detail.human_until) > new Date()
   const locale = lang === 'ar' ? 'ar-EG' : 'en-GB'
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
@@ -274,7 +284,10 @@ export default function Inbox() {
                 )}
               </header>
               {current.channel === 'whatsapp' && detail && (
-                <p className="ib-mode">{humanActive ? <><UserRound size={14} /> {tx.human} {time(detail.human_until!)}</> : <><Bot size={14} /> {tx.botOn}</>}</p>
+                <p className="ib-mode">
+                  {humanActive ? <><UserRound size={14} /> {tx.human} {time(detail.human_until!)}</> : <><Bot size={14} /> {tx.botOn}</>}
+                  <button type="button" className="ib-mode-btn" onClick={() => void setAi(!humanActive)}>{humanActive ? tx.aiBack : tx.takeOver}</button>
+                </p>
               )}
               <div className={`ib-msgs ib-${current.channel}`}>
                 {detail?.messages.map((m) => (

@@ -1,12 +1,13 @@
 // Unified inbox for the CRM (Migration 81): WhatsApp, Messenger and Instagram in one list. Admin only.
 // POST {action:'list'}                         → threads, newest first, with unread counts (also pulls Messenger/Instagram from the Page, ≤ every 15 s)
-// POST {action:'thread', channel, id}          → last 200 messages, marks the chat read
+// POST {action:'thread', channel, id, watching?} → last 200 messages, marks the chat read; watching keeps the AI quiet ~90 s
+// POST {action:'mode', channel:'whatsapp', id, ai} → AI back now (ai=true) or a person takes the chat (ai=false)
 // POST {action:'send', channel, id, text}      → sends as staff; WhatsApp also hands the chat to a person for 2h
 // POST {action:'media', channel, id, message}  → short signed link to a message's voice note / photo / file
 // POST {action:'voice', channel:'whatsapp', id, audio(base64), mime} → sends a recorded voice note
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { academyPhoneId } from '../_shared/academy.ts'
-import { staffMessage } from '../_shared/chat-mode.ts'
+import { holdWhileViewing, setMode, staffMessage } from '../_shared/chat-mode.ts'
 import { GRAPH, waPost } from '../_shared/relay.ts'
 import { downloadMedia } from '../_shared/voice.ts'
 import { sendSocial, syncSocial, type SocialChannel } from '../_shared/social-inbox.ts'
@@ -48,7 +49,8 @@ async function list(db: SupabaseClient) {
   return [...threads.values()]
 }
 
-async function thread(db: SupabaseClient, channel: Channel, id: string) {
+async function thread(db: SupabaseClient, channel: Channel, id: string, watching = false) {
+  if (channel === 'whatsapp' && watching) await holdWhileViewing(db, 'academy', id).catch(() => {})
   const { data, error } = await db.from('academy_messages').select('id, direction, author, kind, body, media_url, created_at, wa_message_id')
     .eq('channel', channel).eq('number', id).order('created_at', { ascending: false }).limit(200)
   if (error) throw error
@@ -168,7 +170,12 @@ Deno.serve(async (req) => {
     const channel = body.channel as Channel
     const id = typeof body.id === 'string' ? body.id.trim() : ''
     if (!CHANNELS.includes(channel) || !id) return json({ error: 'bad_request' }, 400)
-    if (body.action === 'thread') return json(await thread(db, channel, id))
+    if (body.action === 'thread') return json(await thread(db, channel, id, body.watching === true))
+    if (body.action === 'mode' && channel === 'whatsapp') {
+      // ai=true → the AI answers again now (and the open page stops holding it); ai=false → a person takes the chat.
+      const until = await setMode(db, 'academy', id, body.ai === true ? 0 : null, body.ai === true ? 'admin: AI back' : 'admin: takeover')
+      return json({ ok: true, human_until: until })
+    }
     if (body.action === 'send') {
       const text = typeof body.text === 'string' ? body.text.trim() : ''
       if (!text || text.length > 4000) return json({ error: 'invalid_message' }, 400)
