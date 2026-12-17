@@ -88,3 +88,5 @@ Axiom is a fully independent business. The code, data, accounts, assets and copy
 - 2026-12-17: Outbound reviewer held every AI reply on the Axiom number ("names the academy to an unverified number") because WHATSAPP_PHONE_ID == academy_phone_id made it think the line was tutoring. outbound-review.ts now treats the academy_phone_id as the academy line. All WhatsApp-sending functions redeployed.
 
 - 2026-12-17: Removed the reviewer rules that hid the academy name from tutors / unverified numbers (sister-academy rule; Axiom tutors know the brand). Price separation and contact-detail rules stay.
+
+- **Zoom participant events live (2026-12-17):** added a second event subscription "Axiom" on the shared Zoom app (Pioneer-named S2S app, untouched "Recordings" subscription kept) → `https://hlliwyksbgbafjnjgtmv.supabase.co/functions/v1/zoom-webhook`, events meeting.started, meeting.ended, participant_joined, participant_left; validated with the existing `ZOOM_WEBHOOK_SECRET`. This feeds `session-disruption` (who left, new links, early end). `assistant_state.zoom_participant_events` gets a timestamp on the first participant event: check it after the next real session.
