@@ -377,8 +377,8 @@ const WRITE: Record<string, { description: string; parameters: Record<string, un
   },
   set_student_quote: {
     description: "Set an assignment's student price after the tutor's price is in, or send a new price after a student declined. This records the price, pins the tutor's agreed cost in EGP and sends the student the quote. When the student agrees, the payment link goes out automatically. Always use this for a price, never send_message.",
-    parameters: { type: 'object', properties: { code: { type: 'string' }, student_price: { type: 'number' }, currency: { type: 'string', description: 'Default AED' }, tutor_cost_egp: { type: 'number', description: "Only if the owner states it. Default: the tutor's proposed price." } }, required: ['code', 'student_price'] },
-    summary: async ({ db }, { code, student_price, currency, tutor_cost_egp }) => { const a = await byRef(db, code); return `Send the student of ${refLabel(a?.ref ?? 0)} the price ${student_price} ${currency ?? 'AED'}${tutor_cost_egp ? `, with the tutor's cost at ${tutor_cost_egp} EGP` : ", with the tutor's cost as they proposed"}` },
+    parameters: { type: 'object', properties: { code: { type: 'string' }, student_price: { type: 'number' }, currency: { type: 'string', description: 'Default EGP' }, tutor_cost_egp: { type: 'number', description: "Only if the owner states it. Default: the tutor's proposed price." } }, required: ['code', 'student_price'] },
+    summary: async ({ db }, { code, student_price, currency, tutor_cost_egp }) => { const a = await byRef(db, code); return `Send the student of ${refLabel(a?.ref ?? 0)} the price ${student_price} ${currency ?? 'EGP'}${tutor_cost_egp ? `, with the tutor's cost at ${tutor_cost_egp} EGP` : ", with the tutor's cost as they proposed"}` },
     run: async ({ db }, { code, student_price, currency, tutor_cost_egp }) => {
       const a: any = await byRef(db, code)
       if (!a) return '❌ Assignment not found.'
@@ -386,12 +386,12 @@ const WRITE: Record<string, { description: string; parameters: Record<string, un
       const { afterTransition } = await import('./assignment-flow.ts')
       const res = await transitionAssignment(db, {
         assignmentId: a.id, expectedVersion: Number(a.version ?? 1), action: 'SEND_STUDENT_QUOTE', actorId: null, actorRole: 'OWNER',
-        payload: { student_price_final: Number(student_price), currency: String(currency ?? 'AED').toUpperCase(), ...(tutor_cost_egp ? { tutor_cost_agreed: Number(tutor_cost_egp) } : {}) },
+        payload: { student_price_final: Number(student_price), currency: String(currency ?? 'EGP').toUpperCase(), ...(tutor_cost_egp ? { tutor_cost_agreed: Number(tutor_cost_egp) } : {}) },
       })
-      if (!res.ok) return res.error === 'ziina_payment_link_required' ? `❌ No Ziina link for exactly ${student_price} ${currency ?? 'AED'}. Choose a price that has a link, or add one in the CRM.` : `❌ Could not send the price (${res.error}).`
+      if (!res.ok) return res.error === 'ziina_payment_link_required' ? `❌ No Ziina link for exactly ${student_price} ${currency ?? 'EGP'}. Choose a price that has a link, or add one in the CRM.` : `❌ Could not send the price (${res.error}).`
       const sent = await afterTransition(db, 'SEND_STUDENT_QUOTE', a.id, {})
-      if (!sent) return `❌ ${refLabel(a.ref)}: the price ${student_price} ${currency ?? 'AED'} is saved, but the student did NOT receive it and the tutor was not told. The reason is in the alert above.`
-      return `✅ ${refLabel(a.ref)}: the price ${student_price} ${currency ?? 'AED'} went to the student and the tutor's cost is pinned. When they agree, the payment link goes out automatically.`
+      if (!sent) return `❌ ${refLabel(a.ref)}: the price ${student_price} ${currency ?? 'EGP'} is saved, but the student did NOT receive it and the tutor was not told. The reason is in the alert above.`
+      return `✅ ${refLabel(a.ref)}: the price ${student_price} ${currency ?? 'EGP'} went to the student and the tutor's cost is pinned. When they agree, the payment link goes out automatically.`
     },
   },
   review_payment: {
@@ -536,7 +536,7 @@ const WRITE: Record<string, { description: string; parameters: Record<string, un
   send_session_payment_link: {
     description: 'Send the student the Ziina payment link for a session whose time both sides agreed ("pay" on an agreement). The session is confirmed only after you verify the receipt. amount (AED) overrides the automatic price.',
     parameters: { type: 'object', properties: { session_id: { type: 'string' }, amount: { type: 'number' } }, required: ['session_id'] },
-    summary: async ({ db }, { session_id, amount }) => sessionLabel(db, session_id, `Send the payment link${amount ? ` (${amount} AED)` : ''} for`),
+    summary: async ({ db }, { session_id, amount }) => sessionLabel(db, session_id, `Send the payment link${amount ? ` (${amount} EGP)` : ''} for`),
     run: async ({ db, adminId, adminPhone }, { session_id, amount }) => (await import('./session-payment.ts')).sendSessionPaymentLink(db, session_id, { id: adminId, phone: adminPhone }, typeof amount === 'number' ? amount : undefined),
   },
   verify_session_payment: {
@@ -546,9 +546,9 @@ const WRITE: Record<string, { description: string; parameters: Record<string, un
     run: async ({ db, adminId, adminPhone }, { session_id }) => (await import('./session-payment.ts')).verifySessionPayment(db, session_id, { id: adminId, phone: adminPhone }),
   },
   mark_session_paid: {
-    description: 'Mark a session as paid directly (e.g. offline WhatsApp payment or after pay-later), with optional amount and currency (default AED). Triggers Purchase conversion and referral credit.',
+    description: 'Mark a session as paid directly (e.g. offline WhatsApp payment or after pay-later), with optional amount and currency (default EGP). Triggers Purchase conversion and referral credit.',
     parameters: { type: 'object', properties: { session_id: { type: 'string' }, amount: { type: 'number' }, currency: { type: 'string' } }, required: ['session_id'] },
-    summary: async ({ db }, { session_id, amount, currency }) => sessionLabel(db, session_id, `Mark paid${amount ? ` (${amount} ${currency || 'AED'})` : ''}`),
+    summary: async ({ db }, { session_id, amount, currency }) => sessionLabel(db, session_id, `Mark paid${amount ? ` (${amount} ${currency || 'EGP'})` : ''}`),
     run: async ({ db, adminId, adminPhone }, { session_id, amount, currency }) => (await import('./session-payment.ts')).markSessionPaid(db, session_id, { id: adminId, phone: adminPhone }, typeof amount === 'number' ? amount : undefined, typeof currency === 'string' ? currency : undefined),
   },
   reject_session_payment: {
