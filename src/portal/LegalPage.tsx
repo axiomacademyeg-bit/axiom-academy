@@ -17,7 +17,7 @@ const PRIVACY: Record<'en' | 'ar', Doc> = {
         'Your studies: subjects, exam dates, bookings, sessions and the files you share with us.',
         'Messages you send us on WhatsApp or in the app, including voice notes.',
         'Device push notification tokens (Firebase Cloud Messaging / Apple Push Notification service) so we can send you session, exam and payment reminders.',
-        'Payment records: amounts, status and the payment screenshots you send. Card payments go through Ziina, and we never see or store your card details.',
+        'Payment records: amounts, status and the payment screenshots you send. Card payments go through a licensed payment provider, and we never see or store your card details.',
         'Session recordings, made on Zoom.',
       ] },
       { h: 'How we use it', list: [
@@ -42,7 +42,7 @@ const PRIVACY: Record<'en' | 'ar', Doc> = {
         'دراستك: المواد ومواعيد الاختبارات والحجوزات والجلسات والواجبات والملفات التي تشاركها معنا.',
         'الرسائل التي ترسلها لنا على واتساب أو في التطبيق، ومنها الرسائل الصوتية.',
         'رموز الإشعارات الفورية للجهاز (Push Notifications) لإرسال تذكيرات الحصص والاختبارات والدفع.',
-        'سجلات الدفع: المبالغ والحالة وصور إثبات الدفع التي ترسلها. الدفع بالبطاقة يتم عبر Ziina، ولا نرى بيانات بطاقتك ولا نحفظها.',
+        'سجلات الدفع: المبالغ والحالة وصور إثبات الدفع التي ترسلها. الدفع بالبطاقة يتم عبر مزوّد دفع مرخّص، ولا نرى بيانات بطاقتك ولا نحفظها.',
         'تسجيلات الجلسات على Zoom.',
       ] },
       { h: 'كيف نستخدمها', list: [

@@ -26,9 +26,8 @@ export async function enablePush() {
     await PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
       const url = safeNext(typeof notification.data?.url === 'string' ? notification.data.url : null)
       if (url) navigate(url)
-      // A payment notification opens the Ziina page itself (only Ziina links are accepted).
       const open = notification.data?.open
-      if (typeof open === 'string' && open.startsWith('https://pay.ziina.com/')) openExternal(open).catch(() => {})
+      if (typeof open === 'string' && open.startsWith('https://axiomacademyeg.com/')) openExternal(open).catch(() => {})
     })
   }
   let perm = await PushNotifications.checkPermissions()
