@@ -185,3 +185,13 @@
 .ax-scale button { padding: 10px 0; font: 600 13px 'Chakra Petch', monospace; text-align: center; }
 .ax-scale button.on { background: rgba(198,244,50,.16); }
 .ax-scale-ends { display: flex; justify-content: space-between; margin: 2px 0 0; font: 11px 'Chakra Petch', monospace; color: #8A8A84; }
+
+/* larger type in the add-course form + shelf (2026-12-17) */
+.crm.student .inline-form .f > span, .ax-choice legend, .ax-syllabus > span { font-size: 14px !important; letter-spacing: .06em; color: #C9C9C2 !important; }
+.crm.student .inline-form input, .crm.student .inline-form select { font-size: 16px; }
+.ax-choice button { font-size: 15px; padding: 11px 16px; }
+.ax-scale button { font-size: 17px; padding: 13px 0; }
+.ax-scale-ends { font-size: 13px; }
+.ax-syllabus small { font-size: 14px; }
+.ax-book { flex-basis: 66px; } .ax-book-title { font-size: 15px; } .ax-book-n { font-size: 12px; } .ax-book-exam { font-size: 11px; }
+.ax-ob-body .f > span { font-size: 13px; } .ax-ob-body input { font-size: 16px; } .ax-ob-sub { font-size: 15px; }
