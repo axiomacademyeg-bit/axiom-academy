@@ -200,3 +200,18 @@
 .ax-book:not(.ax-book-add)::after { content: ''; position: absolute; inset-inline: 8px; bottom: 26px; height: 2px; background: var(--spine); opacity: .7; }
 .ax-book-exam { background: var(--spine); }
 .ax-book-open .panel.folder { border-top-color: var(--open, #C6F432) !important; }
+
+/* Subject folder sections: My files / From Axiom / Sessions */
+.ax-tabs { display: flex; gap: 6px; margin: 14px 0 10px; border-bottom: 1px solid var(--line, rgba(255,255,255,.1)); flex-wrap: wrap; }
+.ax-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: inherit; opacity: .65; padding: 8px 12px; font: inherit; font-size: 15px; cursor: pointer; margin-bottom: -1px; }
+.ax-tabs button span { font-size: 12px; opacity: .7; margin-inline-start: 4px; }
+.ax-tabs button.on { opacity: 1; border-bottom-color: var(--open, #C6F432); }
+.ax-sessions { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.ax-session { border: 1px solid var(--line, rgba(255,255,255,.1)); border-radius: 10px; padding: 12px 14px; }
+.ax-session header { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.ax-session header .btn { margin-inline-start: auto; }
+.ax-mynotes { display: grid; gap: 6px; margin-top: 8px; }
+.ax-mynotes textarea { width: 100%; font-size: 15px; resize: vertical; }
+.ax-mynotes em { font-style: normal; color: var(--open, #C6F432); }
+.ax-session-files { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 4px; }
+.ax-session-files .linkish { background: none; border: 0; color: inherit; padding: 0; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; text-decoration: underline; font: inherit; }

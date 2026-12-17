@@ -1,9 +1,9 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { CalendarDays, Download, FileText, FolderOpen, Plus, Trash2, Upload } from 'lucide-react'
-import { supabase, downloadMaterial, removeMaterials, ALLOWED_TYPES } from '../../lib/supabase'
+import { CalendarDays, Download, FileText, FolderOpen, Paperclip, PlayCircle, Plus, Trash2, Upload } from 'lucide-react'
+import { supabase, downloadMaterial, removeMaterials, filesOfSession, ALLOWED_TYPES } from '../../lib/supabase'
 import { Link } from '../../lib/router'
 import { trackGrowthEvent } from '../../lib/analytics'
-import type { ExamKind, Subject } from '../../lib/database.types'
+import type { ExamKind, FileRow, Session, Subject } from '../../lib/database.types'
 
 type ExamWindow = 'this_week' | 'two_weeks' | 'this_month' | 'unsure'
 
@@ -13,12 +13,16 @@ const WORDS = {
     examQ: 'When is your next exam or quiz, roughly?', thisWeek: 'This week', twoWeeks: 'Within 2 weeks', thisMonth: 'This month', unsure: 'Not sure yet',
     syl: 'Course outline or syllabus (optional)', sylHint: 'Upload the file your professor shared. It helps your tutor prepare before the session.',
     needs: 'Needs attention', soon: 'Exam soon',
+    mine: 'My files', ours: 'From Axiom', sessions: 'Sessions', oursEmpty: 'Files your tutor or Axiom adds for this course will appear here.',
+    sessEmpty: 'No sessions for this course yet.', book: 'Book a session', tutorNotes: 'Tutor notes', myNotes: 'My notes', myNotesPh: 'Write what you want to remember from this session…', saved: 'Saved',
   },
   ar: {
     levelQ: 'من 1 إلى 10، أين مستواك في هذه المادة؟', lost: 'تائه تمامًا', solid: 'ممتاز',
     examQ: 'متى أقرب امتحان أو كويز تقريبًا؟', thisWeek: 'هذا الأسبوع', twoWeeks: 'خلال أسبوعين', thisMonth: 'هذا الشهر', unsure: 'لست متأكدًا بعد',
     syl: 'توصيف المادة أو الـ Syllabus (اختياري)', sylHint: 'ارفع الملف الذي شاركه الدكتور؛ فهو يساعد المدرس على التحضير قبل الحصة.',
     needs: 'تحتاج اهتمامًا', soon: 'امتحان قريب',
+    mine: 'ملفاتي', ours: 'من Axiom', sessions: 'الحصص', oursEmpty: 'الملفات التي يضيفها المدرّس أو فريق Axiom لهذه المادة ستظهر هنا.',
+    sessEmpty: 'لا توجد حصص لهذه المادة بعد.', book: 'احجز حصة', tutorNotes: 'ملاحظات المدرّس', myNotes: 'ملاحظاتي', myNotesPh: 'اكتب ما تريد تذكّره من هذه الحصة…', saved: 'تم الحفظ',
   },
 }
 
@@ -30,6 +34,11 @@ function Choice<V extends string>({ label, value, onChange, options }: { label: 
       ))}</div>
     </fieldset>
   )
+}
+
+const STATUS: Record<'en' | 'ar', Record<string, string>> = {
+  en: { requested: 'Requested', scheduled: 'Scheduled', completed: 'Done', cancelled: 'Cancelled', no_show: 'Missed' },
+  ar: { requested: 'طلب', scheduled: 'مؤكدة', completed: 'تمت', cancelled: 'ملغاة', no_show: 'فائتة' },
 }
 
 const WINDOW_DAYS: Record<ExamWindow, number | null> = { this_week: 7, two_weeks: 14, this_month: 30, unsure: null }
@@ -111,7 +120,9 @@ export default function Materials() {
 }
 
 function SubjectFolder({ subject }: { subject: Subject }) {
-  const { s, fmtDate } = useT()
+  const { s, fmtDate, lang } = useT()
+  const w = WORDS[lang]
+  const [tab, setTab] = useState<'mine' | 'ours' | 'sessions'>('mine')
   const { me, data, reload, uploadAll, deleteSubject } = useStudent()
   const [confirming, setConfirming] = useState(false)
   const [addingExam, setAddingExam] = useState(false)
@@ -120,7 +131,10 @@ function SubjectFolder({ subject }: { subject: Subject }) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const files = data.files.filter((f) => f.subject_id === subject.id)
+  const all = data.files.filter((f) => f.subject_id === subject.id)
+  const files = all.filter((f) => !f.from_tutor)
+  const ours = all.filter((f) => f.from_tutor)
+  const sessions = data.sessions.filter((x) => x.subject_id === subject.id).slice().reverse()
   const exams = data.exams.filter((ex) => ex.subject_id === subject.id)
 
   const upload = async (list: FileList | null) => {
@@ -214,19 +228,63 @@ function SubjectFolder({ subject }: { subject: Subject }) {
         </div>
       )}
       {error && <p className="hint red" role="alert">{error}</p>}
-      {files.length === 0 ? <p className="folder-empty" onClick={() => input.current?.click()}>{s.dropHere}</p> : (
-        <ul className="rows compact">
-          {files.map((f) => (
-            <li key={f.id}>
-              <FileText size={17} className="blue" aria-hidden />
-              <div className="grow"><b className="truncate" dir="auto">{f.original_name}</b><small>{sizeLabel(f.size)} · {fmtDate(f.uploaded_at)}</small></div>
-              <button className="icon" aria-label={s.download} title={s.download} onClick={() => downloadMaterial(f)}><Download size={16} /></button>
-              <button className="icon" aria-label={s.delete} title={s.delete} onClick={() => remove(f.id, f.storage_path)}><Trash2 size={15} /></button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="ax-tabs" role="tablist">
+        {([['mine', w.mine, files.length], ['ours', w.ours, ours.length], ['sessions', w.sessions, sessions.length]] as const).map(([k, t, n]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t} <span>{n}</span></button>
+        ))}
+      </div>
+      {tab === 'mine' && (files.length === 0 ? <p className="folder-empty" onClick={() => input.current?.click()}>{s.dropHere}</p> : <FileList files={files} onDelete={remove} />)}
+      {tab === 'ours' && (ours.length === 0 ? <p className="folder-empty muted">{w.oursEmpty}</p> : <FileList files={ours} />)}
+      {tab === 'sessions' && (sessions.length === 0
+        ? <p className="folder-empty muted">{w.sessEmpty} <Link href={`/dashboard/book?subject=${encodeURIComponent(subject.id)}`} className="btn sm">{w.book}</Link></p>
+        : <ul className="ax-sessions">{sessions.map((x) => <SessionEntry key={x.id} x={x} fmtDate={fmtDate} />)}</ul>)}
     </section>
+  )
+}
+
+function FileList({ files, onDelete }: { files: FileRow[]; onDelete?: (id: string, path: string) => void }) {
+  const { s, fmtDate } = useT()
+  return (
+    <ul className="rows compact">
+      {files.map((f) => (
+        <li key={f.id}>
+          <FileText size={17} className="blue" aria-hidden />
+          <div className="grow"><b className="truncate" dir="auto">{f.original_name}</b><small>{sizeLabel(f.size)} · {fmtDate(f.uploaded_at)}</small></div>
+          <button className="icon" aria-label={s.download} title={s.download} onClick={() => downloadMaterial(f)}><Download size={16} /></button>
+          {onDelete && <button className="icon" aria-label={s.delete} title={s.delete} onClick={() => onDelete(f.id, f.storage_path)}><Trash2 size={15} /></button>}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** One session inside a course: when, the tutor's notes, the student's own notes, recording and files. */
+function SessionEntry({ x, fmtDate }: { x: Session; fmtDate: (iso: string) => string }) {
+  const { s, lang } = useT()
+  const { data } = useStudent()
+  const w = WORDS[lang]
+  const [note, setNote] = useState(x.student_notes ?? '')
+  const [last, setLast] = useState(x.student_notes ?? '')
+  const [saved, setSaved] = useState(false)
+  const files = filesOfSession(data.files, data.links, x.id)
+  const save = async () => {
+    if (note === last) return
+    const { error } = await supabase.rpc('set_session_student_notes', { p_session: x.id, p_notes: note })
+    if (!error) { setLast(note); setSaved(true); setTimeout(() => setSaved(false), 1600) }
+  }
+  return (
+    <li className="ax-session">
+      <header><b>{fmtDate(x.starts_at)}</b><small className="muted">{x.duration}′ · {STATUS[lang][x.status] ?? x.status}</small>
+        {x.recording_url && <a className="btn sm" href={x.recording_url} target="_blank" rel="noreferrer"><PlayCircle size={14} /> {s.recording}</a>}
+      </header>
+      {x.notes && <p className="entry-note tutor" dir="auto"><b>{w.tutorNotes}</b> {x.notes}</p>}
+      <label className="f ax-mynotes"><span>{w.myNotes}{saved && <em> · {w.saved}</em>}</span>
+        <textarea rows={3} dir="auto" maxLength={4000} placeholder={w.myNotesPh} value={note} onChange={(e) => setNote(e.target.value)} onBlur={save} />
+      </label>
+      {files.length > 0 && <ul className="ax-session-files">{files.map((f) => (
+        <li key={f.id}><button type="button" className="linkish" onClick={() => downloadMaterial(f)}><Paperclip size={13} aria-hidden /> <span dir="auto">{f.original_name}</span></button>{f.from_tutor && <em className="tag-tutor">{s.fromTutor}</em>}</li>
+      ))}</ul>}
+    </li>
   )
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Download, FileText, Mail, MessageCircle } from 'lucide-react'
-import { supabase, downloadMaterial } from '../../lib/supabase'
+import { Download, FileText, Mail, MessageCircle, Upload } from 'lucide-react'
+import { supabase, downloadMaterial, uploadMaterial, ALLOWED_TYPES } from '../../lib/supabase'
 import type { Profile } from '../../lib/database.types'
 import { matches, useCrm, useS } from './data'
 import { Avatar, Drawer, Empty, Field, PageHeader, Pill, SearchBox } from './ui'
@@ -96,7 +96,7 @@ function StudentDrawer({ student, onClose }: { student: Profile; onClose: () => 
   const FileRow = ({ f }: { f: typeof files[number] }) => (
     <div className="file">
       <FileText size={16} aria-hidden />
-      <div className="grow"><span className="truncate" dir="auto">{f.original_name}</span><small>{[fileTag(f), sizeLabel(f.size), fmtDate(f.uploaded_at)].filter(Boolean).join(' · ')}</small></div>
+      <div className="grow"><span className="truncate" dir="auto">{f.original_name}</span><small>{f.from_tutor ? 'Axiom · ' : ''}{[fileTag(f), sizeLabel(f.size), fmtDate(f.uploaded_at)].filter(Boolean).join(' · ')}</small></div>
       <button className="icon" aria-label={s.download} title={s.download} onClick={() => downloadMaterial(f)}><Download size={16} /></button>
     </div>
   )
@@ -128,7 +128,7 @@ function StudentDrawer({ student, onClose }: { student: Profile; onClose: () => 
       {subjects.length === 0 && looseFiles.length === 0 && <Empty>{s.nothing}</Empty>}
       {subjects.map((sub) => (
         <div key={sub.id} className="subject">
-          <div className="subject-head"><b dir="auto">{sub.title}</b><small>{[sub.course_code, sub.university].filter(Boolean).join(' · ')}</small></div>
+          <div className="subject-head"><b dir="auto">{sub.title}</b><small>{[sub.course_code, sub.university].filter(Boolean).join(' · ')}</small><AddForStudent studentId={student.id} subjectId={sub.id} /></div>
           {files.filter((f) => f.subject_id === sub.id).map((f) => <FileRow key={f.id} f={f} />)}
         </div>
       ))}
@@ -227,5 +227,31 @@ function StudentChat({ number }: { number: string }) {
         <div ref={end} />
       </div>
     </>
+  )
+}
+
+/** Staff upload into a student's course: shows in the student's "From Axiom" section (files.from_tutor). */
+function AddForStudent({ studentId, subjectId }: { studentId: string; subjectId: string }) {
+  const { reload } = useCrm()
+  const input = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const pick = async (list: FileList | null) => {
+    if (!list?.length) return
+    setBusy(true); setErr(null)
+    const failed: string[] = []
+    for (const f of Array.from(list)) {
+      try { await uploadMaterial(f, studentId, subjectId, null, null, studentId) } catch { failed.push(f.name) }
+    }
+    if (failed.length) setErr(failed.join(', '))
+    await reload(); setBusy(false)
+    if (input.current) input.current.value = ''
+  }
+  return (
+    <span style={{ marginInlineStart: 'auto', display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+      {err && <small className="red" title={err}>!</small>}
+      <button type="button" className="btn sm" disabled={busy} onClick={() => input.current?.click()}><Upload size={13} /> {busy ? '…' : 'Add file'}</button>
+      <input ref={input} type="file" multiple hidden accept={Object.keys(ALLOWED_TYPES).map((e) => `.${e}`).join(',')} onChange={(e) => pick(e.target.files)} />
+    </span>
   )
 }

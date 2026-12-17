@@ -329,7 +329,7 @@
 .facts dd { overflow-wrap: anywhere; }
 .crm h3.sub { font-size: var(--fs-sm); font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-top: 6px; }
 .subject { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.subject-head { padding: 10px 12px; background: #232322; }
+.subject-head { padding: 10px 12px; background: #232322; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .subject-head b { font-weight: 700; }
 .subject-head small { display: block; font-size: var(--fs-xs); color: var(--muted); }
 .file { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-block-start: 1px solid var(--line-2); }

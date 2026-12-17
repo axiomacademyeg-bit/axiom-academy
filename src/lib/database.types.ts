@@ -191,6 +191,7 @@ export type LifecycleState =
   | 'UNAPPROVED'
 
 export type Session = Timestamps & {
+  student_notes?: string | null
   ref?: number
   ai_brief?: { summary: string; level: string | null; looks_like_assignment: boolean; files: { name: string; category: string; topics: string }[]; photos: string[]; picks: { tutor_id: string; name: string; reason: string }[] } | null
   admin_approval_status?: 'PENDING' | 'APPROVED'
@@ -561,6 +562,7 @@ export type Database = {
       is_admin: { Args: Record<string, never>; Returns: boolean }
       shared_session: { Args: { p_token: string }; Returns: (SharePayload & { expires_at: string }) | null }
       delete_my_account: { Args: Record<string, never>; Returns: undefined }
+      set_session_student_notes: { Args: { p_session: string; p_notes: string }; Returns: undefined }
       register_push_token: { Args: { p_token: string; p_platform: string; p_lang?: string }; Returns: undefined }
       unregister_push_token: { Args: { p_token: string }; Returns: undefined }
       claim_referral_code: { Args: { p_code: string }; Returns: { ok?: boolean; error?: string; already_linked?: boolean; referrer_id?: string } }

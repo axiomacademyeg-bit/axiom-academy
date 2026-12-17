@@ -68,6 +68,29 @@ Deno.serve(async (req) => {
       const mime = TYPES[ext]
       if (!name || !mime) return json({ error: 'unsupported_type' }, 400)
       if (!(size > 0 && size <= MAX)) return json({ error: 'too_large' }, 400)
+      // Staff (admin, or a tutor of this student) may add files to a student's subject: they show as "From Axiom".
+      const target = body.student_id && body.student_id !== user.id ? String(body.student_id) : null
+      if (target) {
+        const { data: isAdmin } = await asUser.rpc('is_admin')
+        const { data: isTutor } = await asUser.rpc('is_tutor_of', { p_student: target })
+        if (isAdmin !== true && isTutor !== true) return json({ error: 'not_staff' }, 403)
+        const { data: sub } = await db.from('subjects').select('id').eq('id', body.subject_id ?? '').eq('student_id', target).maybeSingle()
+        if (!sub) return json({ error: 'not_their_subject' }, 403)
+        const token = await driveToken()
+        const parent = await studentFolder(token, target)
+        const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`, 'Content-Type': 'application/json; charset=UTF-8',
+            'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': String(size),
+            ...(req.headers.get('Origin') ? { Origin: req.headers.get('Origin')! } : {}),
+          },
+          body: JSON.stringify({ name, parents: [parent], appProperties: { student: target, subject: sub.id, by: user.id } }),
+        })
+        const uploadUrl = r.headers.get('Location')
+        if (!uploadUrl) return json({ error: 'drive_start_failed' }, 502)
+        return json({ uploadUrl, mime })
+      }
       // RLS: the caller only sees their own subject/booking.
       // A file belongs to a subject, or to an assignment (whose subject is optional).
       const { data: assignment } = body.assignment_id ? await asUser.from('assignments').select('id, subject_id').eq('id', body.assignment_id).eq('student_id', user.id).maybeSingle() : { data: null }
@@ -100,6 +123,16 @@ Deno.serve(async (req) => {
       if (!/^[A-Za-z0-9_-]{10,}$/.test(id)) return json({ error: 'bad_id' }, 400)
       const token = await driveToken()
       const meta = await (await fetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=id,name,size,mimeType,appProperties`, { headers: { Authorization: `Bearer ${token}` } })).json()
+      if (meta.appProperties?.by) {
+        if (meta.appProperties.by !== user.id || meta.appProperties.subject !== body.subject_id) return json({ error: 'not_your_upload' }, 403)
+        const ext = String(meta.name).split('.').pop()?.toLowerCase() ?? ''
+        const { data: row, error } = await db.from('files').insert({
+          subject_id: body.subject_id, student_id: meta.appProperties.student, from_tutor: true,
+          original_name: meta.name, storage_path: `drive:${id}`, mime_type: TYPES[ext] ?? meta.mimeType, size: Number(meta.size),
+        }).select().single()
+        if (error) return json({ error: error.message }, 400)
+        return json({ ok: true, file: row })
+      }
       if (meta.appProperties?.student !== user.id || (meta.appProperties?.subject ?? '') !== (body.subject_id ?? '') || (meta.appProperties?.assignment ?? '') !== (body.assignment_id ?? '')) return json({ error: 'not_your_upload' }, 403)
       const ext = String(meta.name).split('.').pop()?.toLowerCase() ?? ''
       const { data: row, error } = await db.from('files').insert({
@@ -123,8 +156,8 @@ Deno.serve(async (req) => {
       const ids: string[] = Array.isArray(body.file_ids) ? body.file_ids.slice(0, 500) : []
       if (!ids.length) return json({ ok: true, deleted: 0 })
       const { data: isAdmin } = await asUser.rpc('is_admin')
-      const { data: rows } = await asUser.from('files').select('id, student_id, storage_path').in('id', ids)
-      const mine = (rows ?? []).filter((x) => x.storage_path.startsWith('drive:') && (x.student_id === user.id || isAdmin === true))
+      const { data: rows } = await asUser.from('files').select('id, student_id, storage_path, from_tutor').in('id', ids)
+      const mine = (rows ?? []).filter((x) => x.storage_path.startsWith('drive:') && ((x.student_id === user.id && !x.from_tutor) || isAdmin === true))
       if (!mine.length) return json({ ok: true, deleted: 0 })
       const token = await driveToken()
       for (const x of mine) await fetch(`https://www.googleapis.com/drive/v3/files/${x.storage_path.slice(6)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
