@@ -270,6 +270,12 @@ html[lang=ar] .cm b{font-family:'Reem Kufi'}
 }
 @media(max-width:560px){.two{grid-template-columns:minmax(0,1fr)}}
 </style>
+<!-- Meta Pixel (Axiom dataset 1192589613309886) -->
+<script>
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init','1192589613309886');fbq('track','PageView');
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href*="wa.me"],a[href^="tel:"]');if(a&&window.fbq)fbq('track','Contact')},true);
+</script>
 </head>
 <body>
 
@@ -569,7 +575,7 @@ function frame(now){
 /* language + form */
 function setL(l){R.lang=l;R.dir=l==='ar'?'rtl':'ltr';buildK();$('#un').placeholder=l==='ar'?'مثال: جامعة النيل':'e.g. Nile University';$('#co').placeholder=l==='ar'?'مثال: الديناميكا الحرارية':'e.g. Thermodynamics';try{localStorage.setItem('ax-lang',l)}catch(e){}measure()}
 $('#lang').onclick=$('#mlg').onclick=()=>setL(R.lang==='ar'?'en':'ar');
-$('#f').onsubmit=e=>{e.preventDefault();let ok=true;[['nm','nmw'],['ph','phw']].forEach(([i,w])=>{const bad=!document.getElementById(i).value.trim();document.getElementById(w).classList.toggle('bad',bad);if(bad)ok=false});e.target.classList.toggle('sent',ok)};
+$('#f').onsubmit=e=>{e.preventDefault();let ok=true;[['nm','nmw'],['ph','phw']].forEach(([i,w])=>{const bad=!document.getElementById(i).value.trim();document.getElementById(w).classList.toggle('bad',bad);if(bad)ok=false});e.target.classList.toggle('sent',ok);if(ok&&window.fbq)fbq('track','Lead')};
 let sv='en';try{sv=localStorage.getItem('ax-lang')||'en'}catch(e){}
 setL(sv);
 let rz,lw=innerWidth;addEventListener('resize',()=>{if(matchMedia('(pointer:coarse)').matches&&innerWidth===lw)return;lw=innerWidth;clearTimeout(rz);rz=setTimeout(measure,120)});
