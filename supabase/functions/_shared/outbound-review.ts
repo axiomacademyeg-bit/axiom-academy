@@ -115,7 +115,9 @@ export async function reviewOutbound(payload: Record<string, any>, phoneId: stri
     tutorCosts = (data ?? []).flatMap((a: any) => [a.assignment_financials].flat())
       .flatMap((x: any) => [x?.tutor_price_proposed, x?.tutor_cost_agreed]).filter((n) => n != null).map(Number)
   }
-  const line: Line = phoneId === env('WHATSAPP_PHONE_ID') ? 'tutoring' : 'academy'
+  // Axiom runs one number for both lines: when it is the academy number, it is the academy line.
+  const { data: ap } = await db.from('assistant_state').select('value').eq('key', 'academy_phone_id').maybeSingle()
+  const line: Line = phoneId === String(ap?.value ?? '') || phoneId !== env('WHATSAPP_PHONE_ID') ? 'academy' : 'tutoring'
   const reason = await decide(text, { role, line, otherPhones, tutorCosts })
   if (!reason) return null
   // A message can retry as a template, so one problem gets one alert.
