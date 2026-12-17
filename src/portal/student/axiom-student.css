@@ -195,3 +195,8 @@
 .ax-syllabus small { font-size: 14px; }
 .ax-book { flex-basis: 66px; } .ax-book-title { font-size: 15px; } .ax-book-n { font-size: 12px; } .ax-book-exam { font-size: 11px; }
 .ax-ob-body .f > span { font-size: 13px; } .ax-ob-body input { font-size: 16px; } .ax-ob-sub { font-size: 15px; }
+/* each book wears its own colour */
+.ax-book:not(.ax-book-add) { border-inline-start-width: 6px; background: linear-gradient(90deg, color-mix(in srgb, var(--spine) 22%, #1C1C1C), #1C1C1C 70%, color-mix(in srgb, var(--spine) 10%, #1C1C1C)); border-color: color-mix(in srgb, var(--spine) 35%, #333331); }
+.ax-book:not(.ax-book-add)::after { content: ''; position: absolute; inset-inline: 8px; bottom: 26px; height: 2px; background: var(--spine); opacity: .7; }
+.ax-book-exam { background: var(--spine); }
+.ax-book-open .panel.folder { border-top-color: var(--open, #C6F432) !important; }

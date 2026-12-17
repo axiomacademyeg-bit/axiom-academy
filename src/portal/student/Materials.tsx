@@ -105,7 +105,7 @@ export default function Materials() {
 
       <Shelf subjects={data.subjects} openId={openId} onOpen={setOpenId} onAdd={() => setAdding(true)} />
       {data.subjects.length === 0 && !adding && <p className="ax-shelf-empty">{s.noSubjects}</p>}
-      {opened && <div className="ax-book-open"><SubjectFolder key={opened.id} subject={opened} /></div>}
+      {opened && <div className="ax-book-open" style={{ ['--open' as string]: spineOf(data.subjects.indexOf(opened)) }}><SubjectFolder key={opened.id} subject={opened} /></div>}
     </>
   )
 }
@@ -230,8 +230,9 @@ function SubjectFolder({ subject }: { subject: Subject }) {
   )
 }
 
-const SPINES = ['#C6F432', '#7DB4F0', '#F0C062', '#5FD39A', '#E8E8E0']
-const spineOf = (id: string) => SPINES[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % SPINES.length]
+// One distinct colour per course, in shelf order (12 before any repeat).
+const SPINES = ['#C6F432', '#7DB4F0', '#F0C062', '#5FD39A', '#C9A7F5', '#F59E7A', '#5ED6D6', '#F2D94E', '#8FA8FF', '#E58FC4', '#A3E07A', '#D9B38C']
+const spineOf = (i: number) => SPINES[i % SPINES.length]
 
 function Shelf({ subjects, openId, onOpen, onAdd }: { subjects: Subject[]; openId: string | null; onOpen: (id: string | null) => void; onAdd: () => void }) {
   const { s, lang } = useT()
@@ -254,7 +255,7 @@ function Shelf({ subjects, openId, onOpen, onAdd }: { subjects: Subject[]; openI
           const n = data.files.filter((f) => f.subject_id === x.id).length
           return (
             <button key={x.id} role="listitem" type="button" className={`ax-book ${openId === x.id ? 'on' : ''}`}
-              style={{ ['--spine' as string]: spineOf(x.id), ['--h' as string]: `${170 + ((i * 37) % 50)}px` }}
+              style={{ ['--spine' as string]: spineOf(i), ['--h' as string]: `${170 + ((i * 37) % 50)}px` }}
               onClick={() => onOpen(openId === x.id ? null : x.id)} aria-expanded={openId === x.id} title={x.title}>
               {(x.level_score ?? 99) <= 3 && <i className="ax-book-flag" title={WORDS[lang].needs} />}
               {d !== null && d <= 30 && <em className="ax-book-exam">{d === 0 ? (lang === 'ar' ? 'اليوم' : 'TODAY') : `${d}${lang === 'ar' ? ' يوم' : 'D'}`}</em>}
