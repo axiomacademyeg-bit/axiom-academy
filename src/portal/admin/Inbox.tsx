@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, Bot, Paperclip, Send, UserRound } from 'lucide-react'
+import { ArrowLeft, Bot, Inbox as InboxAll, Paperclip, Send, UserRound } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { matches, useS } from './data'
-import { Avatar, Chips, PageHeader, SearchBox } from './ui'
+import { Avatar, PageHeader, SearchBox } from './ui'
 
 type Channel = 'whatsapp' | 'messenger' | 'instagram'
 type Thread = { channel: Channel; id: string; name: string | null; username: string | null; avatar_url: string | null; last_text: string; last_at: string; last_dir: 'in' | 'out'; last_author: string; unread: number }
@@ -95,8 +95,8 @@ export default function Inbox() {
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }) }, [count, sel])
 
   const counts = useMemo(() => {
-    const c: Record<Channel, number> = { whatsapp: 0, messenger: 0, instagram: 0 }
-    for (const t of threads) c[t.channel]++
+    const c: Record<'all' | Channel, number> = { all: 0, whatsapp: 0, messenger: 0, instagram: 0 }
+    for (const t of threads) if (t.unread) { c[t.channel] += t.unread; c.all += t.unread }
     return c
   }, [threads])
 
@@ -138,11 +138,19 @@ export default function Inbox() {
     <>
       <PageHeader title={tx.title} subtitle={tx.subtitle} />
       <div className={`ib ${sel ? 'ib-has-sel' : ''}`}>
+        <nav className="ib-rail" aria-label={tx.channel}>
+          {(['all', 'whatsapp', 'messenger', 'instagram'] as const).map((c) => (
+            <button key={c} type="button" className={filter === c ? 'on' : ''} aria-pressed={filter === c} onClick={() => setFilter(c)}>
+              <span className={`ib-rail-ico ib-rail-${c}`}>{c === 'all' ? <InboxAll aria-hidden /> : <ChannelMark channel={c} />}</span>
+              {tx[c]}
+              {counts[c] > 0 && <em>{counts[c] > 99 ? '99+' : counts[c]}</em>}
+            </button>
+          ))}
+        </nav>
         <aside className="ib-list">
           <div className="ib-tools">
+            <div className="ib-list-title"><b>{tx[filter]}</b><small>{shown.length}</small></div>
             <SearchBox value={q} onChange={setQ} />
-            <Chips<Channel> value={filter} counts={counts} options={['whatsapp', 'messenger', 'instagram'] as const}
-              label={(c) => tx[c]} onChange={setFilter} />
           </div>
           <ul>
             {loaded && !shown.length && <li className="ib-empty">{tx.empty}</li>}

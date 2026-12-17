@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CircleCheck, CirclePause, CirclePlay, LoaderCircle, ShieldCheck } from 'lucide-react'
+import { CircleCheck, CirclePause, CirclePlay, LoaderCircle, Power, ShieldCheck } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useS } from './data'
 
@@ -54,32 +54,48 @@ export default function WhatsAppStop() {
     finally { window.clearTimeout(watchdog); stopping.current = false; setBusy(false) }
   }
 
-  return <section className={`whatsapp-stop ${busy ? 'whatsapp-stop-busy' : confirmedAt ? 'whatsapp-stop-confirmed' : ''}`} aria-busy={busy} aria-label={s.waControlTitle}>
-    <div className="whatsapp-stop-copy">
-      <b><ShieldCheck size={17} aria-hidden />{s.waControlTitle}</b>
-      <span role="status">{busy ? (action === 'pause' ? s.waStopping : s.waStarting) : paused === true ? s.waRepliesPaused : paused === false ? s.waRepliesActive : s.waRepliesUnknown}</span>
-      <small>{s.waStopHint}</small>
-      {(busy || confirmedAt) && <div className={`whatsapp-stop-feedback ${busy ? '' : 'saved'}`} role="status" aria-live="polite">
-        {busy ? <LoaderCircle size={18} className="assistant-spin" aria-hidden /> : <CircleCheck size={18} aria-hidden />}
-        <span>{busy ? (action === 'pause' ? s.waStopWorking : s.waStartWorking) : `${action === 'pause' ? s.waStopConfirmed : s.waStartConfirmed} ${confirmedAt!.toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`}</span>
+  const [open, setOpen] = useState(false)
+  const live = paused === false
+  const state = busy ? 'busy' : live ? 'live' : paused === true ? 'off' : 'unknown'
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
+  return <div className={`wa-switch wa-${state}`}>
+    <button type="button" className="wa-switch-btn" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={s.waControlTitle} title={s.waControlTitle}>
+      <span className="wa-core">{busy ? <LoaderCircle size={18} className="assistant-spin" aria-hidden /> : <Power size={18} aria-hidden />}</span>
+      <span className="wa-switch-label">{live ? 'LIVE' : paused === true ? 'OFF' : '…'}</span>
+    </button>
+    {open && <section className={`wa-pop whatsapp-stop ${busy ? 'whatsapp-stop-busy' : confirmedAt ? 'whatsapp-stop-confirmed' : ''}`} aria-busy={busy} aria-label={s.waControlTitle}>
+      <div className="whatsapp-stop-copy">
+        <b><ShieldCheck size={17} aria-hidden />{s.waControlTitle}</b>
+        <span role="status">{busy ? (action === 'pause' ? s.waStopping : s.waStarting) : paused === true ? s.waRepliesPaused : paused === false ? s.waRepliesActive : s.waRepliesUnknown}</span>
+        <small>{s.waStopHint}</small>
+        {(busy || confirmedAt) && <div className={`whatsapp-stop-feedback ${busy ? '' : 'saved'}`} role="status" aria-live="polite">
+          {busy ? <LoaderCircle size={18} className="assistant-spin" aria-hidden /> : <CircleCheck size={18} aria-hidden />}
+          <span>{busy ? (action === 'pause' ? s.waStopWorking : s.waStartWorking) : `${action === 'pause' ? s.waStopConfirmed : s.waStartConfirmed} ${confirmedAt!.toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`}</span>
+        </div>}
+        {error && <p className="red" role="alert">{action === 'pause' ? s.waStopError : s.waStartError}</p>}
+      </div>
+      {confirmStart && <div className="whatsapp-start-confirm" role="group" aria-label={s.waStartConfirmTitle}>
+        <p>{s.waStartConfirmText}</p>
+        <div><button type="button" className="btn primary sm" onClick={() => void changeReplies(false)} disabled={busy}>{s.waStartConfirmTitle}</button>
+        <button type="button" className="btn sm" onClick={() => setConfirmStart(false)} disabled={busy}>{s.cancel}</button></div>
       </div>}
-      {error && <p className="red" role="alert">{action === 'pause' ? s.waStopError : s.waStartError}</p>}
-    </div>
-    {confirmStart && <div className="whatsapp-start-confirm" role="group" aria-label={s.waStartConfirmTitle}>
-      <p>{s.waStartConfirmText}</p>
-      <div><button type="button" className="btn primary sm" onClick={() => void changeReplies(false)} disabled={busy}>{s.waStartConfirmTitle}</button>
-      <button type="button" className="btn sm" onClick={() => setConfirmStart(false)} disabled={busy}>{s.cancel}</button></div>
-    </div>}
-    <div className="whatsapp-stop-actions">
-      <button type="button" className={`btn ${paused ? '' : 'danger'}`} onClick={() => void changeReplies(true)} disabled={busy}>
-        {busy && action === 'pause' ? <LoaderCircle size={17} className="assistant-spin" aria-hidden /> : <CirclePause size={17} aria-hidden />}
-        {busy && action === 'pause' ? s.waStopping : paused ? s.waStopAgain : s.waStopNow}
-      </button>
-      {paused === true && <button type="button" className="btn primary" onClick={() => setConfirmStart(true)} disabled={busy || confirmStart}>
-        {busy && action === 'resume' ? <LoaderCircle size={17} className="assistant-spin" aria-hidden /> : <CirclePlay size={17} aria-hidden />}
-        {busy && action === 'resume' ? s.waStarting : s.waStartNow}
-      </button>}
-      {paused === null && !busy && <button type="button" className="btn" disabled={checking} onClick={async () => { setChecking(true); try { await refresh() } finally { setChecking(false) } }}>{checking ? s.waCheckingStatus : s.waRefreshStatus}</button>}
-    </div>
-  </section>
+      <div className="whatsapp-stop-actions">
+        {paused !== true && <button type="button" className="btn danger" onClick={() => void changeReplies(true)} disabled={busy}>
+          {busy && action === 'pause' ? <LoaderCircle size={17} className="assistant-spin" aria-hidden /> : <CirclePause size={17} aria-hidden />}
+          {busy && action === 'pause' ? s.waStopping : s.waStopNow}
+        </button>}
+        {paused === true && <button type="button" className="btn primary" onClick={() => setConfirmStart(true)} disabled={busy || confirmStart}>
+          {busy && action === 'resume' ? <LoaderCircle size={17} className="assistant-spin" aria-hidden /> : <CirclePlay size={17} aria-hidden />}
+          {busy && action === 'resume' ? s.waStarting : s.waStartNow}
+        </button>}
+        {paused === null && !busy && <button type="button" className="btn" disabled={checking} onClick={async () => { setChecking(true); try { await refresh() } finally { setChecking(false) } }}>{checking ? s.waCheckingStatus : s.waRefreshStatus}</button>}
+      </div>
+    </section>}
+  </div>
 }
