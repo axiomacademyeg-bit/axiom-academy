@@ -3,10 +3,11 @@ import { ArrowLeft, Bot, Inbox as InboxAll, Mic, Paperclip, Send, Square, Trash2
 import { supabase } from '../../lib/supabase'
 import { matches, useS } from './data'
 import { Avatar, PageHeader, SearchBox } from './ui'
+import { webmToOgg } from './webmToOgg'
 
 type Channel = 'whatsapp' | 'messenger' | 'instagram'
 type Thread = { channel: Channel; id: string; name: string | null; username: string | null; avatar_url: string | null; last_text: string; last_at: string; last_dir: 'in' | 'out'; last_author: string; unread: number }
-type Msg = { id: string; direction: 'in' | 'out'; author: string; kind: string | null; body: string; media_url: string | null; created_at: string }
+type Msg = { id: string; direction: 'in' | 'out'; author: string; kind: string | null; body: string; media_url: string | null; created_at: string; status?: string | null; status_error?: string | null }
 type Detail = { messages: Msg[]; window_open: boolean; human_until: string | null }
 
 const T = {
@@ -17,7 +18,7 @@ const T = {
     you: 'You', bot: 'Bot', placeholder: 'Write a reply…', send: 'Send', sending: 'Sending…',
     closed: 'More than 24 hours since their last message. Meta only allows a reply after they write again (WhatsApp: use a template).',
     human: 'You are handling this chat. The bot is quiet until', botOn: 'The bot answers this chat. Sending a reply hands it to you for 2 hours.',
-    failed: 'Not sent', back: 'Back', attachment: 'Attachment', record: 'Record a voice note', stop: 'Send voice note', cancel: 'Cancel', recording: 'Recording', voiceNote: 'Voice note', noMic: 'Microphone not allowed. Allow it from the lock icon in the address bar.', noVoice: 'This browser cannot record a format WhatsApp accepts. Use Chrome, Safari or Firefox (latest).', voiceOnly: 'Voice notes are WhatsApp only for now.', loading: 'Loading…',
+    failed: 'Not sent', back: 'Back', attachment: 'Attachment', record: 'Record a voice note', stop: 'Send voice note', cancel: 'Cancel', recording: 'Recording', voiceNote: 'Voice note', noMic: 'Microphone not allowed. Allow it from the lock icon in the address bar.', noVoice: 'This browser cannot record a format WhatsApp accepts. Use Chrome, Safari or Firefox (latest).', voiceOnly: 'Voice notes are WhatsApp only for now.', undelivered: 'Not delivered', loading: 'Loading…',
   },
   ar: {
     title: 'صندوق الرسائل', subtitle: 'رسائل واتساب وماسنجر وانستجرام في مكان واحد، وترد عليها من هنا.',
@@ -26,7 +27,7 @@ const T = {
     you: 'أنت', bot: 'البوت', placeholder: 'اكتب ردك…', send: 'إرسال', sending: 'بيتبعت…',
     closed: 'عدّى أكتر من 24 ساعة على آخر رسالة منه. ميتا مش بتسمح بالرد غير لما يكتب تاني (واتساب: لازم قالب).',
     human: 'أنت اللي ماسك المحادثة دي. البوت ساكت لحد', botOn: 'البوت هو اللي بيرد هنا. أول ما تبعت رد المحادثة بتبقى معاك لمدة ساعتين.',
-    failed: 'متبعتش', back: 'رجوع', attachment: 'مرفق', record: 'سجّل فويس نوت', stop: 'ابعت الفويس', cancel: 'إلغاء', recording: 'بيسجّل', voiceNote: 'فويس نوت', noMic: 'المايك مش متسمح. اسمح بيه من علامة القفل جنب اللينك.', noVoice: 'المتصفح ده مش بيسجّل بصيغة الواتساب بيقبلها. استخدم أحدث كروم أو سفاري أو فايرفوكس.', voiceOnly: 'الفويس نوت على الواتساب بس حالياً.', loading: 'بيحمّل…',
+    failed: 'متبعتش', back: 'رجوع', attachment: 'مرفق', record: 'سجّل فويس نوت', stop: 'ابعت الفويس', cancel: 'إلغاء', recording: 'بيسجّل', voiceNote: 'فويس نوت', noMic: 'المايك مش متسمح. اسمح بيه من علامة القفل جنب اللينك.', noVoice: 'المتصفح ده مش بيسجّل بصيغة الواتساب بيقبلها. استخدم أحدث كروم أو سفاري أو فايرفوكس.', voiceOnly: 'الفويس نوت على الواتساب بس حالياً.', undelivered: 'موصلتش', loading: 'بيحمّل…',
   },
 } as const
 
@@ -42,7 +43,7 @@ function ChannelMark({ channel }: { channel: Channel }) {
   )
 }
 
-const VOICE_TYPES = ['audio/ogg;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/aac']
+const VOICE_TYPES = ['audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4']
 const pickVoiceType = () => typeof MediaRecorder === 'undefined' ? null : VOICE_TYPES.find((t) => MediaRecorder.isTypeSupported(t)) ?? null
 
 /** Voice notes, photos and files: the link is fetched only when the bubble is shown. */
@@ -176,12 +177,18 @@ export default function Inbox() {
       stream.getTracks().forEach((t) => t.stop())
       setRec(null); setTick(0)
       if (!keep.current || !chunks.current.length) return
-      const blob = new Blob(chunks.current, { type })
+      let blob = new Blob(chunks.current, { type })
+      let mime = type
+      if (type.startsWith('audio/webm')) {                       // Chrome: WhatsApp only takes Ogg/Opus voice notes
+        const ogg = webmToOgg(new Uint8Array(await blob.arrayBuffer()))
+        if (!ogg) { setError(tx.noVoice); return }
+        blob = ogg; mime = 'audio/ogg'
+      }
       const buf = new Uint8Array(await blob.arrayBuffer())
       let bin = ''
       for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000))
       setSending(true)
-      const { data, error: err } = await supabase.functions.invoke('inbox', { body: { action: 'voice', ...target, audio: btoa(bin), mime: type } })
+      const { data, error: err } = await supabase.functions.invoke('inbox', { body: { action: 'voice', ...target, audio: btoa(bin), mime } })
       setSending(false)
       if (err || !data?.ok) {
         const ctx = (err as { context?: Response } | null)?.context
@@ -266,6 +273,7 @@ export default function Inbox() {
                       {!(m.media_url && /^\[.*\]$/.test(m.body)) && <span dir="auto">{m.body === '[audio]' || m.body === '[voice note]' ? tx.voiceNote : m.body}</span>}
                       <time>{time(m.created_at)}</time>
                     </p>
+                    {m.status === 'failed' && <small className="ib-fail" title={m.status_error ?? ''}>{tx.undelivered}{m.status_error ? `: ${m.status_error}` : ''}</small>}
                   </div>
                 ))}
                 <div ref={endRef} />

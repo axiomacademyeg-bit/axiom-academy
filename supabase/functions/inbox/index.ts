@@ -49,11 +49,19 @@ async function list(db: SupabaseClient) {
 }
 
 async function thread(db: SupabaseClient, channel: Channel, id: string) {
-  const { data, error } = await db.from('academy_messages').select('id, direction, author, kind, body, media_url, created_at')
+  const { data, error } = await db.from('academy_messages').select('id, direction, author, kind, body, media_url, created_at, wa_message_id')
     .eq('channel', channel).eq('number', id).order('created_at', { ascending: false }).limit(200)
   if (error) throw error
   await db.from('inbox_reads').upsert({ channel, ext_id: id, read_at: new Date().toISOString() })
-  const msgs = (data ?? []).reverse()
+  const msgs: any[] = (data ?? []).reverse()
+  const ids = msgs.filter((m) => m.direction === 'out' && m.wa_message_id).map((m) => m.wa_message_id)
+  if (channel === 'whatsapp' && ids.length) {
+    const { data: rec } = await db.from('whatsapp_delivery_receipts').select('wa_message_id, status, error_text, event_at').in('wa_message_id', ids).order('event_at')
+    const last = new Map<string, { status: string; error_text: string | null }>()
+    for (const r of rec ?? []) last.set(r.wa_message_id, r)                // newest wins
+    for (const m of msgs) { const r = last.get(m.wa_message_id); if (r) { m.status = r.status; m.status_error = r.error_text } }
+  }
+  for (const m of msgs) delete m.wa_message_id
   const lastIn = [...msgs].reverse().find((m) => m.direction === 'in')?.created_at
   let human_until: string | null = null
   if (channel === 'whatsapp') {

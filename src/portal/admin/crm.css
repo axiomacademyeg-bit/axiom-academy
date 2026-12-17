@@ -582,3 +582,4 @@
 @keyframes ib-blink { 50% { opacity: .25; } }
 .crm .ib-icon-btn { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; }
 .crm .ib-icon-btn:hover { color: #FF8A80; background: rgba(229,57,53,.1); }
+.crm .ib-fail { color: #F08A8A !important; max-width: 260px; text-align: end; line-height: 1.5; }
