@@ -140,17 +140,6 @@ function StudentDrawer({ student, onClose }: { student: Profile; onClose: () => 
         </div>
       )}
 
-      <h3 className="sub">{s.assignmentsNav}</h3>
-      {tasks.length === 0 && <Empty>{s.nothing}</Empty>}
-      <ul className="rows compact">
-        {tasks.map((x) => (
-          <li key={x.id}>
-            <div className="grow"><b>{x.a_code || `A-${x.ref}`} · <bdi>{x.title}</bdi></b><small><bdi>{x.tutor_id ? nameOf(x.tutor_id) : s.noTutor}</bdi> · {x.due_at ? fmtDate(x.due_at) : '—'}{x.student_price_final != null ? ` · ${fmtMoney(Number(x.student_price_final), x.currency ?? 'EGP')}` : ''}</small></div>
-            <Pill value={x.status} label={x.lifecycle_state ?? x.status} />
-          </li>
-        ))}
-      </ul>
-
       <h3 className="sub">{s.history}</h3>
       {sessions.length + payments.length === 0 && <Empty>{s.nothing}</Empty>}
       <ul className="rows compact">

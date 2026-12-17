@@ -1,4 +1,4 @@
-import { BookOpen, CalendarCheck, Check, ChevronRight, FileText, GraduationCap, Layers, MessageCircle, Smartphone, Target } from 'lucide-react'
+import { BookOpen, CalendarCheck, Check, ChevronRight, GraduationCap, MessageCircle, Smartphone, Target } from 'lucide-react'
 import Background from '../components/Background'
 import NeonButton from '../components/NeonButton'
 import { CONTENT } from '../content'
@@ -17,24 +17,6 @@ const AR_SERVICES = [
     photoWebp: '/images/services/tutoring.webp',
     width: 800,
     height: 533,
-  },
-  {
-    icon: <FileText size={24} />,
-    title: 'المساعدة في الواجبات والأبحاث',
-    description: 'توجيه أكاديمي متخصص في التقارير والأبحاث وحل المسائل، مع ضمان الالتزام بمعايير التقييم والتوثيق الأكاديمي في جامعتك.',
-    photoAvif: '/images/services/assignment.avif',
-    photoWebp: '/images/services/assignment.webp',
-    width: 800,
-    height: 533,
-  },
-  {
-    icon: <Layers size={24} />,
-    title: 'مشاريع التخرج (Capstone)',
-    description: 'دعم متكامل من الفكرة والمقترح البحثي وحتى التسليم النهائي والعرض التقديمي، خاصة في تخصصات الهندسة وإدارة الأعمال والحاسب.',
-    photoAvif: '/images/services/capstone.avif',
-    photoWebp: '/images/services/capstone.webp',
-    width: 800,
-    height: 796,
   },
   {
     icon: <GraduationCap size={24} />,

@@ -13,7 +13,6 @@ export type AllowedEvent =
   | { name: 'CompleteRegistration'; params?: { method?: string } }
   | { name: 'AddSubject'; params: { subject_name: string; course_code?: string | null; university?: string | null } }
   | { name: 'UploadMaterial'; params: { subject_name: string } }
-  | { name: 'SubmitAssignmentRequest'; params: { type: 'assignment' | 'capstone' } }
   | { name: 'Schedule'; params: { subject_name: string } }
   | { name: 'Purchase'; params: { value: number; currency: 'AED' } }
 

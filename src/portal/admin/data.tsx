@@ -29,7 +29,7 @@ const EMPTY: Data = {
 async function fetchAll(): Promise<Data> {
   const [
     leads, profiles, subjects, files, sessions, payments, followUps, assignments, invites, links,
-    tasks, messages, reviews, assignmentFiles, paymentProofs, tutorPayouts, financialEvents, assignmentAlerts, assignmentAuditLogs, exams,
+    reviews, tutorPayouts, exams,
   ] = await Promise.all([
     supabase.from('leads').select('*').order('created_at', { ascending: false }),
     supabase.from('profiles').select('*').order('created_at', { ascending: false }),
@@ -41,34 +41,19 @@ async function fetchAll(): Promise<Data> {
     supabase.from('tutor_students').select('*'),
     supabase.from('staff_invites').select('*').order('created_at', { ascending: false }),
     supabase.from('session_files').select('*'),
-    supabase.from('assignments').select('*, assignment_financials(*)').order('created_at', { ascending: false }),
-    supabase.from('assignment_messages').select('*').order('created_at'),
     supabase.from('message_reviews').select('*'),
-    supabase.from('assignment_files').select('*').order('created_at', { ascending: false }),
-    supabase.from('assignment_payment_proofs').select('*').order('created_at', { ascending: false }),
     supabase.from('tutor_payouts').select('*').order('created_at', { ascending: false }),
-    supabase.from('assignment_financial_events').select('*').order('created_at', { ascending: false }),
-    supabase.from('assignment_alerts').select('*').order('created_at', { ascending: false }),
-    supabase.from('assignment_audit_logs').select('*').order('created_at', { ascending: false }).limit(500),
     supabase.from('exams').select('*').order('exam_date'),
   ])
   return {
     leads: leads.data ?? [], profiles: profiles.data ?? [], subjects: subjects.data ?? [], files: files.data ?? [],
     sessions: sessions.data ?? [], payments: payments.data ?? [], followUps: followUps.data ?? [],
     assignments: assignments.data ?? [], invites: invites.data ?? [], links: links.data ?? [],
-    tasks: (tasks.data ?? []).map((raw) => {
-      const t = raw as Assignment & { assignment_financials?: { tutor_cost_agreed?: number | null; tutor_price_proposed?: number | null; gross_margin?: number | null } | Array<{ tutor_cost_agreed?: number | null; tutor_price_proposed?: number | null; gross_margin?: number | null }> }
-      const fin = Array.isArray(t.assignment_financials) ? t.assignment_financials[0] : t.assignment_financials
-      return {
-        ...t,
-        tutor_cost_agreed: fin?.tutor_cost_agreed ?? t.tutor_cost_agreed ?? null,
-        tutor_price_proposed: fin?.tutor_price_proposed ?? t.tutor_price_proposed ?? null,
-        gross_margin: fin?.gross_margin ?? null,
-      } as Assignment
-    }), messages: messages.data ?? [], reviews: reviews.data ?? [],
-    assignmentFiles: assignmentFiles.data ?? [], paymentProofs: paymentProofs.data ?? [],
-    tutorPayouts: tutorPayouts.data ?? [], financialEvents: financialEvents.data ?? [],
-    assignmentAlerts: assignmentAlerts.data ?? [], assignmentAuditLogs: assignmentAuditLogs.data ?? [],
+    // Axiom has no assignments/capstones: those collections stay empty.
+    tasks: [], messages: [], reviews: reviews.data ?? [],
+    assignmentFiles: [], paymentProofs: [],
+    tutorPayouts: tutorPayouts.data ?? [], financialEvents: [],
+    assignmentAlerts: [], assignmentAuditLogs: [],
     exams: exams.data ?? [],
   }
 }

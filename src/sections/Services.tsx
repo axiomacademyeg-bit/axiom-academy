@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { BookOpen, FileText, Layers, GraduationCap, Target } from 'lucide-react'
+import { BookOpen, GraduationCap, Target } from 'lucide-react'
 import SectionHeading from '../components/SectionHeading'
 import NeonButton from '../components/NeonButton'
 import { type ReactNode } from 'react'
@@ -29,30 +29,6 @@ const SERVICES: Service[] = [
     width: 800,
     height: 533,
     featured: true,
-    accentColor: '#C6F432',
-  },
-  {
-    icon: <FileText size={24} />,
-    title: 'Assignment Help',
-    description:
-      'Expert guidance on coursework, essays, and problem sets. We ensure academic standards, proper citation, and marking-criteria alignment.',
-    tags: ['Coursework', 'Essays', 'Problem Sets', 'Marking Criteria'],
-    photoAvif: '/images/services/assignment.avif',
-    photoWebp: '/images/services/assignment.webp',
-    width: 800,
-    height: 533,
-    accentColor: '#F2F2EC',
-  },
-  {
-    icon: <Layers size={24} />,
-    title: 'Capstone Projects',
-    description:
-      'End-to-end support from proposal to final submission. Strong focus on engineering and business capstone disciplines.',
-    tags: ['Final Year', 'Engineering', 'Business', 'Proposal to Submission'],
-    photoAvif: '/images/services/capstone.avif',
-    photoWebp: '/images/services/capstone.webp',
-    width: 800,
-    height: 796,
     accentColor: '#C6F432',
   },
   {

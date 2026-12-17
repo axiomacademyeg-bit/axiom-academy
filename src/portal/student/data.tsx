@@ -18,19 +18,17 @@ const EMPTY: StudentData = { subjects: [], files: [], sessions: [], payments: []
 
 async function fetchMine(me: string): Promise<StudentData> {
   // RLS already scopes everything to this student; eq() keeps a tutor/admin's own view personal too.
-  const [subjects, files, sessions, payments, links, tasks, messages, exams] = await Promise.all([
+  const [subjects, files, sessions, payments, links, exams] = await Promise.all([
     supabase.from('subjects').select('*').eq('student_id', me).order('created_at'),
     supabase.from('files').select('*').eq('student_id', me).order('uploaded_at', { ascending: false }),
     supabase.from('sessions').select('*').eq('student_id', me).order('starts_at'),
     supabase.from('payments').select('*').eq('student_id', me).order('created_at', { ascending: false }),
     supabase.from('session_files').select('*'),
-    supabase.from('assignments').select('*').eq('student_id', me).order('created_at', { ascending: false }),
-    supabase.from('assignment_messages').select('*').order('created_at'),
     supabase.from('exams').select('*').eq('student_id', me).order('exam_date'),
   ])
   return {
     subjects: subjects.data ?? [], files: files.data ?? [], sessions: sessions.data ?? [], payments: payments.data ?? [],
-    links: links.data ?? [], tasks: tasks.data ?? [], messages: messages.data ?? [], exams: exams.data ?? [],
+    links: links.data ?? [], tasks: [], messages: [], exams: exams.data ?? [],
   }
 }
 

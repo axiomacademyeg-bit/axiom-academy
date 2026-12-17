@@ -2,8 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Bot, Sparkles, Trash2, UserRound, Wrench } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import type { AssistantRule } from '../../lib/database.types'
-import { useCrm, useS } from './data'
-import AssignmentTree from './AssignmentTree'
+import { useS } from './data'
 import { Empty, PageHeader, Pill } from './ui'
 
 type Line = 'academy' | 'tutoring'
@@ -19,27 +18,6 @@ type BrainDetail = {
   brain_logs: Array<{ created_at: string; body: string }>
 }
 type SimResult = { actions: Array<{ tool: string; input: Record<string, unknown>; result: string }>; replies: string[]; error?: string }
-
-/** Pick a request and follow it across student, admin and tutor. */
-function RequestTree() {
-  const { s } = useS()
-  const { data, nameOf } = useCrm()
-  const tasks = [...data.tasks].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
-  const [picked, setPicked] = useState<string | null>(null)
-  const task = tasks.find((t) => t.id === picked) ?? tasks[0]
-  if (!task) return <Empty>{s.treeEmpty}</Empty>
-  return (
-    <>
-      <label className="field" style={{ display: 'block', marginBottom: 12 }}>
-        <span>{s.treePick}</span>
-        <select value={task.id} onChange={(e) => setPicked(e.target.value)} style={{ width: '100%' }}>
-          {tasks.map((t) => <option key={t.id} value={t.id}>{`${t.a_code ?? `A-${1000 + t.ref}`} · ${t.title} · ${nameOf(t.student_id)}`}</option>)}
-        </select>
-      </label>
-      <AssignmentTree key={task.id} a={task} code={task.a_code ?? `A-${1000 + task.ref}`} />
-    </>
-  )
-}
 
 function BrainTrainer({ onRuleSaved }: { onRuleSaved: () => void }) {
   const { s, fmtDate } = useS()
@@ -148,13 +126,10 @@ function BrainTrainer({ onRuleSaved }: { onRuleSaved: () => void }) {
           </select>
         </label>
 
-        {detail && (detail.sessions.length > 0 || detail.assignments.length > 0) && (
+        {detail && detail.sessions.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
             {detail.sessions.map((ss) => (
               <Pill key={ss.code} value="scheduled" label={`${ss.code} · ${ss.subject ?? 'Session'} (${ss.schedule_state})`} />
-            ))}
-            {detail.assignments.map((aa) => (
-              <Pill key={aa.code} value="pending" label={`${aa.code} · ${aa.title} (${aa.stage}${aa.price ? ` · ${aa.price}` : ''})`} />
             ))}
           </div>
         )}
@@ -354,7 +329,7 @@ export default function Chats() {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [pauseMin, setPauseMin] = useState(120)
-  const [view, setView] = useState<'tree' | 'brain' | 'rules' | 'modes'>('brain')
+  const [view, setView] = useState<'brain' | 'rules' | 'modes'>('brain')
   const [ruleRefresh, setRuleRefresh] = useState(0)
 
   const load = useCallback(async () => {
@@ -393,12 +368,10 @@ export default function Chats() {
       <div className="seg" style={{ marginBottom: 14 }}>
         <button type="button" className={view === 'brain' ? 'on' : ''} onClick={() => setView('brain')}>{s.tabBrain}</button>
         <button type="button" className={view === 'rules' ? 'on' : ''} onClick={() => setView('rules')}>{s.tabRules}</button>
-        <button type="button" className={view === 'tree' ? 'on' : ''} onClick={() => setView('tree')}>{s.tabTree}</button>
         <button type="button" className={view === 'modes' ? 'on' : ''} onClick={() => setView('modes')}>{s.chatsModes}</button>
       </div>
       {view === 'brain' && <BrainTrainer onRuleSaved={() => { setRuleRefresh((k) => k + 1); setView('rules') }} />}
       {view === 'rules' && <LearnedRulesList refreshKey={ruleRefresh} />}
-      {view === 'tree' && <RequestTree />}
       {view === 'modes' && rows && rows.length === 0 && <Empty>—</Empty>}
       {view === 'modes' && rows && rows.length > 0 && (
         <div className="table-wrap">

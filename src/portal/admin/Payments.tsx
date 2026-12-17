@@ -395,7 +395,7 @@ function ZiinaLinkDrawer({
           <input
             required
             dir="auto"
-            placeholder="e.g. Standard Assignment (500 AED)"
+            placeholder="e.g. 4-session pack (2,000 EGP)"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
           />

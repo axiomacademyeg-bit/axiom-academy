@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, CalendarCheck, Check, ChevronRight, FileText, GraduationCap, MessageCircle, Target } from 'lucide-react'
+import { ArrowLeft, BookOpen, CalendarCheck, Check, ChevronRight, GraduationCap, MessageCircle, Target } from 'lucide-react'
 import Background from '../components/Background'
 import NeonButton from '../components/NeonButton'
 import { CONTENT } from '../content'
@@ -50,13 +50,11 @@ export default function SubjectPage({ slug, locale = 'en' }: { slug: string; loc
   const highlights = isAr
     ? [
         { icon: <BookOpen size={20} />, title: 'حصص مباشرة فردية (1-on-1)', body: 'شرح مخصص لمنهج جامعتك خطوة بخطوة مع متخصصين يتحدثون العربية والإنجليزية.' },
-        { icon: <FileText size={20} />, title: 'مساعدة في الواجبات والمشاريع', body: 'توجيه أكاديمي منهجي في التقارير، المشاريع الفصلية، ومشاريع التخرج والماجستير.' },
         { icon: <Target size={20} />, title: 'مراجعة الاختبارات وحل التجميعات', body: 'خطط مراجعة منظمة وتدريب عملي على أسئلة السنوات السابقة (Past Papers).' },
         { icon: <GraduationCap size={20} />, title: 'تسجيل وملخص مكتوب بعد كل حصة', body: 'تحصل بعد كل جلسة على تسجيل الفيديو الكامل وملخص مكتوب للملاحظات.' },
       ]
     : [
         { icon: <BookOpen size={20} />, title: '1-on-1 Live Sessions', body: 'Bespoke live tutorials built around your exact university module and lecture slides.' },
-        { icon: <FileText size={20} />, title: 'Coursework & Capstone Guidance', body: 'Structured academic mentorship for problem sets, lab reports, dissertations, and final-year projects.' },
         { icon: <Target size={20} />, title: 'Past-Paper Exam Preparation', body: 'Targeted exam walkthroughs, timed mock practice, and marking-criteria alignment.' },
         { icon: <GraduationCap size={20} />, title: 'Recording & Written Notes Included', body: 'Every class includes the full session recording and structured written notes for revision.' },
       ]

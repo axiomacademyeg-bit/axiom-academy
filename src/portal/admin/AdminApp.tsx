@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BarChart3, CalendarDays, ClipboardList, MessagesSquare, CreditCard, ExternalLink, Globe, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, Target, Users, UserCog } from 'lucide-react'
+import { BarChart3, CalendarDays, MessagesSquare, CreditCard, ExternalLink, Globe, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, Target, Users, UserCog } from 'lucide-react'
 import { Link, usePath } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
 import Guard from '../Guard'
@@ -11,7 +11,6 @@ import Leads from './Leads'
 import FormLeads, { FormLeadAlerts } from './FormLeads'
 import Students from './Students'
 import Sessions from './Sessions'
-import Assignments from './Assignments'
 import Payments from './Payments'
 import FollowUps from './FollowUps'
 import Team from './Team'
@@ -29,7 +28,6 @@ const NAV = [
   { href: '/admin/form-leads', key: 'formLeadsNav', icon: Megaphone, Page: FormLeads },
   { href: '/admin/students', key: 'students', icon: Users, Page: Students },
   { href: '/admin/sessions', key: 'sessions', icon: CalendarDays, Page: Sessions },
-  { href: '/admin/assignments', key: 'assignmentsNav', icon: ClipboardList, Page: Assignments },
   { href: '/admin/payments', key: 'payments', icon: CreditCard, Page: Payments },
   { href: '/admin/follow-ups', key: 'followUps', icon: ListChecks, Page: FollowUps },
   { href: '/admin/chats', key: 'chats', icon: MessagesSquare, Page: Chats },
@@ -65,8 +63,7 @@ function Layout() {
   const [now] = useState(() => Date.now())
   const overdue = data.followUps.filter((f) => !f.done && new Date(f.due_at).getTime() < now).length
   const requests = data.sessions.filter((x) => x.status === 'requested').length
-  const tasksWaiting = data.tasks.filter((x) => x.status === 'requested').length + data.messages.filter((m) => m.moderation === 'held').length
-  const badges: Partial<Record<string, number>> = { leads: newLeads, followUps: overdue, sessions: requests, assignmentsNav: tasksWaiting }
+  const badges: Partial<Record<string, number>> = { leads: newLeads, followUps: overdue, sessions: requests }
 
   const name = profile?.full_name || profile?.email || ''
 

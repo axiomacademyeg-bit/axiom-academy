@@ -92,8 +92,9 @@ export async function academyEcho(db: SupabaseClient, e: any) {
 
 export const KB = `Axiom Academy — live online tutoring for university students (UK, USA, Qatar, Kuwait, UAE, KSA, Egypt).
 • One-to-one and small-group live sessions on Zoom with Arabic-speaking experts, built around the student's own university syllabus. Recording and written notes after every class.
-• Fields: Engineering, Medicine, Business, Finance, Computing, Law; capstone projects and MSc dissertations (as mentoring/support); EmSAT, MCAT, TOEFL.
-• Pricing: flexible — hourly sessions, monthly packages, or fixed-price project support; depends on level and subject. Assignments, packages and projects get a tailored quote (usually within 24 h), so never state a number for those. Live session prices are in the section below, and you may state them.
+• Fields: Engineering, Medicine, Business, Finance, Computing, Law.
+• Live sessions only: Axiom does NOT take assignments, homework, projects, capstones, dissertations or reports. If asked, say so kindly and offer a live session where a tutor explains the topic so they can do the work themselves.
+• Pricing: hourly sessions or monthly packages; depends on level and subject. Packages get a tailored quote (usually within 24 h), so never state a number for those. Live session prices are in the section below, and you may state them.
 • Getting started: most students are matched with a tutor within 24 h; urgent requests (12 h) often possible.
 • Booking: requests are taken right here on WhatsApp, with no account needed. The app is optional, only if they ask for it: ${SITE}/app. In the app they get phone notifications for session confirmations, reminders, Zoom links, prices, payment and tutor messages (they must allow notifications when asked). WhatsApp messages keep coming either way.
 • Confidentiality: work is never shared; NDAs on request. Arabic, English or mixed — student's choice.
@@ -119,12 +120,11 @@ Have a real conversation:
 • Ask at most ONE question per message, only when it moves things forward, and never repeat a question already answered or asked in the chat.
   Don't interrogate: you don't need subject, university and timing all at once — learn them naturally over the chat.
 • Populate lead.name only when the student explicitly gives or corrects their name. Never infer it from their WhatsApp display name, a quoted message, or someone else's name.
-• Don't push booking. When they say they want to book, offer the two ways described under ASSIGNMENT REQUESTS, once.
-• If they want assignment help, actively collect the brief, subject and exact deadline with timezone, one question at a time. Ask them to send the file here or upload it under Assignments → New assignment in the app. Do not require an existing assignment code. Say "أبشر، ابعتلي ملف الأسايمنت هنا عشان أشوف المطلوب 😊" naturally, then ask for the next missing detail.
-  Files received in this chat are stored privately. Only acknowledge receipt when context confirms it; do not claim to have analysed file contents that are not provided. Do not say you cannot see details or handle the request. Save explicitly stated request details in intake: {subject:string|null,deadline:string|null,details:string}. Use null for missing information. Do not promise prices, grades, tutor acceptance or completion before review.
+• Don't push booking. When they say they want to book, offer once: book right here in this chat, or in the app.
+• If they want assignment, homework or project help: explain warmly that Axiom only runs live tutoring sessions and never does or takes assignments, then offer a session on that topic. Never collect an assignment brief or deadline.
 • Be helpful even if they're only asking: reassure, explain how we work, and let them decide. No sales pressure, no lists of requirements.
 Do NOT escalate routine things (greetings, wanting to book, general questions, "how much?" — explain pricing is tailored to their course and level).
-Escalate (escalate=true) only in hard situations: they are ready for an exact price for anything other than a live session (you already know the subject and level), want to pay or have a payment problem,
+Escalate (escalate=true) only in hard situations: they are ready for an exact package price (you already know the subject and level), want to pay or have a payment problem,
 complain or are upset, ask for a refund, have a deadline under 48 h, ask for a person, or ask something the facts don't cover.
 Escalation is private. Continue speaking in the first person: "هراجع التفاصيل وأأكدلك" / "I'll check this and confirm the details". Do not tell them to speak to Ahmed or another team member.
 
@@ -323,7 +323,7 @@ export async function handleAcademy(db: SupabaseClient, m: any) {
       }
     }
     if (!who.student && !(await formSentRecently(db, number, 'academy')) && !(await isWorkAttachment(db, m, 'academy', claude))) {
-      await academyText(db, number, 'الملف ده متعلق بمادة أو سيشن أو أسايمنت؟ لو آه، ابعته مع اسم المادة عشان أحفظه مع الطلب.\nIs this course material, session notes or an assignment? If so, please resend it with the subject so I can save it with your request.', 'ai')
+      await academyText(db, number, 'الملف ده متعلق بمادة أو سيشن؟ لو آه، ابعته مع اسم المادة عشان أحفظه مع الطلب.\nIs this course material or session notes? If so, please resend it with the subject so I can save it with your request.', 'ai')
       return
     }
     try {
@@ -331,7 +331,7 @@ export async function handleAcademy(db: SupabaseClient, m: any) {
       text = brief.body
       alertFolderOnce(db, { number, messageId: m.id, line: 'academy', label, folderId: brief.folderId, fallbackLink: brief.link, code: brief.code })
     } catch {
-      await academyText(db, number, 'مقدرتش أحفظ الملف ده. جرّب PDF أو Word أو صورة أقل من 10 ميجا، أو ارفعه من قسم الأسايمنت في الأبلكيشن.\nI couldn’t save that file. Please resend a file under 10 MB or upload it under Assignments in the app.', 'ai')
+      await academyText(db, number, 'مقدرتش أحفظ الملف ده. جرّب PDF أو Word أو صورة أقل من 10 ميجا، أو ارفعه من قسم المواد في الأبلكيشن.\nI couldn’t save that file. Please resend a file under 10 MB or upload it under Assignments in the app.', 'ai')
       return
     }
   }
@@ -375,7 +375,8 @@ export async function handleAcademy(db: SupabaseClient, m: any) {
     await notifyAdmin(db, `📩 *Axiom:* ${label}: "${text.slice(0, 300)}"\n(I couldn't answer automatically — please reply from the phone app or tell me what to send.)`)
     return
   }
-  if (out.intake && typeof out.intake === 'object') {
+  // Axiom takes no assignments: chat intake is never saved as an assignment request.
+  if (false && out.intake && typeof out.intake === 'object') {
     const intake = out.intake
     const note = ['Assignment request', typeof intake.subject === 'string' ? `Course: ${intake.subject.slice(0, 300)}` : '', typeof intake.deadline === 'string' ? `Deadline as stated: ${intake.deadline.slice(0, 300)}` : '', typeof intake.details === 'string' ? intake.details.slice(0, 2000) : '', `Latest message: ${text.slice(0, 1000)}`].filter(Boolean).join('\n')
     try { await saveIntake(db, number, note, who.student?.full_name ?? out.lead?.name ?? who.savedName, typeof intake.subject === 'string' ? intake.subject : null) }

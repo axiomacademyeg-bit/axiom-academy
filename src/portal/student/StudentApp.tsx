@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { CalendarPlus, CalendarDays, ClipboardList, CreditCard, ExternalLink, FolderOpen, Globe, Home as HomeIcon, LogOut, Menu, UserRound } from 'lucide-react'
+import { CalendarPlus, CalendarDays, CreditCard, ExternalLink, FolderOpen, Globe, Home as HomeIcon, LogOut, Menu, UserRound } from 'lucide-react'
 import { Link, usePath } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
-import { Capacitor } from '@capacitor/core'
 import { isNative } from '../../lib/native'
 import Guard from '../Guard'
 import { LogoMark } from '../Shell'
@@ -12,7 +11,6 @@ import Home from './Home'
 import Book from './Book'
 import Sessions from './Sessions'
 import Materials from './Materials'
-import Assignments from './Assignments'
 import Payments from './Payments'
 import ProfilePage from './Profile'
 import '../admin/crm.css'
@@ -25,15 +23,12 @@ const NAV = [
   { href: '/dashboard', key: 'home', icon: HomeIcon, Page: Home },
   { href: '/dashboard/book', key: 'book', icon: CalendarPlus, Page: Book },
   { href: '/dashboard/sessions', key: 'sessions', icon: CalendarDays, Page: Sessions },
-  { href: '/dashboard/assignments', key: 'assignments', icon: ClipboardList, Page: Assignments },
   { href: '/dashboard/materials', key: 'materials', icon: FolderOpen, Page: Materials },
   { href: '/dashboard/payments', key: 'payments', icon: CreditCard, Page: Payments },
   { href: '/dashboard/profile', key: 'profile', icon: UserRound, Page: ProfilePage },
 ] as const
 
-// The iOS app offers live sessions only: assignments are requested and paid on the website or WhatsApp (App Store rule 3.1.1).
-const IOS_APP = isNative && Capacitor.getPlatform() === 'ios'
-const VISIBLE_NAV = IOS_APP ? NAV.filter((n) => n.key !== 'assignments') : NAV
+const VISIBLE_NAV = NAV
 
 export default function StudentApp() {
   const { lang } = useT()
@@ -58,10 +53,6 @@ function Layout() {
   const current = VISIBLE_NAV.find((n) => n.href !== '/dashboard' && path.startsWith(n.href)) ?? VISIBLE_NAV[0]
   const Page = current.Page
   const pending = data.sessions.filter((x) => x.status === 'requested').length
-  // Open assignments whose last message is from the tutor or the team: waiting for the student.
-  const unread = data.tasks.filter((a) => ['assigned', 'in_progress'].includes(a.status)
-    && data.messages.filter((m) => m.assignment_id === a.id).at(-1)?.sender !== 'student'
-    && data.messages.some((m) => m.assignment_id === a.id)).length
 
   return (
     <div className={`crm-layout ${menuOpen ? 'menu-open' : ''}`}>
@@ -80,7 +71,6 @@ function Layout() {
               <Icon size={18} aria-hidden />
               <span>{s[key]}</span>
               {key === 'sessions' && pending > 0 && <em>{pending}</em>}
-              {key === 'assignments' && unread > 0 && <em>{unread}</em>}
             </Link>
           ))}
         </nav>

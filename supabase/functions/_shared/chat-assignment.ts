@@ -72,8 +72,10 @@ export function readyIntake(intake: Row | null | undefined, now = Date.now()): R
   const subject = str(intake.subject) || null
   const details = str(intake.details)
   const title = str(intake.title) || subject || ''
-  const kind = intake.kind === 'session' ? 'session' : 'assignment'
-  if (!title || (kind === 'assignment' && !details)) return null
+  // Axiom runs live sessions only: anything that is not a session request is never created.
+  if (intake.kind !== 'session') return null
+  const kind = 'session' as const
+  if (!title) return null
   const asked = Number(intake.duration_minutes)
   const minutes = Number.isFinite(asked) && asked >= 30 && asked <= 240 ? Math.round(asked) : 60
   return { kind, title: title.slice(0, 200), details: details.slice(0, 4000), dueIso: new Date(due).toISOString(), subject, minutes, timezone: str(intake.timezone) || null }

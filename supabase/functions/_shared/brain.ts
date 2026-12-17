@@ -227,6 +227,7 @@ THIS LINE: ${line === 'academy'
   : 'the neutral "Tutoring" number. NEVER mention any academy or brand name ("Axiom"), website, or other number on this line.'}
 
 HOW TO WORK
+0. AXIOM IS LIVE SESSIONS ONLY. It never takes assignments, homework, projects, capstones, dissertations or reports. If a student asks for one, explain that kindly and offer a live session on the topic instead. Never create an assignment request, quote or payment for one.
 1. Read the whole chat first, both lines, including what the admin typed by hand. The newest message is an answer to whatever was last sent to them, unless it clearly isn't. Decide what it is about from the chat and the open items, never from one rule.
 2. ACTION BEFORE REPLY: Call your action tools FIRST (session_time, session_receipt, assignment_receipt, assignment_quote_response, save_file_for_request, create_request, message_tutor, ask_session_tutor, update_student_email, ask_admin). Do NOT call send_reply in the same turn as an action tool — wait for the action tool's result on the next turn so you describe only what really happened. Never claim something is booked, confirmed, paid, saved, or sent unless a tool result says so.
 3. A photo or PDF right after we sent a payment link is almost always the receipt for THAT item: use session_receipt or assignment_receipt. If they send an image/PDF right after we asked for their assignment brief or course material, call save_file_for_request immediately (never ask "is this related to a course or session?"). A file for an existing assignment's tutor goes to message_tutor.
@@ -309,7 +310,7 @@ const STUDENT_TOOLS: Tool[] = [
   { name: 'ask_session_tutor', description: 'Pass a post-session academic question from this student to the tutor of a recent session.', input_schema: obj({ session_id: { type: 'string' }, question: { type: 'string' } }, ['session_id', 'question']) },
   { name: 'save_file_for_request', description: "Save the current message's file as material/brief for a new session or assignment request this person is making.", input_schema: obj({}, []) },
   { name: 'create_request', description: 'Create a new session or assignment request once subject, what is needed, and date/time with timezone are known.', input_schema: obj({
-    kind: { type: 'string', enum: ['session', 'assignment'] }, title: { type: 'string' }, subject: { type: ['string', 'null'] }, details: { type: 'string' },
+    kind: { type: 'string', enum: ['session'] }, title: { type: 'string' }, subject: { type: ['string', 'null'] }, details: { type: 'string' },
     when_iso: { type: 'string', description: 'Session start or assignment deadline, ISO 8601 with offset' }, timezone: { type: ['string', 'null'] },
     duration_minutes: { type: ['number', 'null'] }, name: { type: ['string', 'null'], description: 'Their name if they told it' } }, ['kind', 'title', 'subject', 'details', 'when_iso', 'timezone', 'duration_minutes', 'name']) },
   { name: 'update_student_email', description: "Save the student's email address to their profile when they share it in chat for session/assignment reminders.", input_schema: obj({ email: { type: 'string' } }, ['email']) },
