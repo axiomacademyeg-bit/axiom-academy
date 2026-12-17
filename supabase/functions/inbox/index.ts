@@ -1,5 +1,5 @@
 // Unified inbox for the CRM (Migration 81): WhatsApp, Messenger and Instagram in one list. Admin only.
-// POST {action:'list'}                         → threads, newest first, with unread counts
+// POST {action:'list'}                         → threads, newest first, with unread counts (also pulls Messenger/Instagram from the Page, ≤ every 15 s)
 // POST {action:'thread', channel, id}          → last 200 messages, marks the chat read
 // POST {action:'send', channel, id, text}      → sends as staff; WhatsApp also hands the chat to a person for 2h
 // POST {action:'media', channel, id, message}  → short signed link to a message's voice note / photo / file
@@ -9,7 +9,7 @@ import { academyPhoneId } from '../_shared/academy.ts'
 import { staffMessage } from '../_shared/chat-mode.ts'
 import { GRAPH, waPost } from '../_shared/relay.ts'
 import { downloadMedia } from '../_shared/voice.ts'
-import { sendSocial, type SocialChannel } from '../_shared/social-inbox.ts'
+import { sendSocial, syncSocial, type SocialChannel } from '../_shared/social-inbox.ts'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }
@@ -164,7 +164,7 @@ Deno.serve(async (req) => {
   if (me?.role !== 'admin') return json({ error: 'forbidden' }, 403)
   try {
     const body = await req.json().catch(() => ({}))
-    if (body.action === 'list') return json({ threads: await list(db) })
+    if (body.action === 'list') { await syncSocial(db).catch(e => console.error('syncSocial', e)); return json({ threads: await list(db) }) }
     const channel = body.channel as Channel
     const id = typeof body.id === 'string' ? body.id.trim() : ''
     if (!CHANNELS.includes(channel) || !id) return json({ error: 'bad_request' }, 400)
