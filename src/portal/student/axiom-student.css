@@ -40,7 +40,7 @@
 .ink-btn.solid { background: #C6F432 !important; color: #1C1C1C !important; border-color: #C6F432 !important; box-shadow: none !important; }
 .ink-btn.solid:hover { background: #F2F2EC !important; border-color: #F2F2EC !important; }
 .ink-link { color: #C6F432 !important; font-family: 'Chakra Petch', monospace; }
-.ink-link.danger, .ink-btn.danger { color: #F07A8E !important; }
+.ink-link.danger, .ink-btn.danger { color: #F0C062 !important; }
 
 /* Tabs */
 .ledger-tabs { border-color: #333331 !important; }
@@ -98,7 +98,7 @@
   padding: 3px 10px !important; font: 600 11px/1.4 'Chakra Petch', monospace !important; letter-spacing: .12em; text-transform: uppercase; background: color-mix(in srgb, currentColor 10%, transparent); }
 .ink-scheduled { color: #C6F432 !important; }
 .ink-requested, .ink-pending { color: #F0C062 !important; }
-.ink-cancelled, .ink-no_show, .ink-refunded, .ink-failed { color: #F07A8E !important; }
+.ink-cancelled, .ink-no_show, .ink-refunded, .ink-failed { color: #F0C062 !important; }
 
 /* Booking flow */
 .crm.student .stepper .dot { border-radius: 2px !important; }

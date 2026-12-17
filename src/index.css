@@ -122,7 +122,7 @@ body {
 /* ── Drifting light behind the glass ─────────────────────── */
 .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.5; will-change: transform; }
 .blob-a { width: 46vw; height: 46vw; background: #3A3A38; top: -10vw; left: -8vw; animation: drift-a 26s ease-in-out infinite alternate; }
-.blob-b { width: 38vw; height: 38vw; background: #C2415F; top: 30vh; right: -10vw; animation: drift-b 32s ease-in-out infinite alternate; }
+.blob-b { width: 38vw; height: 38vw; background: #C6F432; top: 30vh; right: -10vw; animation: drift-b 32s ease-in-out infinite alternate; }
 .blob-c { width: 30vw; height: 30vw; background: #E0A458; bottom: -8vw; left: 30vw; opacity: 0.3; animation: drift-c 38s ease-in-out infinite alternate; }
 @keyframes drift-a { to { transform: translate(18vw, 22vh) scale(1.15); } }
 @keyframes drift-b { to { transform: translate(-22vw, 30vh) scale(0.9); } }

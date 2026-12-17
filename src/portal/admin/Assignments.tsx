@@ -287,10 +287,10 @@ export default function Assignments() {
           <div
             className="stat-box"
             onClick={() => setSavedView('disputes')}
-            style={{ cursor: 'pointer', padding: 10, borderRadius: 8, background: kpis.exceptions > 0 ? 'rgba(194,54,79,.12)' : 'var(--surface-2, #232322)', border: '1px solid var(--border, #333331)' }}
+            style={{ cursor: 'pointer', padding: 10, borderRadius: 8, background: kpis.exceptions > 0 ? 'rgba(240,192,98,.12)' : 'var(--surface-2, #232322)', border: '1px solid var(--border, #333331)' }}
           >
             <small className="muted">{s.kpiExceptions}</small>
-            <div style={{ fontSize: 22, fontWeight: 700, color: kpis.exceptions > 0 ? '#dc2626' : undefined }}>{kpis.exceptions}</div>
+            <div style={{ fontSize: 22, fontWeight: 700, color: kpis.exceptions > 0 ? '#F0C062' : undefined }}>{kpis.exceptions}</div>
           </div>
         </div>
 
@@ -423,7 +423,7 @@ export default function Assignments() {
                       <td>
                         <b>{code}</b>
                         {a.exception_state && a.exception_state !== 'NONE' && (
-                          <span className="tag" style={{ background: 'rgba(194,54,79,.16)', color: '#F3A6B5', marginInlineStart: 4 }}>{a.exception_state}</span>
+                          <span className="tag" style={{ background: 'rgba(240,192,98,.16)', color: '#F3A6B5', marginInlineStart: 4 }}>{a.exception_state}</span>
                         )}
                       </td>
                       <td>
@@ -437,7 +437,7 @@ export default function Assignments() {
                         <span
                           className="tag"
                           style={{
-                            background: pay === 'VERIFIED' ? 'rgba(47,163,107,.14)' : pay === 'PROOF_SUBMITTED' ? 'rgba(74,144,217,.18)' : pay === 'PROOF_REJECTED' ? 'rgba(194,54,79,.16)' : undefined,
+                            background: pay === 'VERIFIED' ? 'rgba(47,163,107,.14)' : pay === 'PROOF_SUBMITTED' ? 'rgba(74,144,217,.18)' : pay === 'PROOF_REJECTED' ? 'rgba(240,192,98,.16)' : undefined,
                             color: pay === 'VERIFIED' ? '#8FE3B0' : pay === 'PROOF_SUBMITTED' ? '#1e40af' : pay === 'PROOF_REJECTED' ? '#F3A6B5' : undefined,
                           }}
                         >
@@ -516,7 +516,7 @@ function AlertRow({ alert, onOpenAssignment }: { alert: AssignmentAlert; onOpenA
     reload()
   }
 
-  const tierColor = alert.severity === 'CRITICAL' ? '#dc2626' : alert.severity === 'HIGH' ? '#d97706' : '#2563eb'
+  const tierColor = alert.severity === 'CRITICAL' ? '#F0C062' : alert.severity === 'HIGH' ? '#d97706' : '#2563eb'
   const msgText = String(alert.payload?.message ?? alert.payload?.reason ?? alert.alert_type)
 
   return (
@@ -1003,7 +1003,7 @@ function AssignmentWorkspaceDrawer({
           <section className="wa-flow" style={{ marginBottom: 14 }}>
             <h3><ShieldCheck size={16} /> {s.proofsSection}</h3>
             {hasDuplicateProof && (
-              <div className="panel" style={{ background: 'rgba(194,54,79,.12)', border: '2px solid #dc2626', color: '#F3A6B5', padding: 10, marginBottom: 10, fontWeight: 700 }}>
+              <div className="panel" style={{ background: 'rgba(240,192,98,.12)', border: '2px solid #F0C062', color: '#F3A6B5', padding: 10, marginBottom: 10, fontWeight: 700 }}>
                 <AlertTriangle size={16} /> {s.duplicateHashAlert}
               </div>
             )}

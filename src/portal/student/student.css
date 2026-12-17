@@ -1,5 +1,5 @@
 /* Student portal — layered on crm.css (same tokens), warmer and more visual. */
-.crm.student .sidebar { background-image: radial-gradient(120% 60% at 0% 0%, rgba(147, 181, 30, 0.32), transparent 60%), radial-gradient(90% 40% at 100% 100%, rgba(194, 65, 95, 0.25), transparent 60%); }
+.crm.student .sidebar { background-image: radial-gradient(120% 60% at 0% 0%, rgba(147, 181, 30, 0.32), transparent 60%), radial-gradient(90% 40% at 100% 100%, rgba(198,244,50, 0.25), transparent 60%); }
 .side-cta {
   display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 4px 12px; height: 42px; border-radius: 12px;
   background: linear-gradient(135deg, #3A3A38, #239AAD); color: #fff; font-weight: 700; text-decoration: none;
@@ -158,10 +158,10 @@
 .choice-wrap { position: relative; display: grid; }
 .choice-del { all: unset; position: absolute; bottom: 10px; inset-inline-end: 10px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .15s, background .15s; }
 .choice-wrap:hover .choice-del, .choice-del:focus-visible { opacity: 1; }
-.choice-del:hover { background: rgba(194,54,79,.14); color: #F07A8E; }
+.choice-del:hover { background: rgba(240,192,98,.14); color: #F0C062; }
 @media (hover: none) { .choice-del { opacity: 1; } }
-.choice-confirm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; padding: 8px; border-radius: 12px; background: rgba(255,255,255,.96); border: 1.5px solid rgba(194,54,79,.4); font-size: var(--fs-sm); font-weight: 600; text-align: center; }
-.confirm-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 10px; border-radius: 10px; background: rgba(194,54,79,.12); border: 1px solid rgba(194,54,79,.4); font-size: var(--fs-sm); font-weight: 600; }
+.choice-confirm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; padding: 8px; border-radius: 12px; background: rgba(255,255,255,.96); border: 1.5px solid rgba(240,192,98,.4); font-size: var(--fs-sm); font-weight: 600; text-align: center; }
+.confirm-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 10px; border-radius: 10px; background: rgba(240,192,98,.12); border: 1px solid rgba(240,192,98,.4); font-size: var(--fs-sm); font-weight: 600; }
 .confirm-bar span { flex: 1; min-width: 160px; }
 
 .tz-note { margin-top: 12px; padding: 8px 12px; border-radius: 10px; background: var(--teal-soft); color: #C6F432; font-size: var(--fs-sm); width: fit-content; }
@@ -177,7 +177,7 @@
 .exact-time { display: inline-flex; align-items: center; gap: 10px; margin-top: 12px; font-size: var(--fs-sm); font-weight: 700; color: var(--ink-2); }
 .exact-time input { width: 140px !important; }
 .chosen { margin-top: 16px; font-weight: 800; color: #5FD39A; }
-.chosen.bad { color: #F07A8E; }
+.chosen.bad { color: #F0C062; }
 
 /* ── Notebook background (brand motif from the website) ── */
 .crm.student { background: #1C1C1C; }

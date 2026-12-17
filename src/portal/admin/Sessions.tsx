@@ -322,7 +322,7 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
         )}
       </div>
       {session.lifecycle_state === 'OFFER_EXPIRED' && (
-        <div className="request-box" style={{ borderColor: '#DC2626', background: '#FEF2F2' }}>
+        <div className="request-box" style={{ borderColor: '#F0C062', background: '#FEF2F2' }}>
           <b style={{ color: '#991B1B' }}>🚨 {s.offerExpiredAlert}</b>
         </div>
       )}
