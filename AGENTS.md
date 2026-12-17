@@ -86,3 +86,5 @@ Axiom is a fully independent business. The code, data, accounts, assets and copy
 - 2026-12-17: Inbox AI/human button was inverted (sent takeover when labelled "Let the AI reply"); fixed to setAi(humanActive). AI back also stops the 90 s viewing hold for that chat until staff sends a message.
 
 - 2026-12-17: Outbound reviewer held every AI reply on the Axiom number ("names the academy to an unverified number") because WHATSAPP_PHONE_ID == academy_phone_id made it think the line was tutoring. outbound-review.ts now treats the academy_phone_id as the academy line. All WhatsApp-sending functions redeployed.
+
+- 2026-12-17: Removed the reviewer rules that hid the academy name from tutors / unverified numbers (sister-academy rule; Axiom tutors know the brand). Price separation and contact-detail rules stay.

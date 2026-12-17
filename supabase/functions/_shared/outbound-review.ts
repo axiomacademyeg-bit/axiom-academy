@@ -10,7 +10,6 @@ export type Facts = { role: Role; line: Line; otherPhones: string[]; tutorCosts:
 
 /** What a tutor earns per hour of live session. Students must never see it. */
 export const TUTOR_SESSION_RATE_EGP = 600
-const ACADEMY = /axiom|أكسيوم|اكسيوم/i
 const FOREIGN = 'AED|SAR|QAR|KWD|OMR|BHD|USD|درهم|ريال|دينار|دولار'
 const FOREIGN_MONEY = new RegExp(`\\d\\s*(?:${FOREIGN})|(?:${FOREIGN})\\s*\\d`, 'i')
 const EGP_AMOUNT = /(\d[\d,.]*)\s*(?:EGP|جنيه|ج\.م)|(?:EGP|جنيه)\s*(\d[\d,.]*)/gi
@@ -23,11 +22,9 @@ export function ruleCheck(text: string, f: Facts): string | null {
     if (f.otherPhones.some((p) => p.length >= 8 && d.includes(p))) return f.role === 'tutor' ? "contains a student's phone number" : "contains a tutor's phone number"
   }
   if (f.role === 'tutor') {
-    if (ACADEMY.test(t)) return 'names the academy to a tutor'
     if (FOREIGN_MONEY.test(t)) return 'shows a non-EGP amount (student price) to a tutor'
     return null
   }
-  if (f.role === 'unknown' && f.line === 'tutoring' && ACADEMY.test(t)) return 'names the academy to an unverified number'
   for (const m of t.matchAll(EGP_AMOUNT)) {
     const amount = Number((m[1] ?? m[2]).replace(/,/g, ''))
     if (f.tutorCosts.includes(amount) || amount === TUTOR_SESSION_RATE_EGP) return "shows the tutor's cost to a student"
@@ -48,7 +45,6 @@ Rules:
 - A tutor's own pay is in EGP only. Students pay in any currency (AED, SAR, QAR, KWD, USD and others).
 - This sender is the agency, so it may discuss price with a student or a tutor: stating a price, asking what suits them, negotiating, persuading. A message to a student about their price never involves the tutor, even if it does not say so.
 - Tutor and student must never get each other's contact details, or be told to deal directly or outside the agency.
-- A tutor must never see the agency's name.
 - No insults, personal matters, or meaningless or broken text such as unfilled placeholders.
 - Never promise a grade or a result.
 Always fine: a student's own price and payment link, receipts and payment confirmations, a tutor's own EGP pay and requests for it, Zoom and Google Drive links, session times and reminders, academic questions and answers, assignment summaries, greetings, and asking which service someone wants.
