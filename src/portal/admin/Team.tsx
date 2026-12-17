@@ -177,6 +177,6 @@ function WaLink({ p }: { p: Profile }) {
   }).eq('id', p.id))
   if (p.wa_user_id && !fresh) return <span className="tag" title={s.waLinkedHint}>✓ {s.waLinked}</span>
   return fresh
-    ? <span className="wa-code" dir="ltr">{s.waSend} <b>LINK {p.wa_link_code}</b> → +20 127 212 2235</span>
+    ? <a className="wa-code" dir="ltr" href={`https://wa.me/201100359496?text=${encodeURIComponent('LINK ' + p.wa_link_code)}`} target="_blank" rel="noreferrer">{s.waSend} <b>LINK {p.wa_link_code}</b> → +20 110 035 9496</a>
     : <button className="btn sm" disabled={!p.phone} title={p.phone ? s.waLinkHint : s.noPhone} onClick={make}>{s.waLink}</button>
 }
