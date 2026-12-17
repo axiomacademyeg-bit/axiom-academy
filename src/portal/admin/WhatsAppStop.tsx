@@ -69,23 +69,23 @@ export default function WhatsAppStop() {
       <span className="wa-core">{busy ? <LoaderCircle size={18} className="assistant-spin" aria-hidden /> : <Power size={18} aria-hidden />}</span>
       <span className="wa-switch-label">{live ? 'LIVE' : paused === true ? 'OFF' : '…'}</span>
     </button>
-    {open && <section className={`wa-pop whatsapp-stop ${busy ? 'whatsapp-stop-busy' : confirmedAt ? 'whatsapp-stop-confirmed' : ''}`} aria-busy={busy} aria-label={s.waControlTitle}>
-      <div className="whatsapp-stop-copy">
-        <b><ShieldCheck size={17} aria-hidden />{s.waControlTitle}</b>
-        <span role="status">{busy ? (action === 'pause' ? s.waStopping : s.waStarting) : paused === true ? s.waRepliesPaused : paused === false ? s.waRepliesActive : s.waRepliesUnknown}</span>
+    {open && <section className={`wa-pop ${busy ? 'is-busy' : ''}`} aria-busy={busy} aria-label={s.waControlTitle}>
+      <div className="wa-pop-copy">
+        <div className="wa-pop-head"><b><ShieldCheck size={16} aria-hidden />{s.waControlTitle}</b><i className="wa-chip">{live ? 'LIVE' : paused === true ? 'OFF' : '—'}</i></div>
+        <span className="wa-pop-state" role="status">{busy ? (action === 'pause' ? s.waStopping : s.waStarting) : paused === true ? s.waRepliesPaused : paused === false ? s.waRepliesActive : s.waRepliesUnknown}</span>
         <small>{s.waStopHint}</small>
-        {(busy || confirmedAt) && <div className={`whatsapp-stop-feedback ${busy ? '' : 'saved'}`} role="status" aria-live="polite">
+        {(busy || confirmedAt) && <div className="wa-pop-note" role="status" aria-live="polite">
           {busy ? <LoaderCircle size={18} className="assistant-spin" aria-hidden /> : <CircleCheck size={18} aria-hidden />}
           <span>{busy ? (action === 'pause' ? s.waStopWorking : s.waStartWorking) : `${action === 'pause' ? s.waStopConfirmed : s.waStartConfirmed} ${confirmedAt!.toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`}</span>
         </div>}
         {error && <p className="red" role="alert">{action === 'pause' ? s.waStopError : s.waStartError}</p>}
       </div>
-      {confirmStart && <div className="whatsapp-start-confirm" role="group" aria-label={s.waStartConfirmTitle}>
+      {confirmStart && <div className="wa-pop-confirm" role="group" aria-label={s.waStartConfirmTitle}>
         <p>{s.waStartConfirmText}</p>
         <div><button type="button" className="btn primary sm" onClick={() => void changeReplies(false)} disabled={busy}>{s.waStartConfirmTitle}</button>
         <button type="button" className="btn sm" onClick={() => setConfirmStart(false)} disabled={busy}>{s.cancel}</button></div>
       </div>}
-      <div className="whatsapp-stop-actions">
+      <div className="wa-pop-actions">
         {paused !== true && <button type="button" className="btn danger" onClick={() => void changeReplies(true)} disabled={busy}>
           {busy && action === 'pause' ? <LoaderCircle size={17} className="assistant-spin" aria-hidden /> : <CirclePause size={17} aria-hidden />}
           {busy && action === 'pause' ? s.waStopping : s.waStopNow}
