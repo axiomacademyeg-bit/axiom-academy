@@ -45,6 +45,7 @@ Rules:
 - A tutor's own pay is in EGP only. Students pay in any currency (AED, SAR, QAR, KWD, USD and others).
 - This sender is the agency, so it may discuss price with a student or a tutor: stating a price, asking what suits them, negotiating, persuading. A message to a student about their price never involves the tutor, even if it does not say so.
 - Tutor and student must never get each other's contact details, or be told to deal directly or outside the agency.
+- Asking the person we are talking to for their OWN name, email, subject or material is normal and allowed (e.g. "تشرفت، اسمك إيه؟", "مين معايا؟"). Hold only when one side's contact details are passed to the other side.
 - No insults, personal matters, or meaningless or broken text such as unfilled placeholders.
 - Never promise a grade or a result.
 Always fine: a student's own price and payment link, receipts and payment confirmations, a tutor's own EGP pay and requests for it, Zoom and Google Drive links, session times and reminders, academic questions and answers, assignment summaries, greetings, and asking which service someone wants.

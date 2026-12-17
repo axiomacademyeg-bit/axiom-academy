@@ -78,7 +78,11 @@ export async function waMedia(to: string, bytes: Uint8Array, mime: string, filen
 /** WhatsApp lets us send free-form messages for 24 h after the person last wrote to us; otherwise a template is needed. */
 export async function windowOpen(db: SupabaseClient, number: string) {
   const { data } = await db.from('whatsapp_inbox').select('received_at').eq('from_number', number).order('received_at', { ascending: false }).limit(1).maybeSingle()
-  return Boolean(data && Date.parse(data.received_at) > Date.now() - 23.5 * 3600e3)
+  const cutoff = Date.now() - 23.5 * 3600e3
+  if (data && Date.parse(data.received_at) > cutoff) return true
+  // The academy line logs inbound messages in academy_messages, not whatsapp_inbox.
+  const { data: a } = await db.from('academy_messages').select('created_at').eq('number', number.replace(/\D/g, '')).eq('direction', 'in').order('created_at', { ascending: false }).limit(1).maybeSingle()
+  return Boolean(a && Date.parse(a.created_at) > cutoff)
 }
 
 // ───────────── Google Drive (neutral account) ─────────────
@@ -480,8 +484,8 @@ export async function notifyAdmin(db: SupabaseClient, text: string) {
   for (const a of list) {
     const to = waNumber(a.phone ?? '')
     if (!to) continue
-    if (await windowOpen(db, to)) await waText(to, text)
-    else await waTemplate(to, 'admin_alert', [text])
+    const r = await windowOpen(db, to) ? await waText(to, text) : await waTemplate(to, 'admin_alert', [text])
+    if (!r.id) await db.from('assistant_state').upsert({ key: 'admin_alert_error', value: JSON.stringify({ to, at: new Date().toISOString(), error: r.error ?? 'unknown' }) })
   }
   // New bookings and requests that need a decision also go by email.
   if (/^(📅|🧠|🧾|🙋|📥)/.test(text)) {
