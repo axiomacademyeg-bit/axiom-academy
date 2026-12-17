@@ -1,6 +1,7 @@
 import { requireAdminApproval } from './session-approval.ts'
 import { sendScheduleMessage, replyScheduleMessage } from './session-messaging.ts'
 import { academyPhoneId } from './academy.ts'
+import { emailShell } from './email-shell.ts'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { digits, waNumber, waText, notifyAdmin, esc } from './relay.ts'
 import { claude } from './academy.ts'
@@ -112,7 +113,7 @@ export async function coordinationMaintenance(db: SupabaseClient) {
         if (!emailed && id === c.student_id && person?.email && Deno.env.get('RESEND_API_KEY')) {
           try {
             const date = stamp(c.proposed_at, session.student_timezone || person.timezone || 'Asia/Qatar')
-            const response = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: 'Axiom Academy <customerservice@axiomacademyeg.com>', to: [person.email], subject: 'Session time proposal / اقتراح موعد للحصة', html: `<p>A new session time has been proposed / عندك اقتراح موعد للحصة:</p><p>${esc(date)}</p><p><a href="https://axiomacademyeg.com/dashboard/sessions">Review and accept, or suggest another time / وافق أو اقترح موعدًا آخر</a></p>` }) })
+            const response = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: 'Axiom Academy <customerservice@axiomacademyeg.com>', to: [person.email], subject: 'Session time proposal / اقتراح موعد للحصة', html: emailShell({ cmd: 'session --propose', kicker: 'New time proposed', title: 'Session time proposal', body: 'A new time has been proposed for your session.', box: esc(date), cta: { href: 'https://axiomacademyeg.com/dashboard/sessions', label: 'Review time' }, ar: 'عندك اقتراح موعد جديد للحصة، وافق عليه أو اقترح موعدًا آخر.' }) }) })
             emailed = response.ok
           } catch { /* Delivery is still tracked independently through WhatsApp. */ }
         }

@@ -2,6 +2,7 @@ import { whatsAppRepliesPaused } from './whatsapp-control.ts'
 // Assignment relay: tutor ⇄ student through the neutral "Tutoring" WhatsApp number.
 // Every message is checked (contact-detail filter + Gemini) before it is forwarded; nothing personal crosses over.
 import { unzipSync, strFromU8 } from 'npm:fflate@0.8.2'
+import { emailShell } from './email-shell.ts'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { autoAnswer, checkDelivery } from './ai.ts'
 import { reviewOutbound } from './outbound-review.ts'
@@ -467,12 +468,8 @@ async function sendEmail(to: string[], subject: string, html: string) {
     body: JSON.stringify({ from: 'Axiom Academy <customerservice@axiomacademyeg.com>', to, subject, html }),
   })
 }
-const wrap = (kicker: string, title: string, body: string, href: string, cta: string) => `<div style="font-family:Helvetica,Arial,sans-serif;max-width:520px;margin:auto;color:#141414;line-height:1.5">
-  <p style="margin:0 0 4px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#C2415F">${esc(kicker)}</p>
-  <p style="margin:0 0 6px;font-size:22px;font-weight:800">${esc(title)}</p>
-  <p style="margin:0 0 18px;white-space:pre-wrap">${body}</p>
-  <p style="margin:0 0 18px"><a href="${href}" style="display:inline-block;padding:14px 28px;background:#3A3A38;color:#fff;font-weight:700;text-decoration:none;border-radius:10px">${esc(cta)}</a></p>
-  <p style="margin:22px 0 0;font-size:12px;color:#8A8A85">Axiom Academy</p></div>`
+const wrap = (kicker: string, title: string, body: string, href: string, cta: string) =>
+  emailShell({ cmd: 'assignments --update', kicker, title: esc(title), body: `<div style="white-space:pre-wrap">${body}</div>`, cta: { href, label: cta } })
 
 export async function emailStudent(email: string, name: string | null, a: Assignment, text: string) {
   await sendEmail([email], `New message about ${a.title}`, wrap('Message from your tutor', `${a.title} · ${refLabel(a.ref)}`,

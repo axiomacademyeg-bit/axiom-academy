@@ -1,3 +1,4 @@
+import { emailShell } from './email-shell.ts'
 import { hasAdminApproval, requireAdminApproval } from './session-approval.ts'
 import { computeOfferSla, logSessionAudit, type SlaLabel } from './session-sla.ts'
 import { firstName, meetingTopic, personalLinks, registrantEmail } from './zoom-links.ts'
@@ -220,21 +221,12 @@ export async function confirmSession(
     const tz = s.student_timezone ?? student.timezone ?? 'Asia/Qatar'
     const first = esc((student.full_name ?? '').split(' ')[0] || 'there')
     const en = esc(when(s.starts_at, tz, 'en-GB')), ar = esc(when(s.starts_at, tz, 'ar'))
-    const html = `<div style="font-family:Helvetica,Arial,sans-serif;max-width:520px;margin:auto;color:#141414;line-height:1.5">
-      <p style="margin:0 0 4px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#C2415F">Session confirmed</p>
-      <p style="margin:0 0 6px;font-size:22px;font-weight:800">${esc(title)}${subject?.course_code ? ` <span style="font-size:14px;color:#8A8A85">${esc(subject.course_code)}</span>` : ''}</p>
-      <p style="margin:0 0 4px">Hi ${first}, your session schedule is confirmed.</p>
-      <p style="margin:0 0 4px;font-size:16px;font-weight:700">${en}</p>
-      <p style="margin:0 0 18px;color:#4E3A3F">${s.duration} min · your time (${esc(tz)})</p>
-      <p style="margin:0 0 18px;padding:12px 14px;background:#F6EFEA;border-radius:10px;font-size:14px;color:#3A3A38;font-weight:600">Your clickable Zoom link will be delivered 5 minutes before start time.</p>
-      <hr style="border:0;border-top:1px solid #E4D9CC;margin:22px 0">
-      <div dir="rtl" style="text-align:right">
-        <p style="margin:0 0 4px;font-size:16px;font-weight:700">تم تأكيد موعد جلستك</p>
-        <p style="margin:0 0 4px">${ar} · ${s.duration} دقيقة</p>
-        <p style="margin:12px 0 0;font-size:14px;color:#3A3A38;font-weight:600">سيصلك رابط الدخول إلى Zoom قبل بداية الحصة بـ 5 دقائق.</p>
-      </div>
-      <p style="margin:26px 0 0;font-size:12px;color:#8A8A85">Axiom Academy · <a href="https://axiomacademyeg.com/dashboard" style="color:#3A3A38">Your dashboard</a></p>
-    </div>`
+    const html = emailShell({ cmd: 'session --confirm', kicker: 'Session confirmed',
+      title: `${esc(title)}${subject?.course_code ? ` · ${esc(subject.course_code)}` : ''}`,
+      body: `Hi ${first}, your session is locked in.`,
+      box: `${en}\n${s.duration} min · your time (${esc(tz)})\n\nZoom link arrives 5 minutes before start.`,
+      cta: { href: 'https://axiomacademyeg.com/dashboard/sessions', label: 'Open my sessions' },
+      ar: `تم تأكيد موعد جلستك: ${ar} · ${s.duration} دقيقة. سيصلك رابط Zoom قبل البداية بـ 5 دقائق.` })
     try {
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },

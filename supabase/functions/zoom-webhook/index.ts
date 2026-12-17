@@ -1,6 +1,7 @@
 // Zoom → us. Handles Zoom's endpoint check and "recording.completed":
 // saves the share link (passcode included) on the session, marks it completed, emails the student.
 // Every call is verified with the app's Secret Token (x-zm-signature); anything else is refused.
+import { emailShell } from '../_shared/email-shell.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { sendSessionUpdate } from '../_shared/session-messaging.ts'
 import { waNumber, notifyAdmin } from '../_shared/relay.ts'
@@ -79,13 +80,10 @@ Deno.serve(async (req) => {
     if (student?.email) {
       const title = subject?.title ?? 'your session'
       const name = esc((student.full_name ?? '').split(' ')[0] || 'there')
-      const html = `<div style="font-family:Helvetica,Arial,sans-serif;max-width:520px;margin:auto;color:#141414;line-height:1.5">
-        <p style="margin:0 0 4px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#C2415F">Recording ready</p>
-        <p style="margin:0 0 6px;font-size:22px;font-weight:800">${esc(title)}</p>
-        <p style="margin:0 0 18px">Hi ${name}, the recording of your session is ready. It is available for <b>48 hours</b>, until <b>${esc(until)}</b> (your time). You can watch it online or download it to keep a copy.</p>
-        <p style="margin:0 0 18px"><a href="${esc(link)}" style="display:inline-block;padding:14px 28px;background:#3A3A38;color:#fff;font-weight:700;text-decoration:none;border-radius:10px">Watch recording</a></p>
-        <div dir="rtl" style="text-align:right"><p style="margin:0">تسجيل جلستك جاهز ومتاح لمدة 48 ساعة فقط — <a href="${esc(link)}" style="color:#3A3A38">شاهد التسجيل</a></p></div>
-        <p style="margin:22px 0 0;font-size:12px;color:#8A8A85">Axiom Academy · Also in the app under My sessions → Past.</p></div>`
+      const html = emailShell({ cmd: 'recording --ready', kicker: 'Recording ready', title: esc(title),
+        body: `Hi ${name}, the recording of your session is ready. It stays available for <b style="color:#C6F432">48 hours</b>, until <b>${esc(until)}</b> (your time). Watch it online or download a copy.`,
+        cta: { href: esc(link), label: 'Watch recording' },
+        ar: 'تسجيل جلستك جاهز ومتاح لمدة 48 ساعة فقط.', foot: 'also in the app under My sessions → Past.' })
       await fetch('https://api.resend.com/emails', {
         method: 'POST', headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ from: 'Axiom Academy <customerservice@axiomacademyeg.com>', to: [student.email], subject: `Recording ready: ${title}`, html }),

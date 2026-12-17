@@ -5,6 +5,7 @@
 // POST with header x-backfill-key = META_LEADS_VERIFY_TOKEN and body {"backfill": true, "form_id": "..."}:
 //        pulls the form's existing leads and inserts the missing ones (no push, no welcome for old leads).
 // Never logs tokens or lead contents.
+import { emailShell } from '../_shared/email-shell.ts'
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { pushUser } from '../_shared/push.ts'
 import { esc, GRAPH, waPost } from '../_shared/relay.ts'
@@ -80,14 +81,10 @@ async function notifyAdmins(db: SupabaseClient, row: Record<string, any>) {
   }
   // Email as a fallback channel (Resend is already used across the project).
   if (env('RESEND_API_KEY')) {
-    const html = `<div style="font-family:Helvetica,Arial,sans-serif;max-width:520px;margin:auto;color:#141414;line-height:1.5">
-      <p style="margin:0 0 4px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#C2415F">Meta lead form</p>
-      <p style="margin:0 0 10px;font-size:22px;font-weight:800">🎓 ${esc(name)}</p>
-      <p style="margin:0 0 4px">📞 ${esc(row.phone ?? '—')}</p>
-      <p style="margin:0 0 4px">🧩 ${esc(row.need ?? '—')}</p>
-      <p style="margin:0 0 4px">📚 ${esc(row.subject ?? '—')}</p>
-      <p style="margin:0 0 18px;color:#8A8A85">${esc([row.campaign_name, row.ad_name].filter(Boolean).join(' · '))}</p>
-      <p><a href="https://axiomacademyeg.com/admin/form-leads?id=${row.id}" style="background:#3A3A38;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Open in CRM</a></p></div>`
+    const html = emailShell({ cmd: 'leads --new', kicker: 'Meta lead form', title: esc(name),
+      body: `New lead from the Meta form.`,
+      box: `phone   ${esc(row.phone ?? '—')}\nneed    ${esc(row.need ?? '—')}\nsubject ${esc(row.subject ?? '—')}${[row.campaign_name, row.ad_name].filter(Boolean).length ? `\nsource  ${esc([row.campaign_name, row.ad_name].filter(Boolean).join(' · '))}` : ''}`,
+      cta: { href: `https://axiomacademyeg.com/admin/form-leads?id=${row.id}`, label: 'Open in CRM' } })
     await fetch('https://api.resend.com/emails', {
       method: 'POST', headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ from: 'Axiom Academy <customerservice@axiomacademyeg.com>', to: [ADMIN_EMAIL], subject: `🎓 New lead: ${body}`.slice(0, 180), html }),

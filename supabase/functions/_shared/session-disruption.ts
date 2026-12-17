@@ -1,3 +1,4 @@
+import { emailShell } from './email-shell.ts'
 import { hasAdminApproval, requireAdminApproval } from './session-approval.ts'
 // Session disruptions, live side: Zoom events in, rules from disruption-core.ts, messages/links/alerts out.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
@@ -369,13 +370,10 @@ async function emailRecordings(email: string, name: string | null, title: string
   if (!key) return
   const e = (x: string) => x.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
   const btn = (p: { url: string }, i: number) => `<p style="margin:0 0 10px"><a href="${e(p.url)}" style="display:inline-block;padding:12px 24px;background:#3A3A38;color:#fff;font-weight:700;text-decoration:none;border-radius:10px">${parts.length > 1 ? `Part ${i + 1}` : 'Watch recording'}</a></p>`
-  const html = `<div style="font-family:Helvetica,Arial,sans-serif;max-width:520px;margin:auto;color:#141414;line-height:1.5">
-    <p style="margin:0 0 4px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#C2415F">Recording ready</p>
-    <p style="margin:0 0 6px;font-size:22px;font-weight:800">${e(title)}</p>
-    <p style="margin:0 0 18px">Hi ${e((name ?? '').split(' ')[0] || 'there')}, ${parts.length > 1 ? `your session was recorded in ${parts.length} parts — watch them in order.` : 'the recording of your session is ready.'} Available for <b>48 hours</b>.</p>
-    ${parts.map(btn).join('')}
-    <div dir="rtl" style="text-align:right"><p style="margin:12px 0 0">تسجيل حصتك جاهز${parts.length > 1 ? ` على ${parts.length} أجزاء بالترتيب` : ''} ومتاح لمدة 48 ساعة.</p></div>
-    <p style="margin:22px 0 0;font-size:12px;color:#8A8A85">Axiom Academy · Also in the app under My sessions → Past.</p></div>`
+  const html = emailShell({ cmd: 'recording --ready', kicker: 'Recording ready', title: e(title),
+    body: `Hi ${e((name ?? '').split(' ')[0] || 'there')}, ${parts.length > 1 ? `your session was recorded in ${parts.length} parts. Watch them in order.` : 'the recording of your session is ready.'} Available for <b style="color:#C6F432">48 hours</b>.`,
+    cta: parts.map((p, i) => ({ href: e(p.url), label: parts.length > 1 ? `Part ${i + 1}` : 'Watch recording' })),
+    ar: `تسجيل حصتك جاهز${parts.length > 1 ? ` على ${parts.length} أجزاء بالترتيب` : ''} ومتاح لمدة 48 ساعة.`, foot: 'also in the app under My sessions → Past.' })
   await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ from: 'Axiom Academy <customerservice@axiomacademyeg.com>', to: [email], subject: `Recording ready: ${title}`, html }) })
 }

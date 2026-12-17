@@ -3,6 +3,7 @@ import { coordinationMaintenance, checkTutorOfferSla } from '../_shared/session-
 // Runs every minute (pg_cron). For confirmed sessions starting within 5 minutes:
 // WhatsApp the tutor and the student (from the neutral "Tutoring" number) and email the student, each with the Zoom link.
 // Called only by the scheduler, which sends the shared x-cron-secret.
+import { emailShell } from '../_shared/email-shell.ts'
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { waTemplate, forward, emailAdmins, notifyAdmin, refLabel, esc as escHtml, driveLink, waNumber as toWa } from '../_shared/relay.ts'
 import { snapshot, snapshotText } from '../_shared/agent.ts'
@@ -90,13 +91,9 @@ Deno.serve(async (req) => {
     if (!student?.email) continue
     const title = subject?.title ?? 'your session'
     const until = when(new Date(Date.parse(s.recording_ready_at!) + 48 * 3600e3).toISOString(), s.student_timezone ?? 'Asia/Qatar', 'en')
-    const html = `<div style="font-family:Helvetica,Arial,sans-serif;max-width:520px;margin:auto;color:#141414;line-height:1.5">
-      <p style="margin:0 0 4px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#C2415F">Last chance · 12 hours left</p>
-      <p style="margin:0 0 6px;font-size:22px;font-weight:800">${esc(title)}</p>
-      <p style="margin:0 0 18px">Your session recording will be deleted on <b>${esc(until)}</b> (your time).</p>
-      <p style="margin:0 0 18px"><a href="${esc(s.recording_url!)}" style="display:inline-block;padding:14px 28px;background:#3A3A38;color:#fff;font-weight:700;text-decoration:none;border-radius:10px">Watch now</a></p>
-      <div dir="rtl" style="text-align:right"><p style="margin:0">سيُحذف تسجيل جلستك خلال 12 ساعة — شاهده الآن.</p></div>
-      <p style="margin:22px 0 0;font-size:12px;color:#8A8A85">Axiom Academy</p></div>`
+    const html = emailShell({ cmd: 'recording --expiring', kicker: 'Last chance · 12 hours left', title: escHtml(title),
+      body: `Your session recording will be deleted on <b style="color:#C6F432">${escHtml(until)}</b> (your time).`,
+      cta: { href: escHtml(s.recording_url!), label: 'Watch now' }, ar: 'سيُحذف تسجيل جلستك خلال 12 ساعة — شاهده الآن.' })
     await fetch('https://api.resend.com/emails', {
       method: 'POST', headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ from: 'Axiom Academy <customerservice@axiomacademyeg.com>', to: [student.email], subject: `12 hours left to watch: ${title}`, html }),
@@ -238,13 +235,10 @@ async function deliverNotes(db: SupabaseClient) {
       [{ name: 'session_notes_ready', params: [title, body] }]) : { id: null }
     if (!sent.id) await notifyAdmin(db, `⚠️ Notes for ${st?.full_name ?? 'a student'} (${title}) could not be sent on WhatsApp — email and app still have them.`)
     if (st?.email && env('RESEND_API_KEY')) {
-      const html = `<div style="font-family:Helvetica,Arial,sans-serif;max-width:520px;margin:auto;color:#141414;line-height:1.5">
-        <p style="margin:0 0 4px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#C2415F">Notes from your tutor</p>
-        <p style="margin:0 0 6px;font-size:22px;font-weight:800">${esc(subject?.title ?? 'Your session')}</p>
-        ${fresh ? `<p style="margin:0 0 18px;white-space:pre-line" dir="auto">${esc(fresh)}</p>` : ''}
-        ${links.length ? `<p style="margin:0 0 18px">${(files ?? []).map((f) => `<a href="${esc(driveLink(f.storage_path.slice(6)))}" style="color:#3A3A38">${esc(f.original_name)}</a>`).concat(fresh && s.notes_drive_id ? [`<a href="${esc(driveLink(s.notes_drive_id))}" style="color:#3A3A38">Notes file</a>`] : []).join('<br>')}</p>` : ''}
-        <p style="margin:0 0 18px"><a href="https://axiomacademyeg.com/dashboard/sessions" style="display:inline-block;padding:14px 28px;background:#3A3A38;color:#fff;font-weight:700;text-decoration:none;border-radius:10px">Open my sessions</a></p>
-        <div dir="rtl" style="text-align:right"><p style="margin:0">أرسل مدرّسك ملاحظات حصتك — تجدها أيضًا في التطبيق ضمن جلساتي.</p></div></div>`
+      const html = emailShell({ cmd: 'session --notes', kicker: 'Notes from your tutor', title: escHtml(subject?.title ?? 'Your session'),
+        body: links.length ? `${(files ?? []).map((f) => `<a href="${escHtml(driveLink(f.storage_path.slice(6)))}" style="color:#C6F432">${escHtml(f.original_name)}</a>`).concat(fresh && s.notes_drive_id ? [`<a href="${escHtml(driveLink(s.notes_drive_id))}" style="color:#C6F432">Notes file</a>`] : []).join('<br>')}` : 'Your tutor sent notes for this session.',
+        box: fresh ? escHtml(fresh) : undefined,
+        cta: { href: 'https://axiomacademyeg.com/dashboard/sessions', label: 'Open my sessions' }, ar: 'أرسل مدرّسك ملاحظات حصتك، وتجدها أيضًا في التطبيق ضمن جلساتي.' })
       await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ from: 'Axiom Academy <customerservice@axiomacademyeg.com>', to: [st.email], subject: `Notes from your tutor: ${subject?.title ?? 'your session'}`, html }) }).catch(() => {})
       await db.from('sessions').update({ notes_emailed_at: new Date().toISOString() }).eq('id', s.id)

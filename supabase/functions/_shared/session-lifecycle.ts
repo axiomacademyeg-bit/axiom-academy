@@ -1,3 +1,4 @@
+import { emailShell } from './email-shell.ts'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { env, notifyAdmin, waNumber, esc } from './relay.ts'
 import { sendSessionUpdate } from './session-messaging.ts'
@@ -205,14 +206,11 @@ export async function dispatchZoomLinks(
       result.studentWa = Boolean(sent.id)
     }
     if (student?.email && studentUrl && env('RESEND_API_KEY')) {
-      const html = `<div style="font-family:Helvetica,Arial,sans-serif;max-width:520px;margin:auto;color:#141414;line-height:1.5">
-        <p style="margin:0 0 4px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#C2415F">Starting in 5 minutes</p>
-        <p style="margin:0 0 6px;font-size:22px;font-weight:800">${esc(title)}</p>
-        <p style="margin:0 0 18px">${esc(when(s.starts_at, sTz, 'en'))} · ${s.duration} min · your time</p>
-        <p style="margin:0 0 18px"><a href="${esc(studentUrl)}" style="display:inline-block;padding:14px 28px;background:#3A3A38;color:#fff;font-weight:700;text-decoration:none;border-radius:10px">Join on Zoom</a></p>
-        ${details('en') ? `<p style="margin:0 0 18px;padding:12px 14px;background:#F6EFEA;border-radius:10px;white-space:pre-line">${esc(details('en'))}</p>` : ''}
-        <div dir="rtl" style="text-align:right"><p style="margin:0">جلستك تبدأ بعد 5 دقائق — ${esc(studentAt)}</p></div>
-        <p style="margin:22px 0 0;font-size:12px;color:#8A8A85">Axiom Academy · You can also join from the app or <a href="https://axiomacademyeg.com/dashboard" style="color:#3A3A38">your dashboard</a>.</p></div>`
+      const html = emailShell({ cmd: 'session --join', kicker: 'Starting in 5 minutes', title: esc(title),
+        body: `${esc(when(s.starts_at, sTz, 'en'))} · ${s.duration} min · your time`,
+        box: details('en') ? esc(details('en')) : undefined,
+        cta: { href: esc(studentUrl), label: 'Join on Zoom' },
+        ar: `جلستك تبدأ بعد 5 دقائق — ${esc(studentAt)}`, foot: 'you can also join from your dashboard.' })
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST', headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ from: 'Axiom Academy <customerservice@axiomacademyeg.com>', to: [student.email], subject: `Starting in 5 minutes: ${title}`, html }),
