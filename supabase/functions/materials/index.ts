@@ -31,7 +31,7 @@ async function driveToken() {
   return d.access_token as string
 }
 
-/** One Drive folder per student (named by id only — no names), inside a "Materials" root. */
+/** One Drive folder per student (named by id only — no names), inside an "Axiom Materials" root. */
 async function studentFolder(token: string, studentId: string) {
   const find = async (q: string) => {
     const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id)&pageSize=1`, { headers: { Authorization: `Bearer ${token}` } })
@@ -45,7 +45,7 @@ async function studentFolder(token: string, studentId: string) {
     return (await r.json()).id as string
   }
   const folder = "mimeType = 'application/vnd.google-apps.folder' and trashed = false"
-  const root = (await find(`name = 'Materials' and 'root' in parents and ${folder}`)) ?? (await make('Materials'))
+  const root = (await find(`name = 'Axiom Materials' and 'root' in parents and ${folder}`)) ?? (await make('Axiom Materials'))
   return (await find(`name = '${studentId}' and '${root}' in parents and ${folder}`)) ?? (await make(studentId, root))
 }
 
