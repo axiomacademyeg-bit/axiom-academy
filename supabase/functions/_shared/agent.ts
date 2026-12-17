@@ -165,7 +165,7 @@ const READ: Record<string, { description: string; parameters?: Record<string, un
       const pool = all.filter((p) => !role || role === 'any' || p.role === role)
       const q = String(name ?? '').toLowerCase().trim()
       const hit = pool.filter((p) => (p.full_name ?? '').toLowerCase().includes(q) || (p.email ?? '').toLowerCase().startsWith(q))
-      const fmt = (p: any) => ({ id: p.id, name: p.full_name || p.email, role: p.role, has_whatsapp: Boolean(p.phone) })
+      const fmt = (p: any) => ({ id: p.id, name: p.full_name || p.email, role: p.role, phone: p.phone ?? null })
       return hit.length ? hit.slice(0, 10).map(fmt) : { no_exact_match: true, everyone: pool.filter((p) => p.role !== 'admin').slice(0, 60).map(fmt) }
     },
   },
@@ -199,13 +199,22 @@ const READ: Record<string, { description: string; parameters?: Record<string, un
     },
   },
   suggest_tutor: {
-    description: 'AI ranking of the best tutors for an assignment (subject history, workload, reliability).',
+    description: 'AI ranking of the best tutors for a session request (S-12) or an assignment (A14): subject history, workload, reliability. Returns tutor names, phone numbers and ids (admins may see tutor contacts). To assign one to a session use confirm_session with the tutor_id.',
     parameters: { type: 'object', properties: { code: { type: 'string' } }, required: ['code'] },
     run: async ({ db }, { code }) => {
+      const { name, all } = await names(db)
+      const phone = (id: string) => all.find((p: any) => p.id === id)?.phone ?? null
+      const sm = String(code).match(/^\s*S-?(\d+)\s*$/i)
+      if (sm) {
+        const { data: s } = await db.from('sessions').select('id, ref, subject_id, starts_at, request_note').eq('ref', Number(sm[1])).maybeSingle()
+        if (!s) return { error: 'session not found' }
+        const { data: sub } = s.subject_id ? await db.from('subjects').select('title').eq('id', s.subject_id).maybeSingle() : { data: null }
+        const picks = await suggestTutors(db, { id: s.id, title: sub?.title ?? 'Session', details: s.request_note, ai_summary: null, subject_id: s.subject_id, due_at: s.starts_at } as any)
+        return { session_id: s.id, picks: picks.map((p) => ({ tutor_id: p.tutor_id, name: name(p.tutor_id), phone: phone(p.tutor_id), reason: p.reason })) }
+      }
       const a = await byRef(db, code)
       if (!a) return { error: 'not found' }
-      const { name } = await names(db)
-      return (await suggestTutors(db, a as any)).map((p) => ({ tutor_id: p.tutor_id, name: name(p.tutor_id), reason: p.reason }))
+      return (await suggestTutors(db, a as any)).map((p) => ({ tutor_id: p.tutor_id, name: name(p.tutor_id), phone: phone(p.tutor_id), reason: p.reason }))
     },
   },
   list_sessions: {
@@ -682,6 +691,7 @@ You are the admin side of the same worker that answers students and tutors on Wh
 When the admin names a person loosely ("Talha", "Kaza"), use find_person and pick the closest match; if two people fit, ask which one.
 Reply in the admin's language (Arabic or English), short and WhatsApp-friendly: *bold* for key words, bullets with •, no markdown headings or tables.
 Sessions: every booking has a code like S-1042. When the owner replies to an alert, the quoted alert is shown as [Replying to: …] — act on the code in it. A reply of a number ("1", "2") to a booking alert means that numbered suggested tutor; assign with confirm_session using find_person for the tutor_id. Never pick a session from earlier conversation or because it was discussed last. If the owner gives no code and more than one request could match, ask which, listing the codes with student and subject.
+Choosing a tutor for a session request: the admin may pick in the CRM or ask you here ("تقترح مين؟", "مين ينفع؟"). Call suggest_tutor with the S- code and reply with up to 3 numbered picks: name, phone number and a short reason. Admins have full control: you may always show admins tutor names, phone numbers and any CRM data. When the admin chooses ("1", "خلي أحمد ياخدها"), call confirm_session with that tutor_id.
 Times: the admin thinks in Cairo time; give times to tools as "YYYY-MM-DD HH:mm" Cairo. You cannot delete records or change payments — say so if asked.
 Now: ${when(new Date().toISOString(), TZ)} (Cairo), ISO ${new Date().toISOString()}.`
 
@@ -700,7 +710,7 @@ const declarations = [
 
 type Turn = { user: boolean; text: string }
 type UseTool = (name: string, args: Record<string, any>) => Promise<unknown>
-const CLAUDE_MODEL = 'claude-haiku-5-5'
+const CLAUDE_MODEL = env('BRAIN_WORK_MODEL') || 'claude-sonnet-5-5'
 const claudeTools = [
   ...Object.entries(READ).map(([name, t]) => ({ name, description: t.description, input_schema: t.parameters ?? { type: 'object', properties: {} } })),
   ...Object.entries(WRITE).map(([name, t]) => ({ name, description: t.description, input_schema: actionParameters(t.parameters) })),

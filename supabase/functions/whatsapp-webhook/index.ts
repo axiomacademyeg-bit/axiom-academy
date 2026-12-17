@@ -201,7 +201,9 @@ export async function processMessage(db: SupabaseClient, m: any, academy: string
     if (r?.handled) return
   }
   if (!human && await handleSessionCoordination(db, m)) return
-  if (academy && m._phoneId === academy) await handleAcademy(db, m)
+  // Admins always reach the admin assistant, even on the academy line (Axiom has a single WhatsApp number).
+  const isAdmin = m.from ? ((await db.from('profiles').select('phone').eq('role', 'admin').not('phone', 'is', null)).data ?? []).some((p) => digits(p.phone) === digits(m.from)) : false
+  if (academy && m._phoneId === academy && !isAdmin) await handleAcademy(db, m)
   else await handle(db, m)
 }
 
