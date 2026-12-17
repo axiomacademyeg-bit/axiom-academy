@@ -1,7 +1,7 @@
 import type { Lang } from '../i18n'
 
 const en = {
-  home: 'Home', book: 'Book a session', sessions: 'My sessions', materials: 'My materials', payments: 'Payments', profile: 'Profile',
+  home: 'Home', book: 'Book a session', sessions: 'My sessions', materials: 'My library', payments: 'Payments', profile: 'Profile',
   signOut: 'Sign out', site: 'Back to website', portal: 'Student',
   // home
   hi: 'Welcome back', hiNew: 'Welcome to Axiom Academy',
@@ -96,7 +96,7 @@ const en = {
 }
 
 const ar: typeof en = {
-  home: 'الرئيسية', book: 'احجز جلسة', sessions: 'جلساتي', materials: 'ملفاتي', payments: 'المدفوعات', profile: 'الملف الشخصي',
+  home: 'الرئيسية', book: 'احجز جلسة', sessions: 'جلساتي', materials: 'مكتبتي', payments: 'المدفوعات', profile: 'الملف الشخصي',
   signOut: 'تسجيل الخروج', site: 'العودة للموقع', portal: 'الطالب',
   hi: 'أهلاً بعودتك', hiNew: 'أهلاً بك في أكسيوم أكاديمي',
   nextSession: 'جلستك القادمة', startsIn: 'تبدأ خلال', join: 'انضم عبر Zoom', meetingId: 'رقم الاجتماع', passcode: 'رمز الدخول', joinSoon: 'يظهر رابط Zoom بعد تأكيد المدرّس.', joinTMinus5: 'يُفتح رابط Zoom قبل بداية الجلسة بـ 5 دقائق.',

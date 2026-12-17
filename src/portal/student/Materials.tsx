@@ -4,13 +4,13 @@ import { supabase, downloadMaterial, removeMaterials, ALLOWED_TYPES } from '../.
 import { Link } from '../../lib/router'
 import { trackGrowthEvent } from '../../lib/analytics'
 import type { ExamKind, Subject } from '../../lib/database.types'
-import { Empty, Panel } from '../admin/ui'
+import { Panel } from '../admin/ui'
 import { sizeLabel, useStudent, useT } from './data'
 
 const ACCEPT = Object.keys(ALLOWED_TYPES).map((e) => `.${e}`).join(',')
 
 export default function Materials() {
-  const { s } = useT()
+  const { s, lang } = useT()
   const { me, data, reload } = useStudent()
   const [adding, setAdding] = useState(false)
   const [title, setTitle] = useState('')
@@ -18,6 +18,8 @@ export default function Materials() {
   const [uni, setUni] = useState(me.university ?? '')
   const [midtermDate, setMidtermDate] = useState('')
   const [finalDate, setFinalDate] = useState('')
+  const [openId, setOpenId] = useState<string | null>(null)
+  const opened = data.subjects.find((x) => x.id === openId) ?? null
 
   const add = async (e: FormEvent) => {
     e.preventDefault()
@@ -42,12 +44,13 @@ export default function Materials() {
 
     setTitle(''); setCode(''); setMidtermDate(''); setFinalDate(''); setAdding(false)
     reload()
+    if (created?.id) setOpenId(created.id)
   }
 
   return (
     <>
       <div className="page-head">
-        <div><h1>{s.materials}</h1><p>{data.files.length} {s.files.toLowerCase()}</p></div>
+        <div><h1>{s.materials}</h1><p>{data.subjects.length} {lang === 'ar' ? 'مادة' : 'courses'} · {data.files.length} {s.files.toLowerCase()}</p></div>
         {!adding && <button className="btn primary" onClick={() => setAdding(true)}><Plus size={16} /> {s.addSubject}</button>}
       </div>
 
@@ -65,10 +68,9 @@ export default function Materials() {
         </Panel>
       )}
 
-      {data.subjects.length === 0 && !adding && <Panel><Empty>{s.noSubjects}</Empty></Panel>}
-      <div className="folder-grid">
-        {data.subjects.map((x) => <SubjectFolder key={x.id} subject={x} />)}
-      </div>
+      <Shelf subjects={data.subjects} openId={openId} onOpen={setOpenId} onAdd={() => setAdding(true)} />
+      {data.subjects.length === 0 && !adding && <p className="ax-shelf-empty">{s.noSubjects}</p>}
+      {opened && <div className="ax-book-open"><SubjectFolder key={opened.id} subject={opened} /></div>}
     </>
   )
 }
@@ -190,5 +192,42 @@ function SubjectFolder({ subject }: { subject: Subject }) {
         </ul>
       )}
     </section>
+  )
+}
+
+const SPINES = ['#C6F432', '#7DB4F0', '#F0C062', '#5FD39A', '#E8E8E0']
+const spineOf = (id: string) => SPINES[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % SPINES.length]
+
+function Shelf({ subjects, openId, onOpen, onAdd }: { subjects: Subject[]; openId: string | null; onOpen: (id: string | null) => void; onAdd: () => void }) {
+  const { s, lang } = useT()
+  const { data } = useStudent()
+  const today = new Date(); today.setHours(0, 0, 0, 0)
+  const daysTo = (id: string) => {
+    const next = data.exams.filter((e) => e.subject_id === id).map((e) => new Date(e.exam_date + 'T00:00:00').getTime()).filter((t) => t >= today.getTime()).sort()[0]
+    return next === undefined ? null : Math.round((next - today.getTime()) / 86400000)
+  }
+  return (
+    <div className="ax-shelf" role="list">
+      <div className="ax-shelf-row">
+        {subjects.map((x, i) => {
+          const d = daysTo(x.id)
+          const n = data.files.filter((f) => f.subject_id === x.id).length
+          return (
+            <button key={x.id} role="listitem" type="button" className={`ax-book ${openId === x.id ? 'on' : ''}`}
+              style={{ ['--spine' as string]: spineOf(x.id), ['--h' as string]: `${170 + ((i * 37) % 50)}px` }}
+              onClick={() => onOpen(openId === x.id ? null : x.id)} aria-expanded={openId === x.id} title={x.title}>
+              {d !== null && d <= 30 && <em className="ax-book-exam">{d === 0 ? (lang === 'ar' ? 'اليوم' : 'TODAY') : `${d}${lang === 'ar' ? ' يوم' : 'D'}`}</em>}
+              <span className="ax-book-title" dir="auto">{x.title}</span>
+              <span className="ax-book-code" dir="ltr">{x.course_code || '—'}</span>
+              <span className="ax-book-n" dir="ltr">{n} <FileText size={10} aria-hidden /></span>
+            </button>
+          )
+        })}
+        <button type="button" className="ax-book ax-book-add" onClick={onAdd} aria-label={s.addSubject} title={s.addSubject}>
+          <Plus size={22} aria-hidden /><span className="ax-book-title">{s.addSubject}</span>
+        </button>
+      </div>
+      <div className="ax-shelf-board" aria-hidden />
+    </div>
   )
 }

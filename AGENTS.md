@@ -48,3 +48,5 @@ Axiom is a fully independent business. The code, data, accounts, assets and copy
 ## Commands
 - `npm run build`: runs the brand guard, then tsc and vite build, then prerender.
 - `node scripts/brand-guard.mjs`: runs the brand check alone.
+
+- **Student onboarding + library (2026-12-17):** `src/portal/student/Onboarding.tsx` — students with no name/phone/university get a full-screen setup (EG phone default, Egyptian university suggestions) before the dashboard; then a 3-step start tour (localStorage `axiom_tour_done`). "My materials" is now "My library": `Materials.tsx` renders subjects as books on a shelf (exam countdown on the spine); clicking a book opens its folder. Styles at the end of `axiom-student.css`.

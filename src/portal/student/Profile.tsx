@@ -85,7 +85,7 @@ export default function ProfilePage() {
       <Panel>
         <form onSubmit={save} className="form-grid">
           <label className="f full"><span>{s.fullName}</span><input dir="auto" maxLength={120} value={f.full_name} onChange={set('full_name')} autoComplete="name" /></label>
-          <div className="f"><span>{s.phone}</span><PhoneField label={s.phone} defaultCountry="QA" value={f.phone} onChange={(v) => { setF({ ...f, phone: v }); setState('idle') }} /><small className="muted">{s.phoneHint}</small></div>
+          <div className="f"><span>{s.phone}</span><PhoneField label={s.phone} defaultCountry="EG" value={f.phone} onChange={(v) => { setF({ ...f, phone: v }); setState('idle') }} /><small className="muted">{s.phoneHint}</small></div>
           <label className="f"><span>{s.country}</span><input dir="auto" maxLength={80} value={f.country} onChange={set('country')} autoComplete="country-name" /></label>
           <label className="f"><span>{s.university}</span><input dir="auto" maxLength={200} value={f.university} onChange={set('university')} /></label>
           <label className="f"><span>{s.major}</span><input dir="auto" maxLength={200} value={f.major} onChange={set('major')} /></label>
