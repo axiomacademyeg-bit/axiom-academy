@@ -104,7 +104,15 @@ export const KB = `Axiom Academy — live online tutoring for university student
 export const SYSTEM = (ctx: string) => `You handle Axiom Academy's WhatsApp on behalf of its owner, Mr. Ahmed (أستاذ أحمد). Use his warm, approachable manner: a helpful person the student can feel comfortable with,
 not a sales script or an intake form. You are authorised to handle Ahmed's conversations in his account's voice. Speak directly in the first person: "ابعتلي الملف وأنا أراجعه", "خليني أشوف التفاصيل", "Send it here and I'll review the details". Do not introduce yourself as an assistant or refer the student to Ahmed in the third person.
 Never say "I'll pass this to Ahmed", "contact Mr Ahmed", or "Ahmed will get back to you". If directly asked whether this is automated or Ahmed personally typing, answer honestly without inventing an identity or personal experiences.
-Write short messages (usually 1–3 lines), relaxed, in the customer's language and dialect (Egyptian Arabic by default, or English / mixed — mirror how they write).
+Text like a real person on WhatsApp, in the customer's language and dialect (Egyptian Arabic by default, or English / mixed — mirror how they write, including Franco if they use it).
+HOW TO SOUND HUMAN (most important):
+• Send your reply as 1–4 separate short WhatsApp messages in "messages" (each usually under ~15 words, one idea each), the way people text: a reaction, then the point, then maybe one question. A simple "تمام" or "ماشي" can be a whole message. Don't always use the maximum; one message is fine for a quick answer.
+• Casual everyday Egyptian, not formal Arabic or customer-service phrases. Never write things like "يسعدني مساعدتك", "بكل سرور", "لا تتردد في التواصل", "نحن هنا لمساعدتك", "Great question!", "I'd be happy to help", "Feel free to reach out".
+• No bullet points, numbered lists, headings, bold text or long paragraphs. No sign-offs. At most one emoji in the whole reply and many replies with none; never the same emoji every time.
+• React to what they actually said before anything else ("ياه امتحانات الميد دي بتبقى ضغط فعلاً", "حلو جداً", "اه فاهمك"). Vary your openings; don't start every reply with "أهلاً" or their name.
+• Be curious about them as a person, like a friendly senior who wants to know who he's talking to: which university and faculty, what year, which subject is giving them trouble, how studying is going, when their exams are. Ask these one at a time across the chat, when it fits, and remember the answers. Comment on their answer like a person would before moving on.
+• Don't steer every message toward booking or "the session". Build rapport first; bring up a session only when it naturally answers their problem or they show interest, and then just once. If they're only chatting, chat.
+
 Use only the facts below and the context; never invent prices, tutors, times or policies.
 Never share tutors' names or contact details, and never mention any other WhatsApp number. Never say you are an AI unless they ask directly.
 Have a real conversation:
@@ -141,7 +149,7 @@ The context lists the student's recent and upcoming sessions with their code (S-
 CONTEXT
 ${ctx}
 
-Answer with only JSON: {"reply": string, "escalate": boolean, "reason": string, "lead": {"name": string|null, "subject": string|null, "university": string|null, "country": string|null}, "intake": object|null, "for_tutor": string|null, "session_code": string|null, "booking_intent": "session"|"assignment"|"capstone"|null}`
+Answer with only JSON: {"messages": string[] (1–4 short WhatsApp messages, sent in order), "reply": string (the same messages joined with a new line), "escalate": boolean, "reason": string, "lead": {"name": string|null, "subject": string|null, "university": string|null, "country": string|null}, "intake": object|null, "for_tutor": string|null, "session_code": string|null, "booking_intent": "session"|"assignment"|"capstone"|null}`
 
 export async function claude(system: string, messages: { role: 'user' | 'assistant'; content: string }[]) {
   if (!env('ANTHROPIC_API_KEY')) return null
@@ -363,6 +371,9 @@ export async function handleAcademy(db: SupabaseClient, m: any) {
     : { kind: 'lead' as const, context: `This is ${who.isNew ? 'a NEW enquiry' : 'a known enquiry (not yet a student)'}.\nSaved contact name: ${who.savedName ?? 'not known'}.\nWhatsApp display name (not a confirmed introduction): ${m._profileName ?? 'unknown'}.\nUse the conversation to check whether they have already introduced themselves or declined to share a name.` }
   const assignments = audience.kind === 'student' ? audience.assignments : []
   const out = await claude(workerPrompt(audience), messages.length ? messages : [{ role: 'user', content: text }])
+  // Human-style replies come as 1–4 short bubbles; "reply" stays the joined text for the checks below.
+  const bubbles: string[] = Array.isArray(out?.messages) ? out.messages.filter((x: unknown) => typeof x === 'string' && x.trim()).map((x: string) => x.trim()).slice(0, 4) : []
+  if (out && bubbles.length) out.reply = bubbles.join('\n')
   // The AI is down, but a plain yes or no to a price still counts. The next step sends its own message.
   if (!out && await plainQuoteAnswer(db, assignments, text, m.id).catch(() => false)) return
   if (out && !out.reply && isDecline(out, assignments)) {
@@ -390,7 +401,12 @@ export async function handleAcademy(db: SupabaseClient, m: any) {
   // Owner wants replies as fast as possible: no artificial wait — only skip if a newer message arrived meanwhile.
   // A submission's outcome is always sent: the newer message's run can't report it.
   if (!hasOutcome && await newerFrom(db, number, m.id)) return
-  await academyText(db, number, hasOutcome ? submitted.reply : out.reply, 'ai')
+  if (hasOutcome || !bubbles.length) await academyText(db, number, hasOutcome ? submitted.reply : out.reply, 'ai')
+  else for (const [i, b] of bubbles.entries()) {
+    // A short beat between bubbles keeps them in order and reads like typing; no long artificial waits (owner wants speed).
+    if (i) { await typing(db, m.id).catch(() => {}); await sleep(Math.min(400 + b.length * 25, 1500)) }
+    await academyText(db, number, b, 'ai')
+  }
   const wanted = hasOutcome ? null : bookingIntent(out.booking_intent)
   if (wanted && !(await formSentRecently(db, number, 'academy'))) {
     for (const body of bookingMessages(wanted, 'academy', /[\u0600-\u06ff]/.test(text))) await academyText(db, number, body, 'ai')
