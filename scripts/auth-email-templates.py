@@ -21,9 +21,7 @@ def term(cmd,status,title,en,ar,inner,exp_en,exp_ar):
 {L('// '+en,'#8A8A85')}
 <tr><td style="padding:22px 0 0 0">{inner}</td></tr>
 {L('&gt; '+exp_en,'#6E6E69')}
-<tr><td style="padding:24px 0 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-top:1px dashed #333331;padding-top:18px" dir="rtl" align="right">
-<p dir="rtl" style="margin:0 0 4px 0;font-family:Tahoma,Arial,sans-serif;font-size:16px;font-weight:bold;color:#F2F2EC;text-align:right">{ar[0]}</p>
-<p dir="rtl" style="margin:0;font-family:Tahoma,Arial,sans-serif;font-size:14px;line-height:23px;color:#A3A39C;text-align:right">{ar[1]} {exp_ar}</p></td></tr></table></td></tr>
+
 <tr><td style="padding:22px 0 0 0;font-family:{M};font-size:13px;color:#C6F432">$ <span style="background-color:#C6F432;color:#C6F432">&#9608;</span></td></tr>
 </table></td></tr>
 <tr><td bgcolor="#C6F432" style="background-color:#C6F432;padding:7px 14px;font-family:{M};font-size:11px;font-weight:bold;letter-spacing:2px;color:#1C1C1C">AXIOM ACADEMY &nbsp;&middot;&nbsp; LIVE UNIVERSITY TUTORING &nbsp;&middot;&nbsp; EG</td></tr>
