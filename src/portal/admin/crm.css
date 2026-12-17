@@ -690,3 +690,10 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .crm .ib-rail, .crm .ib-list, .crm .ib-chat { background: #242423; }
 }
+
+/* AI Training · voice-to-text buttons (2026-12-17) */
+.crm .voice-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.crm .voice-fill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; white-space: nowrap; }
+.crm .voice-fill.rec { background: rgba(229, 72, 77, .16); color: #ff8a8e; border-color: rgba(229, 72, 77, .45); animation: vf-pulse 1.4s ease-in-out infinite; }
+@keyframes vf-pulse { 50% { box-shadow: 0 0 0 4px rgba(229, 72, 77, .14); } }
+@media (prefers-reduced-motion: reduce) { .crm .voice-fill.rec { animation: none; } }

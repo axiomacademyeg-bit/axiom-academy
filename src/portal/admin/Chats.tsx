@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Bot, Sparkles, Trash2, UserRound, Wrench } from 'lucide-react'
+import { Bot, LoaderCircle, Mic, Sparkles, Square, Trash2, UserRound, Wrench } from 'lucide-react'
+import { useVoiceNote } from './useVoiceNote'
 import { supabase } from '../../lib/supabase'
 import type { AssistantRule } from '../../lib/database.types'
 import { useS } from './data'
@@ -19,6 +20,23 @@ type BrainDetail = {
 }
 type SimResult = { actions: Array<{ tool: string; input: Record<string, unknown>; result: string }>; replies: string[]; error?: string }
 
+/** Mic button: speak, get the transcript appended to the field (editable, never auto-saved). */
+function VoiceFill({ onText, onError }: { onText: (t: string) => void; onError: (m: string) => void }) {
+  const { s } = useS()
+  const v = useVoiceNote(onText, onError)
+  const busy = v.processing || v.starting
+  return (
+    <button type="button" className={`btn sm voice-fill${v.recording ? ' rec' : ''}`} disabled={busy}
+      onClick={() => v.recording ? v.stop() : void v.start()}
+      title={v.recording ? s.agentStopRecording : s.agentRecord} aria-label={v.recording ? s.agentStopRecording : s.agentRecord}>
+      {v.recording ? <><Square size={14} aria-hidden /><span className="num">{Math.floor(v.seconds / 60)}:{String(v.seconds % 60).padStart(2, '0')}</span></>
+        : busy ? <><LoaderCircle size={14} className="assistant-spin" aria-hidden />{s.agentTranscribing}</>
+        : <><Mic size={14} aria-hidden />{s.agentRecord}</>}
+    </button>
+  )
+}
+const join = (a: string, b: string) => (a.trim() ? a.trimEnd() + ' ' : '') + b
+
 function BrainTrainer({ onRuleSaved }: { onRuleSaved: () => void }) {
   const { s, fmtDate } = useS()
   const [contacts, setContacts] = useState<ContactItem[]>([])
@@ -32,6 +50,7 @@ function BrainTrainer({ onRuleSaved }: { onRuleSaved: () => void }) {
   const [wrongEx, setWrongEx] = useState('')
   const [rightEx, setRightEx] = useState('')
   const [savingRule, setSavingRule] = useState(false)
+  const [voiceErr, setVoiceErr] = useState('')
 
   // Dry-run simulator state
   const [simText, setSimText] = useState('')
@@ -199,17 +218,18 @@ function BrainTrainer({ onRuleSaved }: { onRuleSaved: () => void }) {
             </select>
           </label>
           <label className="field" style={{ display: 'block', marginBottom: 10 }}>
-            <span>{s.brainRuleLabel}</span>
+            <span className="voice-row">{s.brainRuleLabel}<VoiceFill onText={(t) => { setVoiceErr(''); setRule((x) => join(x, t)) }} onError={setVoiceErr} /></span>
             <textarea rows={3} value={rule} onChange={(e) => setRule(e.target.value)} placeholder={s.brainRulePh} dir="auto" style={{ width: '100%' }} required />
           </label>
           <label className="field" style={{ display: 'block', marginBottom: 10 }}>
-            <span>{s.brainWrongLabel}</span>
+            <span className="voice-row">{s.brainWrongLabel}<VoiceFill onText={(t) => { setVoiceErr(''); setWrongEx((x) => join(x, t)) }} onError={setVoiceErr} /></span>
             <textarea rows={2} value={wrongEx} onChange={(e) => setWrongEx(e.target.value)} dir="auto" style={{ width: '100%' }} />
           </label>
           <label className="field" style={{ display: 'block', marginBottom: 12 }}>
-            <span>{s.brainRightLabel}</span>
+            <span className="voice-row">{s.brainRightLabel}<VoiceFill onText={(t) => { setVoiceErr(''); setRightEx((x) => join(x, t)) }} onError={setVoiceErr} /></span>
             <textarea rows={2} value={rightEx} onChange={(e) => setRightEx(e.target.value)} dir="auto" style={{ width: '100%' }} />
           </label>
+          {voiceErr && <p className="muted" role="alert" style={{ color: 'var(--danger, #e5484d)', margin: '0 0 8px' }}>{voiceErr}</p>}
           <button type="submit" className="btn primary" disabled={savingRule || !rule.trim()}>
             {s.brainSaveRule}
           </button>
@@ -230,6 +250,7 @@ function BrainTrainer({ onRuleSaved }: { onRuleSaved: () => void }) {
               dir="auto"
               style={{ flex: 1 }}
             />
+            <VoiceFill onText={(t) => { setVoiceErr(''); setSimText((x) => join(x, t)) }} onError={setVoiceErr} />
             <button type="submit" className="btn primary" disabled={simRunning || !simText.trim()}>
               {simRunning ? '…' : s.brainSimRun}
             </button>
