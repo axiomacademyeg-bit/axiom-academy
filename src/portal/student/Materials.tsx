@@ -76,7 +76,7 @@ export default function Materials() {
   return (
     <>
       <div className="page-head">
-        <div><h1>{s.materials}</h1><p>{data.subjects.length} {lang === 'ar' ? 'مادة' : 'courses'} · {data.files.length} {s.files.toLowerCase()}</p></div>
+        <div><h1>{s.materials}</h1><p>{data.subjects.length} {lang === 'ar' ? 'مادة' : data.subjects.length === 1 ? 'course' : 'courses'}</p></div>
         {!adding && <button className="btn primary" onClick={() => setAdding(true)}><Plus size={16} /> {s.addSubject}</button>}
       </div>
 
