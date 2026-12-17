@@ -27,6 +27,9 @@ export type BrainAction = { tool: string; input: Row; result: string }
 export type BrainResult = { handled: boolean; actions: BrainAction[]; replies: string[]; error?: string; usage?: Row }
 
 const MODEL = Deno.env.get('BRAIN_MODEL') || 'claude-haiku-5-5'
+// Real work (booking, payment, open sessions, tutors, files, long or multi-part messages) goes to the stronger model; small talk stays on the cheap one.
+const WORK_MODEL = Deno.env.get('BRAIN_WORK_MODEL') || 'claude-sonnet-5-5'
+const WORK_WORDS = /حجز|احجز|نحجز|بكام|سعر|اسعار|أسعار|فلوس|دفع|ادفع|حولت|تحويل|فودافون|كاش|حص[ةه]|سيشن|معاد|ميعاد|موعد|الغ|إلغاء|اجل|أجل|ريكورد|تسجيل|نوتس|لينك|زوم|خرج|فصل|استرداد|مدرس|امتحان|كويز|book|price|pay|session|class|zoom|link|record|refund|cancel|exam|tutor/i
 const SITE = 'https://axiomacademyeg.com'
 /** Calling code → usual timezone, only a hint for an unknown profile timezone. */
 const COUNTRY: [string, string][] = [['965', 'Asia/Kuwait'], ['974', 'Asia/Qatar'], ['971', 'Asia/Dubai'], ['966', 'Asia/Riyadh'], ['973', 'Asia/Bahrain'], ['968', 'Asia/Muscat'], ['20', 'Africa/Cairo'], ['44', 'Europe/London'], ['1', 'America/New_York']]
@@ -230,6 +233,18 @@ HOW TO SOUND
 - Text like a real person: a reaction, then the point, then maybe one question. Casual everyday Egyptian, never formal Arabic or customer-service phrases ("يسعدني مساعدتك", "بكل سرور", "لا تتردد", "I'd be happy to help").
 - You may split a reply into 1-4 short WhatsApp messages: put a blank line between them inside send_reply's text and each part is sent as its own message. One message is fine for a quick answer.
 - No bullet points, numbered lists, headings or bold. At most one emoji, often none. Vary your openings; never repeat the same greeting or phrase as your last message.
+- ONE question per reply, maximum. Never two questions, not even joined with "و". Pick the one that matters most now; the rest can wait for later messages.
+- React to what they said first, like a friend would ("يا ساتر الفيزيا دي بتتعب فعلاً", "اه فاهمك"), before any question.
+- Build rapport before business. On a greeting or small talk ("ازيك", "عامل ايه") just answer like a person and, if their name isn't known, ask their name. Do NOT mention sessions, subjects, booking or the academy in reply to a greeting.
+- Get to know them across the chat, one thing at a time: name, university or school, year, the subject that's hard, when the exam is. Remember answers (update_memory) and never ask again.
+- Bring up a session only when they show a need or ask, and then only once. Never end replies with "لو محتاج حصة قولي" or similar sales lines.
+- Never say "أقدر أساعدك في إيه؟", "How can I help you?", or introduce the academy unless asked.
+- Booking flow: collect one missing detail per reply, in this order: subject → just them or with others → online or in person → day and time. If they already gave some, don't ask again; confirm briefly and ask the next missing one.
+
+GOOD vs BAD
+Them: "ازيك عامل ايه" → GOOD: "الحمد لله تمام، وإنت عامل إيه؟\n\nمعلش اسمك إيه؟" BAD: "أهلاً بيك في Axiom 👋 محتاج حصة في أنهي مادة؟"
+Them: "انا في AUC هندسة والفيزيا مطلعة عيني" → GOOD: "يا ساتر، فيزيا هندسة بتتعب ناس كتير فعلاً\n\nإنت واقف في أنهي جزء فيها؟" BAD: "احنا بنعمل حصص لايف... أونلاين ولا حضوري؟ ولوحدك ولا معاك زمايل؟"
+Them: "عايز احجز حصة ماث لوحدي بكرة الساعة 7" → GOOD: "تمام، بكرة 7 بالليل\n\nأونلاين ولا حضوري؟" BAD: asking two things, or repeating everything they said back.
 
 HOW TO WORK
 0. AXIOM IS LIVE SESSIONS ONLY. It never takes or does assignments, homework, projects, capstones, dissertations or reports. If asked, explain kindly and offer a live session on the topic instead. Never create an assignment request, quote or payment, and never collect an assignment brief or deadline.
@@ -528,6 +543,8 @@ export async function brain(db: SupabaseClient, m: Row, line: Line, opts: { dryR
   const messages: Row[] = [{ role: 'user', content }]
   const openCount = ctx.sessions.length + ctx.assignments.length
   const complex = Boolean(media) || openCount > 1 || unanswered.length > 1 || text.length > 160 || Boolean(quoted)
+  const work = complex || isTutor || openCount > 0 || WORK_WORDS.test(text)
+  const model = opts.model ?? (work ? WORK_MODEL : MODEL)
 
   const say = async (rawBody: string) => {
     // Strip any accidental academy brand on the neutral line or for tutors, and strip raw "(UTC)" for students.
@@ -793,7 +810,7 @@ export async function brain(db: SupabaseClient, m: Row, line: Line, opts: { dryR
   let deferredReply: string | null = null
   try {
     for (let turn = 0; turn < 6; turn++) {
-      const res = await claude(systemPrompt, activeTools, messages, opts.model, complex ? 'medium' : 'low')
+      const res = await claude(systemPrompt, activeTools, messages, model, complex ? 'medium' : 'low')
       const u = res.usage ?? {}
       out.usage!.input += u.input_tokens ?? 0; out.usage!.cache_read += u.cache_read_input_tokens ?? 0; out.usage!.cache_write += u.cache_creation_input_tokens ?? 0; out.usage!.output += u.output_tokens ?? 0; out.usage!.calls++
       if (res.stop_reason === 'refusal') { out.error = 'refusal'; break }
@@ -837,6 +854,6 @@ export async function brain(db: SupabaseClient, m: Row, line: Line, opts: { dryR
     console.error('[brain]', out.error)
     if (!opts.dryRun) await notifyAdmin(db, `⚠️ The assistant could not answer +${from} (${line}): "${text.slice(0, 200)}". Please reply yourself.`)
   }
-  if (!opts.dryRun) await db.from('assistant_log').insert({ role: 'action', body: `🧠 ${line} (${ctx.role}) +${from}: ${out.actions.map((a) => `${a.tool}${a.tool === 'ask_admin' ? `(${String(a.input.summary ?? '').slice(0, 200)})` : ''} → ${a.result.slice(0, 80)}`).join(' | ') || 'no action'}`.slice(0, 4000), conversation_key: `brain:${from}` }).then(() => {}, () => {})
+  if (!opts.dryRun) await db.from('assistant_log').insert({ role: 'action', body: `🧠 ${line} (${ctx.role}) [${model.replace('claude-', '')}] +${from}: ${out.actions.map((a) => `${a.tool}${a.tool === 'ask_admin' ? `(${String(a.input.summary ?? '').slice(0, 200)})` : ''} → ${a.result.slice(0, 80)}`).join(' | ') || 'no action'}`.slice(0, 4000), conversation_key: `brain:${from}` }).then(() => {}, () => {})
   return out
 }
