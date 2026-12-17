@@ -591,3 +591,102 @@
 .ib-mode-btn { margin-inline-start: auto; font: inherit; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: transparent; color: inherit; cursor: pointer; transition: background .2s, transform .15s; }
 .ib-mode-btn:hover { background: rgba(255,255,255,.07); }
 .ib-mode-btn:active { transform: scale(.98); }
+
+/* ───────── Inbox · liquid glass skin (2026-12-17). Overrides the base inbox rules above; layout and behaviour unchanged. ───────── */
+.crm .ib {
+  --g-fill: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025));
+  --g-edge: rgba(255,255,255,.09);
+  --g-hi: inset 0 1px 0 rgba(255,255,255,.10), inset 0 -1px 0 rgba(0,0,0,.25);
+  --g-drop: 0 30px 60px -30px rgba(0,0,0,.75), 0 8px 24px -12px rgba(0,0,0,.5);
+  --lime: 198 244 50;
+  position: relative; isolation: isolate; gap: 12px; padding: 12px;
+  border: 1px solid rgba(255,255,255,.05); border-radius: 28px; overflow: hidden;
+  background: radial-gradient(120% 90% at 0% 0%, #2B2B29 0%, #1B1B1A 60%, #151514 100%);
+}
+/* Ambient light behind the glass, so the blur has something to bend. */
+.crm .ib::before, .crm .ib::after { content: ''; position: absolute; z-index: -1; pointer-events: none; border-radius: 50%; filter: blur(70px); opacity: .8; }
+.crm .ib::before { width: 460px; height: 460px; inset-block-start: -160px; inset-inline-end: 8%; background: radial-gradient(circle, rgba(var(--lime) / .30), transparent 65%); animation: ib-drift 22s ease-in-out infinite alternate; }
+.crm .ib::after { width: 520px; height: 520px; inset-block-end: -220px; inset-inline-start: 18%; background: radial-gradient(circle, rgba(37,211,102,.20), rgba(10,124,255,.10) 45%, transparent 70%); animation: ib-drift 28s ease-in-out infinite alternate-reverse; }
+@keyframes ib-drift { to { transform: translate3d(-60px, 40px, 0) scale(1.08); } }
+
+.crm .ib-rail, .crm .ib-list, .crm .ib-chat {
+  background: var(--g-fill); border: 1px solid var(--g-edge); border-radius: 22px;
+  box-shadow: var(--g-hi), var(--g-drop);
+  -webkit-backdrop-filter: blur(26px) saturate(150%); backdrop-filter: blur(26px) saturate(150%);
+  overflow: hidden;
+}
+.crm .ib-list { border-inline-end: 1px solid var(--g-edge); }
+
+/* Rail */
+.crm .ib-rail { gap: 6px; padding: 14px 0; border-inline-end: 1px solid var(--g-edge); }
+.crm .ib-rail button { width: 62px; padding: 7px 0; border-radius: 16px; transition: background .3s cubic-bezier(.16,1,.3,1), color .2s, transform .2s cubic-bezier(.16,1,.3,1); }
+.crm .ib-rail button:hover { background: rgba(255,255,255,.05); transform: translateY(-1px); }
+.crm .ib-rail button:active { transform: scale(.96); }
+.crm .ib-rail-ico { width: 40px; height: 40px; border-radius: 14px; background: rgba(255,255,255,.05); box-shadow: inset 0 1px 0 rgba(255,255,255,.07); transition: background .3s, box-shadow .3s; }
+.crm .ib-rail button.on .ib-rail-ico { background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.06)); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 6px 16px -6px rgba(0,0,0,.6); }
+.crm .ib-rail button.on::before { inset-inline-start: -1px; top: 16px; height: 22px; width: 3px; background: rgb(var(--lime)); box-shadow: 0 0 0 3px rgba(var(--lime) / .12); }
+.crm .ib-rail em { top: 0; inset-inline-end: 7px; box-shadow: 0 0 0 2px #1E1E1D; }
+
+/* Conversation list */
+.crm .ib-tools { gap: 12px; padding: 16px 14px 12px; border-block-end: 1px solid rgba(255,255,255,.06); }
+.crm .ib-list-title b { font-size: 15px; letter-spacing: -.01em; }
+.crm .ib-list-title small { padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.06); }
+.crm .ib-tools input { border-radius: 14px !important; border: 1px solid rgba(255,255,255,.08) !important; background: rgba(0,0,0,.22) !important; box-shadow: inset 0 1px 2px rgba(0,0,0,.3); transition: border-color .2s, background .2s; }
+.crm .ib-tools input:focus { border-color: rgba(var(--lime) / .45) !important; background: rgba(0,0,0,.3) !important; outline: none; }
+.crm .ib-list ul { padding: 6px 8px 10px; display: grid; align-content: start; gap: 2px; }
+.crm .ib-row { position: relative; gap: 12px; padding: 11px 12px; border: 0; border-radius: 16px; transition: background .25s cubic-bezier(.16,1,.3,1), transform .2s cubic-bezier(.16,1,.3,1); }
+.crm .ib-row:hover { background: rgba(255,255,255,.045); }
+.crm .ib-row:active { transform: scale(.985); }
+.crm .ib-row.on { background: linear-gradient(180deg, rgba(var(--lime) / .13), rgba(var(--lime) / .05)); box-shadow: inset 0 0 0 1px rgba(var(--lime) / .18), inset 0 1px 0 rgba(255,255,255,.06); }
+.crm .ib-row-top b { font-weight: 600; }
+.crm .ib-row-sub em { box-shadow: 0 4px 12px -4px rgba(var(--lime) / .6); }
+.crm .ib-face > img, .crm .ib-face > .avatar { box-shadow: 0 0 0 2px rgba(255,255,255,.07); }
+.crm .ch-mark { background: #1E1E1D; box-shadow: 0 0 0 2px #1E1E1D; }
+.crm .ib-empty { text-align: center; padding: 48px 20px; }
+
+/* Chat */
+.crm .ib-pick { display: grid; place-items: center; gap: 10px; text-align: center; font-size: var(--fs-sm); }
+.crm .ib-pick::before { content: ''; width: 56px; height: 56px; border-radius: 18px; background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.03)); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); }
+.crm .ib-head { gap: 12px; padding: 14px 18px; border-block-end: 1px solid rgba(255,255,255,.06); background: linear-gradient(180deg, rgba(255,255,255,.05), transparent); }
+.crm .ib-head b { font-size: 15px; letter-spacing: -.01em; }
+.crm .ib-meta-link { border-color: rgba(255,255,255,.12); background: rgba(255,255,255,.05); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+.crm .ib-mode { margin: 10px 14px 0; padding: 8px 8px 8px 14px; border: 1px solid rgba(255,255,255,.07); border-radius: 14px; background: rgba(0,0,0,.2); }
+[dir='rtl'] .crm .ib-mode, .crm[dir='rtl'] .ib-mode { padding: 8px 14px 8px 8px; }
+.crm .ib-mode-btn { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.12); box-shadow: inset 0 1px 0 rgba(255,255,255,.1); }
+
+.crm .ib-msgs { padding: 20px 18px; gap: 6px; scroll-behavior: smooth; }
+.crm .ib-msg { animation: ib-in .32s cubic-bezier(.16,1,.3,1) both; }
+@keyframes ib-in { from { opacity: 0; transform: translateY(6px); } }
+.crm .ib-msg p { padding: 9px 13px 7px; border-radius: 18px; background: rgba(255,255,255,.075); border: 1px solid rgba(255,255,255,.07); box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 6px 18px -12px rgba(0,0,0,.7); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.crm .ib-msg.in p { border-end-start-radius: 6px; }
+.crm .ib-msg.out p { border-end-end-radius: 6px; }
+.crm .ib-msg small { padding-inline: 6px; }
+.crm .ib-whatsapp .ib-msg.out p { background: linear-gradient(160deg, rgba(37,211,102,.38), rgba(19,77,55,.75)); border-color: rgba(37,211,102,.28); }
+.crm .ib-messenger .ib-msg.out p { background: linear-gradient(160deg, rgba(64,150,255,.75), rgba(10,95,194,.85)); border-color: rgba(120,180,255,.35); }
+.crm .ib-instagram .ib-msg.out p { background: linear-gradient(150deg, rgba(131,58,180,.85), rgba(225,48,108,.8) 70%, rgba(247,119,55,.75)); border-color: rgba(255,140,180,.3); }
+.crm .ib-msg p time { opacity: .8; }
+.crm .ib-msg p img, .crm .ib-video { border-radius: 12px; }
+
+.crm .ib-closed, .crm .ib-error { margin: 0 14px 6px; padding: 8px 12px; border: 1px solid rgba(255,255,255,.06); border-radius: 12px; background: rgba(0,0,0,.2); }
+.crm .ib-error { border-color: rgba(240,138,138,.25); background: rgba(229,57,53,.08); }
+
+/* Composer: a floating capsule */
+.crm .ib-composer { margin: 4px 12px 12px; padding: 6px; gap: 6px; align-items: flex-end; border: 1px solid rgba(255,255,255,.09); border-radius: 26px; background: rgba(0,0,0,.28); box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 12px 30px -16px rgba(0,0,0,.8); transition: border-color .2s; }
+.crm .ib-composer:focus-within { border-color: rgba(var(--lime) / .35); }
+.crm .ib-composer textarea { min-height: 42px; padding: 10px 14px; border: 0; border-radius: 20px; background: transparent; resize: none; outline: none; }
+.crm .ib-composer .btn { min-height: 42px; border-radius: 999px; padding-inline: 16px; }
+.crm .ib-composer .btn.primary { box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 8px 20px -8px rgba(var(--lime) / .55); }
+.crm .ib-rec { border-radius: 20px; min-height: 42px; }
+
+@media (max-width: 820px) {
+  .crm .ib { gap: 8px; padding: 8px; border-radius: 22px; }
+  .crm .ib-rail { padding: 6px; border-radius: 18px; }
+  .crm .ib-rail button.on::before { bottom: -2px; }
+  .crm .ib-rail, .crm .ib-list, .crm .ib-chat { border-radius: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .crm .ib::before, .crm .ib::after, .crm .ib-msg { animation: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .crm .ib-rail, .crm .ib-list, .crm .ib-chat { background: #242423; }
+}
