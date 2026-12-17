@@ -3,9 +3,8 @@ import { ArrowRight, Clock, Video } from 'lucide-react'
 import { Link } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
 import { supabase } from '../../lib/supabase'
-import type { LeadStatus } from '../../lib/database.types'
 import { DAY, useCrm, useS } from './data'
-import { Avatar, Empty, Kpi, PageHeader, Panel, Pill } from './ui'
+import { Avatar, Empty, Kpi, PageHeader, Panel } from './ui'
 
 /** Every alert, including those that stay out of WhatsApp. */
 function ActivityLog() {
@@ -34,63 +33,106 @@ function ActivityLog() {
   )
 }
 
-const FUNNEL: LeadStatus[] = ['new', 'contacted', 'trial', 'paid', 'lost']
+type MetaLead = { id: string; full_name: string | null; campaign_name: string | null; ad_name: string | null; created_at: string }
+
+const T = {
+  en: { month: 'Month', newContacts: 'New contacts', newContactsHint: 'first message on WhatsApp, Messenger or a form', signups: 'Student sign-ups', requests: 'Session requests', requestsHint: 'cancelled', paidCount: 'Payments completed', revenue: 'Revenue', sessionsDone: 'Sessions held', adLeads: 'Lead ads (Meta campaigns)', adLeadsHint: 'Only leads from Facebook / Instagram lead-form campaigns', byCampaign: 'By campaign', noAds: 'No lead-ad leads this month.', vsPrev: 'vs previous month' },
+  ar: { month: 'الشهر', newContacts: 'تواصل جديد', newContactsHint: 'أول رسالة على الواتساب أو ماسنجر أو فورم', signups: 'طلاب سجّلوا', requests: 'طلبات جلسات', requestsHint: 'اتلغت', paidCount: 'مدفوعات تمت', revenue: 'الإيراد', sessionsDone: 'جلسات اتعملت', adLeads: 'ليدز الإعلانات (كامبينات Meta)', adLeadsHint: 'الليدز اللي جت من فورمات إعلانات فيسبوك وانستجرام بس', byCampaign: 'حسب الكامبين', noAds: 'مفيش ليدز من الإعلانات الشهر ده.', vsPrev: 'مقارنة بالشهر اللي فات' },
+}
+const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+const range = (key: string) => { const [y, mo] = key.split('-').map(Number); return [new Date(y, mo - 1, 1).getTime(), new Date(y, mo, 1).getTime()] as const }
+const pct = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : null)
 
 export default function Overview() {
-  const { s, status, fmtDate, fmtMoney, lang } = useS()
+  const { s, fmtDate, fmtMoney, lang } = useS()
+  const t = lang === 'ar' ? T.ar : T.en
   const { profile } = useAuth()
   const { data, nameOf } = useCrm()
   const [now] = useState(() => Date.now())
   const locale = lang === 'ar' ? 'ar' : 'en-GB'
+  const [month, setMonth] = useState(() => monthKey(new Date()))
+  const [metaLeads, setMetaLeads] = useState<MetaLead[]>([])
+  useEffect(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(supabase as any).from('meta_leads').select('id, full_name, campaign_name, ad_name, created_at').order('created_at', { ascending: false }).limit(2000)
+      .then(({ data: rows }: { data: MetaLead[] | null }) => setMetaLeads(rows ?? []))
+  }, [])
+
+  const months = useMemo(() => Array.from({ length: 12 }, (_, i) => { const d = new Date(new Date(now).getFullYear(), new Date(now).getMonth() - i, 1); return monthKey(d) }), [now])
 
   const m = useMemo(() => {
-    const in30 = data.leads.filter((l) => now - new Date(l.created_at).getTime() < 30 * DAY).length
-    const prev30 = data.leads.filter((l) => { const a = now - new Date(l.created_at).getTime(); return a >= 30 * DAY && a < 60 * DAY }).length
-    const trend = prev30 ? Math.round(((in30 - prev30) / prev30) * 100) : null
-    const closed = data.leads.filter((l) => l.status === 'paid' || l.status === 'lost').length
-    const conv = closed ? Math.round((data.leads.filter((l) => l.status === 'paid').length / closed) * 100) : 0
-    const weekSessions = data.sessions.filter((x) => { const t = new Date(x.starts_at).getTime(); return x.status !== 'cancelled' && t >= now && t < now + 7 * DAY }).length
-    const monthStart = new Date(new Date(now).getFullYear(), new Date(now).getMonth(), 1).getTime()
-    const revenue = data.payments
-      .filter((p) => p.status === 'paid' && p.paid_at && new Date(p.paid_at).getTime() >= monthStart)
-      .reduce<Record<string, number>>((acc, p) => ({ ...acc, [p.currency]: (acc[p.currency] ?? 0) + Number(p.amount) }), {})
-    const students = data.profiles.filter((p) => p.role === 'student').length
-    const funnel = FUNNEL.map((st) => [st, data.leads.filter((l) => l.status === st).length] as const)
+    const stats = (key: string) => {
+      const [a, b] = range(key)
+      const inM = (iso?: string | null) => { if (!iso) return false; const x = new Date(iso).getTime(); return x >= a && x < b }
+      const contacts = data.leads.filter((l) => inM(l.created_at)).length
+      const signups = data.profiles.filter((p) => p.role === 'student' && inM(p.created_at)).length
+      const real = data.sessions.filter((x) => !x.is_test)
+      const reqs = real.filter((x) => inM((x as { created_at?: string }).created_at))
+      const cancelled = reqs.filter((x) => x.status === 'cancelled').length
+      const held = real.filter((x) => x.status !== 'cancelled' && inM(x.starts_at) && new Date(x.starts_at).getTime() < now).length
+      const rev: Record<string, number> = {}
+      let paid = 0
+      for (const p of data.payments) if (p.status === 'paid' && inM(p.paid_at)) { paid++; rev[p.currency] = (rev[p.currency] ?? 0) + Number(p.amount) }
+      for (const x of real) if (x.payment_state === 'paid' && inM(x.paid_at) && x.payment_amount) { paid++; const c = x.payment_currency ?? 'EGP'; rev[c] = (rev[c] ?? 0) + Number(x.payment_amount) }
+      const ads = metaLeads.filter((l) => inM(l.created_at))
+      return { contacts, signups, requests: reqs.length, cancelled, held, paid, rev, ads }
+    }
+    const [y, mo] = month.split('-').map(Number)
+    const cur = stats(month), prev = stats(monthKey(new Date(y, mo - 2, 1)))
+    const byCampaign = Object.entries(cur.ads.reduce<Record<string, number>>((acc, l) => { const k = l.campaign_name || '—'; acc[k] = (acc[k] ?? 0) + 1; return acc }, {})).sort((p, q) => q[1] - p[1])
     const upcoming = data.sessions.filter((x) => x.status === 'scheduled' && new Date(x.starts_at).getTime() >= now).slice(0, 6)
     const attention = data.followUps.filter((f) => !f.done && new Date(f.due_at).getTime() < now + DAY).slice(0, 6)
-    return { in30, trend, conv, weekSessions, revenue, students, funnel, upcoming, attention, recent: data.leads.slice(0, 6) }
-  }, [data, now])
+    return { cur, prev, byCampaign, upcoming, attention }
+  }, [data, now, month, metaLeads])
 
-  const maxFunnel = Math.max(1, ...m.funnel.map(([, n]) => n))
-  const revenueText = Object.entries(m.revenue).map(([c, n]) => fmtMoney(n, c)).join(' · ') || '—'
+  const { cur, prev } = m
+  const revenueText = Object.entries(cur.rev).map(([c, n]) => fmtMoney(n, c)).join(' · ') || '—'
+  const maxCamp = Math.max(1, ...m.byCampaign.map(([, n]) => n))
   const first = profile?.full_name?.split(' ')[0]
+  const monthLabel = (k: string) => { const [y, mo] = k.split('-').map(Number); return new Date(y, mo - 1, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' }) }
 
   return (
     <>
       <PageHeader
         title={`${s.hello}${first ? `${lang === 'ar' ? '، ' : ', '}${first}` : ''}`}
         subtitle={new Date(now).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}
+        actions={<label className="field" style={{ margin: 0 }}><span className="sr-only">{t.month}</span>
+          <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label={t.month}>{months.map((k) => <option key={k} value={k}>{monthLabel(k)}</option>)}</select></label>}
       />
 
       <div className="kpis">
-        <Kpi label={s.kLeads} value={m.in30} trend={m.trend} hint={m.trend != null ? s.vsPrev : undefined} />
-        <Kpi label={s.kConv} value={`${m.conv}%`} />
-        <Kpi label={s.kSessions} value={m.weekSessions} />
-        <Kpi label={s.kRevenue} value={<span style={{ fontSize: Object.keys(m.revenue).length > 1 ? 20 : undefined }}>{revenueText}</span>} />
-        <Kpi label={s.kStudents} value={m.students} />
+        <Kpi label={t.newContacts} value={cur.contacts} trend={pct(cur.contacts, prev.contacts)} hint={t.vsPrev} />
+        <Kpi label={t.signups} value={cur.signups} trend={pct(cur.signups, prev.signups)} hint={t.vsPrev} />
+        <Kpi label={t.requests} value={cur.requests} trend={pct(cur.requests, prev.requests)} hint={cur.cancelled ? `${cur.cancelled} ${t.requestsHint}` : t.vsPrev} />
+        <Kpi label={t.paidCount} value={cur.paid} trend={pct(cur.paid, prev.paid)} hint={t.vsPrev} />
+        <Kpi label={t.revenue} value={<span style={{ fontSize: Object.keys(cur.rev).length > 1 ? 20 : undefined }}>{revenueText}</span>} />
+        <Kpi label={t.sessionsDone} value={cur.held} />
       </div>
 
       <div className="grid-2">
-        <Panel title={s.funnel} action={<Link href="/admin/leads" className="more">{s.viewAll} <ArrowRight size={14} className="flip" /></Link>}>
-          <div className="funnel">
-            {m.funnel.map(([st, n]) => (
-              <Link key={st} href={`/admin/leads?status=${st}`} className="funnel-row">
-                <span>{status(st)}</span>
-                <div className="bar"><div className={`fill fill-${st}`} style={{ inlineSize: `${(n / maxFunnel) * 100}%` }} /></div>
-                <b>{n}</b>
-              </Link>
-            ))}
-          </div>
+        <Panel title={t.adLeads} action={<Link href="/admin/form-leads" className="more">{s.viewAll} <ArrowRight size={14} className="flip" /></Link>}>
+          <p className="muted" style={{ marginTop: 0 }}>{t.adLeadsHint} · <b className="num">{cur.ads.length}</b> <span className="muted">({prev.ads.length} {t.vsPrev})</span></p>
+          {cur.ads.length === 0 ? <Empty>{t.noAds}</Empty> : (
+            <>
+              <div className="funnel">
+                {m.byCampaign.slice(0, 6).map(([name, n]) => (
+                  <div key={name} className="funnel-row">
+                    <span dir="auto">{name}</span>
+                    <div className="bar"><div className="fill fill-new" style={{ inlineSize: `${(n / maxCamp) * 100}%` }} /></div>
+                    <b>{n}</b>
+                  </div>
+                ))}
+              </div>
+              <ul className="rows">
+                {cur.ads.slice(0, 5).map((l) => (
+                  <li key={l.id}>
+                    <Avatar name={l.full_name ?? '—'} />
+                    <div className="grow"><b dir="auto">{l.full_name ?? '—'}</b><small dir="auto">{[l.campaign_name, fmtDate(l.created_at)].filter(Boolean).join(' · ')}</small></div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </Panel>
 
         <Panel title={s.overdue} action={<Link href="/admin/follow-ups" className="more">{s.viewAll} <ArrowRight size={14} className="flip" /></Link>}>
@@ -134,22 +176,6 @@ export default function Overview() {
           )}
         </Panel>
 
-        <Panel title={s.recentLeads} action={<Link href="/admin/leads" className="more">{s.viewAll} <ArrowRight size={14} className="flip" /></Link>}>
-          {m.recent.length === 0 ? <Empty>{s.nothing}</Empty> : (
-            <ul className="rows">
-              {m.recent.map((l) => (
-                <li key={l.id}>
-                  <Avatar name={l.name} />
-                  <div className="grow">
-                    <b dir="auto">{l.name}</b>
-                    <small dir="auto">{[l.subject, l.country].filter(Boolean).join(' · ') || l.source}</small>
-                  </div>
-                  <Pill value={l.status} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
       </div>
       <ActivityLog />
     </>

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
-export const PIXEL_ID = '1829861184819102'
+/** Axiom's own pixel/dataset id (secret META_PIXEL_ID). Unset = no events are sent. */
+export const PIXEL_ID = Deno.env.get('META_PIXEL_ID')?.trim() ?? ''
 const GRAPH_VERSION = 'v21.0'
 
 export type CapiEventName = 'Purchase' | 'Schedule' | 'Lead' | 'CompleteRegistration' | 'SubmitAssignmentRequest'
@@ -108,7 +109,7 @@ async function deliverMetaCapiRow(
   send: typeof fetch = fetch,
 ): Promise<boolean> {
   const token = Deno.env.get('META_CAPI_ACCESS_TOKEN')?.trim()
-  if (!token) return false
+  if (!token || !PIXEL_ID) return false
 
   try {
     const res = await send(`https://graph.facebook.com/${GRAPH_VERSION}/${PIXEL_ID}/events`, {
@@ -158,7 +159,7 @@ async function deliverMetaCapiRow(
 /** Retries pending/failed Meta CAPI events when META_CAPI_ACCESS_TOKEN is configured. */
 export async function flushMetaCapiEvents(db: SupabaseClient, send: typeof fetch = fetch): Promise<number> {
   const token = Deno.env.get('META_CAPI_ACCESS_TOKEN')?.trim()
-  if (!token) return 0
+  if (!token || !PIXEL_ID) return 0
 
   const { data: rows } = await db
     .from('meta_capi_events')

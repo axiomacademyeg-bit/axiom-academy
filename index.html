@@ -42,6 +42,8 @@
     (function () {
       var C = window.Capacitor
       if (C && typeof C.isNativePlatform === 'function' && C.isNativePlatform()) return
+      var PIXEL = '' // Axiom's own Meta Pixel id goes here. Empty = no pixel (never reuse the sister academy's).
+      if (!PIXEL) return
       !function(f,b,e,v,n,t,s)
       {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
       n.callMethod.apply(n,arguments):n.queue.push(arguments)};
@@ -50,7 +52,7 @@
       t.src=v;s=b.getElementsByTagName(e)[0];
       s.parentNode.insertBefore(t,s)}(window, document,'script',
       'https://connect.facebook.net/en_US/fbevents.js');
-      fbq('init', '1829861184819102');
+      fbq('init', PIXEL);
       fbq('track', 'PageView');
 
       // SPA: one PageView per client-side route change (src/lib/router.tsx uses pushState + popstate).
@@ -80,9 +82,6 @@
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=Caveat:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet" />
   </head>
   <body>
-    <noscript><img height="1" width="1" style="display:none"
-    src="https://www.facebook.com/tr?id=1829861184819102&ev=PageView&noscript=1"
-    /></noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
