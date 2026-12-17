@@ -341,7 +341,7 @@ function buildCatalog(): SubjectEntry[] {
         color: d.color,
         tagline: `${d.label} · 1-on-1 University Tutoring (UK & Gulf)`,
         taglineAr: `${d.labelAr} · حصص جامعية مباشرة فردية (بريطانيا والخليج)`,
-        description: `One-to-one live ${field} tutoring tailored to your university syllabus across the UK, Qatar, Kuwait, UAE, Saudi Arabia, Bahrain, and Oman. Covers weekly lectures, coursework guidance, capstone support, and past-paper exam preparation — with a full recording and written notes after every class.`,
+        description: `One-to-one live ${field} tutoring tailored to your university syllabus at Egyptian private and national universities. Covers weekly lectures, coursework guidance, capstone support, and past-paper exam preparation — with a full recording and written notes after every class.`,
         descriptionAr: `حصص مباشرة فردية (1-on-1) في مادة ${fieldAr} مصممة وفق منهج جامعتك في بريطانيا وقطر والكويت والإمارات والسعودية والبحرين وعُمان. نغطي المحاضرات الأسبوعية، والواجبات والمشاريع، والمراجعة النهائية للاختبارات مع تسجيل كامل وملخص مكتوب بعد كل حصة.`,
         isDomain: false,
         relatedSlugs: [d.slug, ...siblings],

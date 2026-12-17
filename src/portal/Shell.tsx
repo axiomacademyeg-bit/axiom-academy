@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { Globe, LogOut } from 'lucide-react'
-import { Link } from '../lib/router'
 import { useAuth } from '../lib/auth'
 import { useI18n } from './i18n'
 import './axiom.css'
@@ -38,10 +37,10 @@ export default function Shell({ children, wide = false }: { children: ReactNode;
       <PixelBackdrop />
       <header style={{ position: 'relative', zIndex: 2, padding: '14px 16px' }}>
         <div className="glass-pill" style={{ maxWidth: wide ? 1280 : 1040, margin: '0 auto', padding: '8px 10px 8px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: 'inherit' }} aria-label={t.backToSite}>
+          <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: 'inherit' }} aria-label={t.backToSite}>
             <LogoMark />
             <span style={{ fontWeight: 600, fontSize: 'var(--fs-md)', letterSpacing: '.18em', textTransform: 'uppercase' }}>{t.brand}</span>
-          </Link>
+          </a>
           <span style={{ flex: 1 }} />
           <button className="portal-btn ghost" onClick={toggle} aria-label="Language">
             <Globe size={16} /> {t.lang}

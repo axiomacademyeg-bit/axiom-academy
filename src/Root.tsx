@@ -1,7 +1,4 @@
 import { Suspense, lazy } from 'react'
-import App from './App'
-import ArabicHomePage from './sections/ArabicHomePage'
-import SubjectPage from './sections/SubjectPage'
 import { AuthProvider } from './lib/auth'
 import { usePath } from './lib/router'
 import { usePageMeta } from './lib/seo'
@@ -21,15 +18,13 @@ function Routes() {
   usePageMeta(path)
   const share = path.match(/^\/share\/([0-9a-f-]{36})$/)
   if (share) return <Suspense fallback={null}><SharePage token={share[1]} /></Suspense>
-  if (path === '/ar') return <ArabicHomePage />
-  const subjectMatch = path.match(/^\/subjects\/([a-z0-9-]+)$/)
-  if (subjectMatch) return <SubjectPage slug={subjectMatch[1]} locale="en" />
-  const arSubjectMatch = path.match(/^\/ar\/subjects\/([a-z0-9-]+)$/)
-  if (arSubjectMatch) return <SubjectPage slug={arSubjectMatch[1]} locale="ar" />
   const page = path === '/app' && !isNative ? <InstallPage /> : path === '/privacy' ? <LegalPage kind="privacy" /> : path === '/delete-account' ? <LegalPage kind="deletion" /> : path === '/login' ? <Login /> : path === '/dashboard' || path.startsWith('/dashboard/') ? <Dashboard /> : path === '/admin' || path.startsWith('/admin/') ? <Admin /> : null
-  // The app opens on sign-in (which forwards signed-in users to their dashboard), not the marketing site.
-  const home = isNative ? <Login /> : <App />
-  return page ? <Suspense fallback={null}>{page}</Suspense> : isNative ? <Suspense fallback={null}>{home}</Suspense> : home
+  if (page) return <Suspense fallback={null}>{page}</Suspense>
+  // The app opens on sign-in. On the web every other path belongs to the public site (design/motion),
+  // so leave the portal with a full page load instead of rendering any inherited marketing page.
+  if (isNative) return <Suspense fallback={null}><Login /></Suspense>
+  if (typeof window !== 'undefined' && import.meta.env.PROD) window.location.replace('/')
+  return null
 }
 
 export default function Root() {

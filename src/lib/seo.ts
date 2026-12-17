@@ -25,9 +25,9 @@ export interface RouteMeta {
 const STATIC_ROUTE_META: Record<string, RouteMeta> = {
   '/': {
     path: '/',
-    title: 'Axiom Academy — 1-on-1 University Tutoring | UK & Gulf',
+    title: 'Axiom Academy — Live University Tutoring in Egypt',
     description:
-      'Axiom Academy — Elite 1-on-1 live academic tutoring & mentorship for engineering, medicine, business, finance, computing, law & sciences students across the UK and Gulf region.',
+      'Axiom Academy — Elite 1-on-1 live academic tutoring & mentorship for engineering, medicine, business, finance, computing, law & sciences students at Egyptian private and national universities.',
     ogDescription:
       'Live 1-on-1 sessions with Arabic- and English-speaking university specialists across Engineering, Medicine, Business, Finance, Computing, Law & Sciences. Recording and written notes after every class.',
     canonical: `${SITE_ORIGIN}/`,
@@ -42,9 +42,9 @@ const STATIC_ROUTE_META: Record<string, RouteMeta> = {
   },
   '/ar': {
     path: '/ar',
-    title: 'أكسيوم أكاديمي — حصص جامعية مباشرة 1-on-1 | بريطانيا ودول الخليج',
+    title: 'أكسيوم أكاديمي — حصص جامعية مباشرة 1-on-1 | مصر',
     description:
-      'أكسيوم أكاديمي — حصص جامعية فردية مباشرة (1-on-1) ومرافقة أكاديمية في الهندسة والطب وإدارة الأعمال والمالية والحاسب والقانون والعلوم لطلاب جامعات بريطانيا ودول الخليج.',
+      'أكسيوم أكاديمي — حصص جامعية فردية مباشرة (1-on-1) ومرافقة أكاديمية في الهندسة والطب وإدارة الأعمال والمالية والحاسب والقانون والعلوم لطلاب الجامعات الخاصة والأهلية في مصر.',
     canonical: `${SITE_ORIGIN}/ar`,
     ogType: 'website',
     locale: 'ar_AR',
@@ -93,7 +93,7 @@ function buildSubjectMeta(slug: string, lang: 'en' | 'ar' = 'en'): RouteMeta | n
     path,
     title:
       lang === 'ar'
-        ? `مدرس خصوصي ${subject.nameAr} (${subject.name}) | بريطانيا والخليج | أكسيوم أكاديمي`
+        ? `مدرس خصوصي ${subject.nameAr} (${subject.name}) | مصر | أكسيوم أكاديمي`
         : `${subject.name} Tutor | UK & Gulf | Axiom Academy`,
     description: lang === 'ar' ? subject.descriptionAr : subject.description,
     canonical: `${SITE_ORIGIN}${path}`,
@@ -125,7 +125,10 @@ export function getPrerenderRoutes(): RouteMeta[] {
   const arSubjectRoutes = SUBJECT_CATALOG
     .map((s) => buildSubjectMeta(s.slug, 'ar'))
     .filter((m): m is RouteMeta => Boolean(m))
-  return [...Object.values(STATIC_ROUTE_META), ...enSubjectRoutes, ...arSubjectRoutes]
+  // Axiom: the public site is design/motion/index.html. Only the portal's own legal pages are prerendered;
+  // never '/', '/ar' or '/subjects/*' (the inherited marketing pages must not ship).
+  void enSubjectRoutes; void arSubjectRoutes
+  return [STATIC_ROUTE_META['/privacy'], STATIC_ROUTE_META['/delete-account']].filter(Boolean) as RouteMeta[]
 }
 
 function setMetaTag(attr: 'name' | 'property', key: string, value: string) {
