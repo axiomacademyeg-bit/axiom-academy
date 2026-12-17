@@ -45,7 +45,6 @@ export default function Materials() {
   const w = WORDS[lang]
   const [adding, setAdding] = useState(false)
   const [title, setTitle] = useState('')
-  const [code, setCode] = useState('')
   const [uni, setUni] = useState(me.university ?? '')
   const [level, setLevel] = useState<Level | null>(null)
   const [win, setWin] = useState<ExamWindow | null>(null)
@@ -57,21 +56,20 @@ export default function Materials() {
   const add = async (e: FormEvent) => {
     e.preventDefault()
     const cleanTitle = title.trim()
-    const cleanCode = code.trim() || null
     const cleanUni = uni.trim() || null
     setSaving(true)
     const { data: created } = await supabase
       .from('subjects')
-      .insert({ student_id: me.id, title: cleanTitle, course_code: cleanCode, university: cleanUni, level, exam_window: win, exam_window_set_at: win ? new Date().toISOString() : null })
+      .insert({ student_id: me.id, title: cleanTitle, university: cleanUni, level, exam_window: win, exam_window_set_at: win ? new Date().toISOString() : null })
       .select('id')
       .single()
 
     if (created?.id) {
-      trackGrowthEvent({ name: 'AddSubject', params: { subject_name: cleanTitle, course_code: cleanCode, university: cleanUni } })
+      trackGrowthEvent({ name: 'AddSubject', params: { subject_name: cleanTitle, university: cleanUni } })
       if (syllabus) await uploadAll([syllabus], created.id)
     }
 
-    setTitle(''); setCode(''); setLevel(null); setWin(null); setSyllabus(null); setAdding(false); setSaving(false)
+    setTitle(''); setLevel(null); setWin(null); setSyllabus(null); setAdding(false); setSaving(false)
     reload()
     if (created?.id) setOpenId(created.id)
   }
@@ -87,7 +85,6 @@ export default function Materials() {
         <Panel title={s.addSubject}>
           <form onSubmit={add} className="inline-form" style={{ flexWrap: 'wrap' }}>
             <label className="f"><span>{s.subjectTitle}</span><input required dir="auto" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></label>
-            <label className="f"><span>{s.courseCode}</span><input dir="auto" maxLength={40} value={code} onChange={(e) => setCode(e.target.value)} /></label>
             <label className="f"><span>{s.university}</span><input dir="auto" maxLength={200} value={uni} onChange={(e) => setUni(e.target.value)} /></label>
             <Choice label={w.levelQ} value={level} onChange={setLevel} options={[['lost', w.lost], ['review', w.review], ['solid', w.solid]]} />
             <Choice label={w.examQ} value={win} onChange={setWin} options={[['this_week', w.thisWeek], ['two_weeks', w.twoWeeks], ['this_month', w.thisMonth], ['unsure', w.unsure]]} />
@@ -167,7 +164,7 @@ function SubjectFolder({ subject }: { subject: Subject }) {
           <FolderOpen size={20} aria-hidden />
           <div style={{ minWidth: 0 }}>
             <h2 dir="auto">{subject.title}</h2>
-            <small dir="auto">{[subject.course_code, subject.university].filter(Boolean).join(' · ')}</small>
+            <small dir="auto">{subject.university}</small>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -257,7 +254,6 @@ function Shelf({ subjects, openId, onOpen, onAdd }: { subjects: Subject[]; openI
               {x.level === 'lost' && <i className="ax-book-flag" title={WORDS[lang].needs} />}
               {d !== null && d <= 30 && <em className="ax-book-exam">{d === 0 ? (lang === 'ar' ? 'اليوم' : 'TODAY') : `${d}${lang === 'ar' ? ' يوم' : 'D'}`}</em>}
               <span className="ax-book-title" dir="auto">{x.title}</span>
-              <span className="ax-book-code" dir="ltr">{x.course_code || '—'}</span>
               <span className="ax-book-n" dir="ltr">{n} <FileText size={10} aria-hidden /></span>
             </button>
           )
