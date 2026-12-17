@@ -181,3 +181,7 @@
 .ax-choice button.on { border-color: #C6F432; background: rgba(198,244,50,.1); color: #F2F2EC; }
 .ax-syllabus { flex: 1 1 100%; } .ax-syllabus input[type=file] { padding: 10px; border: 1px dashed #4A4A46; background: transparent; }
 .ax-book-flag { position: absolute; bottom: 30px; inset-inline-end: 6px; width: 6px; height: 6px; background: #F0C062; }
+.ax-scale > div { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+.ax-scale button { padding: 10px 0; font: 600 13px 'Chakra Petch', monospace; text-align: center; }
+.ax-scale button.on { background: rgba(198,244,50,.16); }
+.ax-scale-ends { display: flex; justify-content: space-between; margin: 2px 0 0; font: 11px 'Chakra Petch', monospace; color: #8A8A84; }

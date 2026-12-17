@@ -5,18 +5,17 @@ import { Link } from '../../lib/router'
 import { trackGrowthEvent } from '../../lib/analytics'
 import type { ExamKind, Subject } from '../../lib/database.types'
 
-type Level = 'lost' | 'review' | 'solid'
 type ExamWindow = 'this_week' | 'two_weeks' | 'this_month' | 'unsure'
 
 const WORDS = {
   en: {
-    levelQ: 'Where are you with this course?', lost: 'Lost. I need it from the start', review: 'Keeping up, but I need a review', solid: 'Comfortable. I just want to sharpen up',
+    levelQ: 'On a scale of 1 to 10, where are you in this course?', lost: 'Completely lost', solid: 'Excellent',
     examQ: 'When is your next exam or quiz, roughly?', thisWeek: 'This week', twoWeeks: 'Within 2 weeks', thisMonth: 'This month', unsure: 'Not sure yet',
     syl: 'Course outline or syllabus (optional)', sylHint: 'Upload the file your professor shared. It helps your tutor prepare before the session.',
     needs: 'Needs attention', soon: 'Exam soon',
   },
   ar: {
-    levelQ: 'أين أنت من هذه المادة؟', lost: 'تائه، أحتاجها من البداية', review: 'متابع، لكن أحتاج مراجعة', solid: 'متمكّن، أريد التثبيت فقط',
+    levelQ: 'من 1 إلى 10، أين مستواك في هذه المادة؟', lost: 'تائه تمامًا', solid: 'ممتاز',
     examQ: 'متى أقرب امتحان أو كويز تقريبًا؟', thisWeek: 'هذا الأسبوع', twoWeeks: 'خلال أسبوعين', thisMonth: 'هذا الشهر', unsure: 'لست متأكدًا بعد',
     syl: 'توصيف المادة أو الـ Syllabus (اختياري)', sylHint: 'ارفع الملف الذي شاركه الدكتور؛ فهو يساعد المدرس على التحضير قبل الحصة.',
     needs: 'تحتاج اهتمامًا', soon: 'امتحان قريب',
@@ -46,7 +45,7 @@ export default function Materials() {
   const [adding, setAdding] = useState(false)
   const [title, setTitle] = useState('')
   const [uni, setUni] = useState(me.university ?? '')
-  const [level, setLevel] = useState<Level | null>(null)
+  const [score, setScore] = useState<number | null>(null)
   const [win, setWin] = useState<ExamWindow | null>(null)
   const [syllabus, setSyllabus] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
@@ -60,7 +59,7 @@ export default function Materials() {
     setSaving(true)
     const { data: created } = await supabase
       .from('subjects')
-      .insert({ student_id: me.id, title: cleanTitle, university: cleanUni, level, exam_window: win, exam_window_set_at: win ? new Date().toISOString() : null })
+      .insert({ student_id: me.id, title: cleanTitle, university: cleanUni, level_score: score, exam_window: win, exam_window_set_at: win ? new Date().toISOString() : null })
       .select('id')
       .single()
 
@@ -69,7 +68,7 @@ export default function Materials() {
       if (syllabus) await uploadAll([syllabus], created.id)
     }
 
-    setTitle(''); setLevel(null); setWin(null); setSyllabus(null); setAdding(false); setSaving(false)
+    setTitle(''); setScore(null); setWin(null); setSyllabus(null); setAdding(false); setSaving(false)
     reload()
     if (created?.id) setOpenId(created.id)
   }
@@ -86,7 +85,13 @@ export default function Materials() {
           <form onSubmit={add} className="inline-form" style={{ flexWrap: 'wrap' }}>
             <label className="f"><span>{s.subjectTitle}</span><input required dir="auto" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></label>
             <label className="f"><span>{s.university}</span><input dir="auto" maxLength={200} value={uni} onChange={(e) => setUni(e.target.value)} /></label>
-            <Choice label={w.levelQ} value={level} onChange={setLevel} options={[['lost', w.lost], ['review', w.review], ['solid', w.solid]]} />
+            <fieldset className="f ax-choice ax-scale"><legend>{w.levelQ}</legend>
+              <div role="radiogroup">{Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                <button key={n} type="button" role="radio" aria-checked={score === n} className={score !== null && n <= score ? 'on' : ''}
+                  onClick={() => setScore(score === n ? null : n)}>{n}</button>
+              ))}</div>
+              <p className="ax-scale-ends"><span>1 · {w.lost}</span><span>10 · {w.solid}</span></p>
+            </fieldset>
             <Choice label={w.examQ} value={win} onChange={setWin} options={[['this_week', w.thisWeek], ['two_weeks', w.twoWeeks], ['this_month', w.thisMonth], ['unsure', w.unsure]]} />
             <label className="f ax-syllabus"><span>{w.syl}</span>
               <input type="file" accept={ACCEPT} onChange={(e) => setSyllabus(e.target.files?.[0] ?? null)} />
@@ -251,7 +256,7 @@ function Shelf({ subjects, openId, onOpen, onAdd }: { subjects: Subject[]; openI
             <button key={x.id} role="listitem" type="button" className={`ax-book ${openId === x.id ? 'on' : ''}`}
               style={{ ['--spine' as string]: spineOf(x.id), ['--h' as string]: `${170 + ((i * 37) % 50)}px` }}
               onClick={() => onOpen(openId === x.id ? null : x.id)} aria-expanded={openId === x.id} title={x.title}>
-              {x.level === 'lost' && <i className="ax-book-flag" title={WORDS[lang].needs} />}
+              {(x.level_score ?? 99) <= 3 && <i className="ax-book-flag" title={WORDS[lang].needs} />}
               {d !== null && d <= 30 && <em className="ax-book-exam">{d === 0 ? (lang === 'ar' ? 'اليوم' : 'TODAY') : `${d}${lang === 'ar' ? ' يوم' : 'D'}`}</em>}
               <span className="ax-book-title" dir="auto">{x.title}</span>
               <span className="ax-book-n" dir="ltr">{n} <FileText size={10} aria-hidden /></span>

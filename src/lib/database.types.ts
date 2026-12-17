@@ -157,6 +157,7 @@ export type Subject = Timestamps & {
   course_code: string | null
   university: string | null
   level?: 'lost' | 'review' | 'solid' | null
+  level_score?: number | null
   exam_window?: 'this_week' | 'two_weeks' | 'this_month' | 'unsure' | null
   exam_window_set_at?: string | null
 }
