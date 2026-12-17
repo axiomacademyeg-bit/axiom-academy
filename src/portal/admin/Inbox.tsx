@@ -18,7 +18,7 @@ const T = {
     you: 'You', bot: 'Bot', placeholder: 'Write a reply…', send: 'Send', sending: 'Sending…',
     closed: 'More than 24 hours since their last message. Meta only allows a reply after they write again (WhatsApp: use a template).',
     human: 'You are handling this chat. The bot is quiet until', botOn: 'The bot answers this chat. Sending a reply hands it to you for 2 hours.',
-    failed: 'Not sent', back: 'Back', attachment: 'Attachment', record: 'Record a voice note', stop: 'Send voice note', cancel: 'Cancel', recording: 'Recording', voiceNote: 'Voice note', noMic: 'Microphone not allowed. Allow it from the lock icon in the address bar.', noVoice: 'This browser cannot record a format WhatsApp accepts. Use Chrome, Safari or Firefox (latest).', voiceOnly: 'Voice notes are WhatsApp only for now.', undelivered: 'Not delivered', loading: 'Loading…',
+    failed: 'Not sent', back: 'Back', attachment: 'Attachment', record: 'Record a voice note', stop: 'Send voice note', cancel: 'Cancel', recording: 'Recording', voiceNote: 'Voice note', noMic: 'Microphone not allowed. Allow it from the lock icon in the address bar.', noVoice: 'This browser cannot record a format WhatsApp accepts. Use Chrome, Safari or Firefox (latest).', voiceOnly: 'Voice notes are WhatsApp only for now.', undelivered: 'Not delivered', loading: 'Loading…', openMeta: 'Reply in Business Suite', metaBlocked: 'Meta does not let the platform reply to this person until the app passes App Review. Reply from Meta Business Suite.',
   },
   ar: {
     title: 'صندوق الرسائل', subtitle: 'رسائل واتساب وماسنجر وانستجرام في مكان واحد، وترد عليها من هنا.',
@@ -27,7 +27,7 @@ const T = {
     you: 'أنت', bot: 'البوت', placeholder: 'اكتب ردك…', send: 'إرسال', sending: 'بيتبعت…',
     closed: 'عدّى أكتر من 24 ساعة على آخر رسالة منه. ميتا مش بتسمح بالرد غير لما يكتب تاني (واتساب: لازم قالب).',
     human: 'أنت اللي ماسك المحادثة دي. البوت ساكت لحد', botOn: 'البوت هو اللي بيرد هنا. أول ما تبعت رد المحادثة بتبقى معاك لمدة ساعتين.',
-    failed: 'متبعتش', back: 'رجوع', attachment: 'مرفق', record: 'سجّل فويس نوت', stop: 'ابعت الفويس', cancel: 'إلغاء', recording: 'بيسجّل', voiceNote: 'فويس نوت', noMic: 'المايك مش متسمح. اسمح بيه من علامة القفل جنب اللينك.', noVoice: 'المتصفح ده مش بيسجّل بصيغة الواتساب بيقبلها. استخدم أحدث كروم أو سفاري أو فايرفوكس.', voiceOnly: 'الفويس نوت على الواتساب بس حالياً.', undelivered: 'موصلتش', loading: 'بيحمّل…',
+    failed: 'متبعتش', back: 'رجوع', attachment: 'مرفق', record: 'سجّل فويس نوت', stop: 'ابعت الفويس', cancel: 'إلغاء', recording: 'بيسجّل', voiceNote: 'فويس نوت', noMic: 'المايك مش متسمح. اسمح بيه من علامة القفل جنب اللينك.', noVoice: 'المتصفح ده مش بيسجّل بصيغة الواتساب بيقبلها. استخدم أحدث كروم أو سفاري أو فايرفوكس.', voiceOnly: 'الفويس نوت على الواتساب بس حالياً.', undelivered: 'موصلتش', loading: 'بيحمّل…', openMeta: 'رد من Business Suite', metaBlocked: 'ميتا مش سامحة للبلاتفورم يرد على الشخص ده لحد ما التطبيق يعدّي App Review. رد من Meta Business Suite.',
   },
 } as const
 
@@ -162,7 +162,8 @@ export default function Inbox() {
     if (err || !data?.ok) {
       const ctx = (err as { context?: Response } | null)?.context
       const body = ctx ? await ctx.json().catch(() => null) : null
-      setError(`${tx.failed}: ${body?.error ?? data?.error ?? err?.message ?? ''}`)
+      const why = String(body?.error ?? data?.error ?? err?.message ?? '')
+      setError(sel.channel !== 'whatsapp' && /role|tester|admin|permission|#10|#200|#230|outside of allowed window/i.test(why) ? tx.metaBlocked : `${tx.failed}: ${why}`)
       return
     }
     setText('')
@@ -268,6 +269,9 @@ export default function Inbox() {
                   <b>{label(current)}</b>
                   <small>{tx[current.channel]}{current.channel === 'whatsapp' ? ` · +${current.id}` : current.username ? ` · @${current.username}` : ''}</small>
                 </div>
+                {current.channel !== 'whatsapp' && (
+                  <a className="ib-meta-link" href={`https://business.facebook.com/latest/inbox/${current.channel === 'instagram' ? 'instagram_direct' : 'messenger'}?asset_id=1475712722295847`} target="_blank" rel="noreferrer">{tx.openMeta}</a>
+                )}
               </header>
               {current.channel === 'whatsapp' && detail && (
                 <p className="ib-mode">{humanActive ? <><UserRound size={14} /> {tx.human} {time(detail.human_until!)}</> : <><Bot size={14} /> {tx.botOn}</>}</p>
