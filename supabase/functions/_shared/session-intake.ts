@@ -88,11 +88,11 @@ export async function alertNewRequests(db: SupabaseClient, fmt: (iso: string) =>
     const { data: claimed } = await db.from('sessions').update({ request_alerted_at: new Date().toISOString(), lifecycle_state: 'AWAITING_ADMIN_ASSIGNMENT' }).eq('id', s.id).is('request_alerted_at', null).select('id')
     if (!claimed?.length) continue
     const [{ data: student }, { data: subject }] = await Promise.all([
-      db.from('profiles').select('full_name').eq('id', s.student_id).single(),
+      db.from('profiles').select('full_name, phone').eq('id', s.student_id).single(),
       s.subject_id ? db.from('subjects').select('title').eq('id', s.subject_id).single() : Promise.resolve({ data: null }),
     ])
     const b = await prepareSessionRequest(db, s.id).catch((e) => { console.error('[intake]', e); return null })
-    const lines = [`📅 *New booking S-${s.ref}* — ${student?.full_name ?? 'Student'} · ${subject?.title ?? 'Session'} · ${fmt(s.starts_at)} (Cairo) · ${s.duration} min`]
+    const lines = [`📅 *New booking S-${s.ref}* — ${student?.full_name ?? 'Student'}${student?.phone ? ` (+${String(student.phone).replace(/\D/g, '')})` : ''} · ${subject?.title ?? 'Session'} · ${fmt(s.starts_at)} (Cairo) · ${s.duration} min`]
     if (s.request_note) lines.push(`📝 "${s.request_note.slice(0, 100)}"`)
     if (b?.summary) lines.push(`🧠 ${String(b.summary).slice(0, 150)}`)
     if (b) lines.push(`📂 ${materialsLine(b)}`)

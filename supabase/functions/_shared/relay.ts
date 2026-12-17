@@ -446,17 +446,48 @@ async function alreadyAlerted(db: SupabaseClient, key: string) {
   return false
 }
 
+const MEDICINE = /طب|medic|dental|dentist|أسنان|اسنان|صيدل|pharm|anatomy|physiology|biochem|histology|pathology|تشريح|فسيولوجي|nursing|تمريض/i
+
+/**
+ * Who gets an alert. Alerts about a student go to ONE admin so two admins never work the same student:
+ * medicine/dentistry/pharmacy → the medicine admins; everything else → split between the general admins,
+ * always the same admin for the same student number. Set in assistant_state.admin_routing:
+ * {"medicine": ["email"], "general": ["email", "email"]}. Unlisted or missing → every admin.
+ */
+async function alertTargets(db: SupabaseClient, text: string) {
+  const { data: admins } = await db.from('profiles').select('email, phone').eq('role', 'admin')
+  const all = (admins ?? []) as { email: string | null; phone: string | null }[]
+  const student = text.match(/\+?(20\d{9,10})\b/)?.[1]
+  if (!student) return { list: all, routed: false }
+  const { data: cfg } = await db.from('assistant_state').select('value').eq('key', 'admin_routing').maybeSingle()
+  let routing: { medicine?: string[]; general?: string[] } = {}
+  try { routing = JSON.parse(String(cfg?.value ?? '{}')) } catch { /* default: everyone */ }
+  const pick = (emails?: string[]) => all.filter((a) => a.email && (emails ?? []).map((e) => e.toLowerCase()).includes(a.email.toLowerCase()))
+  const med = pick(routing.medicine)
+  if (MEDICINE.test(text) && med.length) return { list: med, routed: true }
+  const general = pick(routing.general)
+  if (!general.length) return { list: all, routed: false }
+  const n = [...student].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
+  return { list: [general[n % general.length]], routed: true }
+}
+
 export async function notifyAdmin(db: SupabaseClient, text: string) {
   await db.from('assistant_log').insert({ role: 'assistant', body: text.slice(0, 4000) })
   const route = routeAlert(text)
   if (route.level === 'record') return
   if (route.key && await alreadyAlerted(db, route.key)) return
-  const { data: admins } = await db.from('profiles').select('phone').eq('role', 'admin').not('phone', 'is', null)
-  for (const a of admins ?? []) {
-    const to = waNumber(a.phone)
+  const { list } = await alertTargets(db, text)
+  for (const a of list) {
+    const to = waNumber(a.phone ?? '')
     if (!to) continue
     if (await windowOpen(db, to)) await waText(to, text)
     else await waTemplate(to, 'admin_alert', [text])
+  }
+  // New bookings and requests that need a decision also go by email.
+  if (/^(📅|🧠|🧾|🙋|📥)/.test(text)) {
+    const emails = list.map((a) => a.email).filter(Boolean) as string[]
+    const subject = text.split('\n')[0].replace(/[*_]/g, '').slice(0, 120)
+    await sendEmail(emails, subject, emailShell({ cmd: 'crm --alert', kicker: 'Admin alert', title: esc(subject), body: `<div style="white-space:pre-wrap">${esc(text.slice(0, 4000))}</div>`, cta: { href: 'https://axiomacademyeg.com/admin', label: 'Open the CRM' } })).catch((e) => console.warn('[alert email]', e))
   }
 }
 

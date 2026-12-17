@@ -100,8 +100,10 @@ export async function reviewOutbound(payload: Record<string, any>, phoneId: stri
   if (off?.value === 'off') return null
   const { data: people, error } = await db.from('profiles').select('id, role, phone').not('phone', 'is', null)
   if (error) return 'could not check who the recipient is'
-  const me = (people ?? []).find((p) => digits(p.phone) === to)
-  if (me?.role === 'admin') return null
+  // A number can sit on test profiles too (an admin who is also a test student/tutor): admin wins.
+  const mine = (people ?? []).filter((p) => digits(p.phone) === to)
+  if (mine.some((p) => p.role === 'admin')) return null
+  const me = mine[0]
   const role: Role = me?.role === 'tutor' ? 'tutor' : me?.role === 'student' ? 'student' : 'unknown'
   const otherRole = role === 'tutor' ? 'student' : 'tutor'
   const otherPhones = (people ?? []).filter((p) => p.role === otherRole).map((p) => digits(p.phone))
