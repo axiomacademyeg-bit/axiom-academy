@@ -171,3 +171,13 @@
 .ax-book-open { animation: axIn .45s cubic-bezier(.16,1,.3,1) both; }
 .ax-book-open .panel.folder { border-top: 2px solid #C6F432 !important; }
 @media (prefers-reduced-motion: reduce) { .ax-book, .ax-ob-card, .ax-tour-art b, .ax-book-open { animation: none; transition: none; } }
+
+/* add-course: self-assessment chips + syllabus */
+.ax-choice { border: 0; padding: 0; margin: 0; flex: 1 1 100%; display: grid; gap: 8px; }
+.ax-choice legend { font: 11px 'Chakra Petch', monospace; text-transform: uppercase; letter-spacing: .1em; color: #8A8A84; margin-bottom: 8px; padding: 0; }
+.ax-choice > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.ax-choice button { border: 1px solid #333331; background: #1C1C1C; color: #C9C9C2; padding: 9px 14px; border-radius: 2px; font-size: 13px; cursor: pointer; transition: border-color .2s, background .2s, transform .15s; }
+.ax-choice button:hover { border-color: #5A5A56; } .ax-choice button:active { transform: scale(.98); }
+.ax-choice button.on { border-color: #C6F432; background: rgba(198,244,50,.1); color: #F2F2EC; }
+.ax-syllabus { flex: 1 1 100%; } .ax-syllabus input[type=file] { padding: 10px; border: 1px dashed #4A4A46; background: transparent; }
+.ax-book-flag { position: absolute; bottom: 30px; inset-inline-end: 6px; width: 6px; height: 6px; background: #F0C062; }

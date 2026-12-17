@@ -4,6 +4,36 @@ import { supabase, downloadMaterial, removeMaterials, ALLOWED_TYPES } from '../.
 import { Link } from '../../lib/router'
 import { trackGrowthEvent } from '../../lib/analytics'
 import type { ExamKind, Subject } from '../../lib/database.types'
+
+type Level = 'lost' | 'review' | 'solid'
+type ExamWindow = 'this_week' | 'two_weeks' | 'this_month' | 'unsure'
+
+const WORDS = {
+  en: {
+    levelQ: 'Where are you with this course?', lost: 'Lost. I need it from the start', review: 'Keeping up, but I need a review', solid: 'Comfortable. I just want to sharpen up',
+    examQ: 'When is your next exam or quiz, roughly?', thisWeek: 'This week', twoWeeks: 'Within 2 weeks', thisMonth: 'This month', unsure: 'Not sure yet',
+    syl: 'Course outline or syllabus (optional)', sylHint: 'Upload the file your professor shared. It helps your tutor prepare before the session.',
+    needs: 'Needs attention', soon: 'Exam soon',
+  },
+  ar: {
+    levelQ: 'أين أنت من هذه المادة؟', lost: 'تائه، أحتاجها من البداية', review: 'متابع، لكن أحتاج مراجعة', solid: 'متمكّن، أريد التثبيت فقط',
+    examQ: 'متى أقرب امتحان أو كويز تقريبًا؟', thisWeek: 'هذا الأسبوع', twoWeeks: 'خلال أسبوعين', thisMonth: 'هذا الشهر', unsure: 'لست متأكدًا بعد',
+    syl: 'توصيف المادة أو الـ Syllabus (اختياري)', sylHint: 'ارفع الملف الذي شاركه الدكتور؛ فهو يساعد المدرس على التحضير قبل الحصة.',
+    needs: 'تحتاج اهتمامًا', soon: 'امتحان قريب',
+  },
+}
+
+function Choice<V extends string>({ label, value, onChange, options }: { label: string; value: V | null; onChange: (v: V | null) => void; options: [V, string][] }) {
+  return (
+    <fieldset className="f ax-choice"><legend>{label}</legend>
+      <div>{options.map(([v, t]) => (
+        <button key={v} type="button" className={value === v ? 'on' : ''} aria-pressed={value === v} onClick={() => onChange(value === v ? null : v)}>{t}</button>
+      ))}</div>
+    </fieldset>
+  )
+}
+
+const WINDOW_DAYS: Record<ExamWindow, number | null> = { this_week: 7, two_weeks: 14, this_month: 30, unsure: null }
 import { Panel } from '../admin/ui'
 import { sizeLabel, useStudent, useT } from './data'
 
@@ -11,13 +41,16 @@ const ACCEPT = Object.keys(ALLOWED_TYPES).map((e) => `.${e}`).join(',')
 
 export default function Materials() {
   const { s, lang } = useT()
-  const { me, data, reload } = useStudent()
+  const { me, data, reload, uploadAll } = useStudent()
+  const w = WORDS[lang]
   const [adding, setAdding] = useState(false)
   const [title, setTitle] = useState('')
   const [code, setCode] = useState('')
   const [uni, setUni] = useState(me.university ?? '')
-  const [midtermDate, setMidtermDate] = useState('')
-  const [finalDate, setFinalDate] = useState('')
+  const [level, setLevel] = useState<Level | null>(null)
+  const [win, setWin] = useState<ExamWindow | null>(null)
+  const [syllabus, setSyllabus] = useState<File | null>(null)
+  const [saving, setSaving] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const opened = data.subjects.find((x) => x.id === openId) ?? null
 
@@ -26,23 +59,19 @@ export default function Materials() {
     const cleanTitle = title.trim()
     const cleanCode = code.trim() || null
     const cleanUni = uni.trim() || null
+    setSaving(true)
     const { data: created } = await supabase
       .from('subjects')
-      .insert({ student_id: me.id, title: cleanTitle, course_code: cleanCode, university: cleanUni })
+      .insert({ student_id: me.id, title: cleanTitle, course_code: cleanCode, university: cleanUni, level, exam_window: win, exam_window_set_at: win ? new Date().toISOString() : null })
       .select('id')
       .single()
 
     if (created?.id) {
-      const examsToInsert: { student_id: string; subject_id: string; kind: ExamKind; exam_date: string }[] = []
-      if (midtermDate) examsToInsert.push({ student_id: me.id, subject_id: created.id, kind: 'midterm', exam_date: midtermDate })
-      if (finalDate) examsToInsert.push({ student_id: me.id, subject_id: created.id, kind: 'final', exam_date: finalDate })
-      if (examsToInsert.length > 0) {
-        await supabase.from('exams').insert(examsToInsert)
-      }
       trackGrowthEvent({ name: 'AddSubject', params: { subject_name: cleanTitle, course_code: cleanCode, university: cleanUni } })
+      if (syllabus) await uploadAll([syllabus], created.id)
     }
 
-    setTitle(''); setCode(''); setMidtermDate(''); setFinalDate(''); setAdding(false)
+    setTitle(''); setCode(''); setLevel(null); setWin(null); setSyllabus(null); setAdding(false); setSaving(false)
     reload()
     if (created?.id) setOpenId(created.id)
   }
@@ -60,9 +89,13 @@ export default function Materials() {
             <label className="f"><span>{s.subjectTitle}</span><input required dir="auto" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></label>
             <label className="f"><span>{s.courseCode}</span><input dir="auto" maxLength={40} value={code} onChange={(e) => setCode(e.target.value)} /></label>
             <label className="f"><span>{s.university}</span><input dir="auto" maxLength={200} value={uni} onChange={(e) => setUni(e.target.value)} /></label>
-            <label className="f"><span>{s.examMidterm} ({s.examDate})</span><input type="date" value={midtermDate} onChange={(e) => setMidtermDate(e.target.value)} /></label>
-            <label className="f"><span>{s.examFinal} ({s.examDate})</span><input type="date" value={finalDate} onChange={(e) => setFinalDate(e.target.value)} /></label>
-            <button className="btn primary">{s.save}</button>
+            <Choice label={w.levelQ} value={level} onChange={setLevel} options={[['lost', w.lost], ['review', w.review], ['solid', w.solid]]} />
+            <Choice label={w.examQ} value={win} onChange={setWin} options={[['this_week', w.thisWeek], ['two_weeks', w.twoWeeks], ['this_month', w.thisMonth], ['unsure', w.unsure]]} />
+            <label className="f ax-syllabus"><span>{w.syl}</span>
+              <input type="file" accept={ACCEPT} onChange={(e) => setSyllabus(e.target.files?.[0] ?? null)} />
+              <small className="muted">{w.sylHint}</small>
+            </label>
+            <button className="btn primary" disabled={saving}>{saving ? s.saving : s.save}</button>
             <button type="button" className="btn" onClick={() => setAdding(false)}>{s.cancel}</button>
           </form>
         </Panel>
@@ -204,7 +237,12 @@ function Shelf({ subjects, openId, onOpen, onAdd }: { subjects: Subject[]; openI
   const today = new Date(); today.setHours(0, 0, 0, 0)
   const daysTo = (id: string) => {
     const next = data.exams.filter((e) => e.subject_id === id).map((e) => new Date(e.exam_date + 'T00:00:00').getTime()).filter((t) => t >= today.getTime()).sort()[0]
-    return next === undefined ? null : Math.round((next - today.getTime()) / 86400000)
+    if (next !== undefined) return Math.round((next - today.getTime()) / 86400000)
+    const x = subjects.find((y) => y.id === id)
+    const span = x?.exam_window ? WINDOW_DAYS[x.exam_window] : null
+    if (!span || !x?.exam_window_set_at) return null
+    const left = Math.ceil((new Date(x.exam_window_set_at).getTime() + span * 86400000 - Date.now()) / 86400000)
+    return left >= 0 ? left : null
   }
   return (
     <div className="ax-shelf" role="list">
@@ -216,6 +254,7 @@ function Shelf({ subjects, openId, onOpen, onAdd }: { subjects: Subject[]; openI
             <button key={x.id} role="listitem" type="button" className={`ax-book ${openId === x.id ? 'on' : ''}`}
               style={{ ['--spine' as string]: spineOf(x.id), ['--h' as string]: `${170 + ((i * 37) % 50)}px` }}
               onClick={() => onOpen(openId === x.id ? null : x.id)} aria-expanded={openId === x.id} title={x.title}>
+              {x.level === 'lost' && <i className="ax-book-flag" title={WORDS[lang].needs} />}
               {d !== null && d <= 30 && <em className="ax-book-exam">{d === 0 ? (lang === 'ar' ? 'اليوم' : 'TODAY') : `${d}${lang === 'ar' ? ' يوم' : 'D'}`}</em>}
               <span className="ax-book-title" dir="auto">{x.title}</span>
               <span className="ax-book-code" dir="ltr">{x.course_code || '—'}</span>

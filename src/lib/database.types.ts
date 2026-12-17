@@ -156,6 +156,9 @@ export type Subject = Timestamps & {
   title: string
   course_code: string | null
   university: string | null
+  level?: 'lost' | 'review' | 'solid' | null
+  exam_window?: 'this_week' | 'two_weeks' | 'this_month' | 'unsure' | null
+  exam_window_set_at?: string | null
 }
 
 export type FileRow = Timestamps & {
