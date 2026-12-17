@@ -83,27 +83,49 @@ async function send(db: SupabaseClient, channel: Channel, id: string, text: stri
   return r
 }
 
-const BUCKET = 'inbox-media'
+const BUCKET = 'inbox-media'                                         // old Supabase copies (sb:), read only
+const MEDIA = 'https://media.axiomacademyeg.com/inbox/'               // R2 via the axiom-media worker (r2:)
 const EXT: Record<string, string> = { 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/mpeg': 'mp3', 'audio/aac': 'aac', 'audio/amr': 'amr', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'application/pdf': 'pdf' }
+const KEEP = /^(audio|image)\//                                       // voice notes + photos are copied; big files are not
 
-/** WhatsApp media ids expire, so the first view copies the file into private storage. */
-async function mediaLink(db: SupabaseClient, channel: Channel, number: string, messageId: string) {
+async function r2Put(key: string, bytes: Uint8Array, mime: string) {
+  const r = await fetch(MEDIA + key, { method: 'PUT', headers: { Authorization: `Bearer ${env('INBOX_KEY')}`, 'Content-Type': mime }, body: bytes as BodyInit })
+  if (!r.ok) throw new Error(`r2 upload ${r.status}`)
+}
+async function r2Link(key: string) {
+  const e = String(Math.floor(Date.now() / 1000) + 3600)
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(env('INBOX_KEY')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const sig = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(`${key}|${e}`))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  return `${MEDIA}${key}?e=${e}&s=${sig}`
+}
+async function waInfo(mediaId: string) {
+  const info = await (await fetch(`${GRAPH}/${mediaId}`, { headers: { Authorization: `Bearer ${env('WHATSAPP_TOKEN')}` } })).json().catch(() => ({}))
+  return { mime: String(info.mime_type ?? 'application/octet-stream').split(';')[0], size: Number(info.file_size ?? 0) }
+}
+
+/** Voice notes and photos: copied once to R2, then short signed links. Big files: streamed from Meta on demand (raw). */
+async function mediaLink(db: SupabaseClient, channel: Channel, number: string, messageId: string, raw: boolean): Promise<Response> {
   const { data: m } = await db.from('academy_messages').select('id, media_url, kind').eq('id', messageId).eq('channel', channel).eq('number', number).maybeSingle()
-  if (!m?.media_url) return null
-  let path = m.media_url as string
-  if (/^https?:/.test(path)) return { url: path }
-  if (path.startsWith('wa:')) {
-    const mediaId = path.slice(3)
-    const info = await (await fetch(`${GRAPH}/${mediaId}`, { headers: { Authorization: `Bearer ${env('WHATSAPP_TOKEN')}` } })).json().catch(() => ({}))
-    const mime = String(info.mime_type ?? 'application/octet-stream').split(';')[0]
+  const stored = (m?.media_url as string | undefined) ?? ''
+  if (!m || !stored) return json({ error: 'no_media' }, 404)
+  if (/^https?:/.test(stored)) return json({ url: stored })
+  if (stored.startsWith('r2:')) return json({ url: await r2Link(stored.slice(3)) })
+  if (stored.startsWith('sb:')) {
+    const { data } = await db.storage.from(BUCKET).createSignedUrl(stored.slice(3), 3600)
+    return data ? json({ url: data.signedUrl }) : json({ error: 'no_media' }, 404)
+  }
+  const mediaId = stored.replace(/^wa:/, '')
+  const { mime } = await waInfo(mediaId)
+  if (KEEP.test(mime) && env('INBOX_KEY')) {
     const bytes = await downloadMedia(mediaId, 16 * 1024 * 1024)
-    path = `whatsapp/${number}/${m.id}.${EXT[mime] ?? 'bin'}`
-    const up = await db.storage.from(BUCKET).upload(path, bytes, { contentType: mime, upsert: true })
-    if (up.error) throw up.error
-    await db.from('academy_messages').update({ media_url: `sb:${path}` }).eq('id', m.id)
-  } else path = path.replace(/^sb:/, '')
-  const { data } = await db.storage.from(BUCKET).createSignedUrl(path, 3600)
-  return data ? { url: data.signedUrl } : null
+    const key = `whatsapp/${number}/${m.id}.${EXT[mime] ?? 'bin'}`
+    await r2Put(key, bytes, mime)
+    await db.from('academy_messages').update({ media_url: `r2:${key}` }).eq('id', m.id)
+    return json({ url: await r2Link(key) })
+  }
+  if (!raw) return json({ raw: true, mime })                          // client asks again for the bytes
+  const bytes = await downloadMedia(mediaId, 64 * 1024 * 1024)
+  return new Response(bytes as BodyInit, { headers: { ...CORS, 'Content-Type': mime, 'Cache-Control': 'private, max-age=600' } })
 }
 
 async function sendVoice(db: SupabaseClient, number: string, b64: string, mimeIn: string) {
@@ -121,10 +143,9 @@ async function sendVoice(db: SupabaseClient, number: string, b64: string, mimeIn
   const r = await waPost({ to: number, type: 'audio', audio: { id: up.id, ...(mime === 'audio/ogg' ? { voice: true } : {}) } }, phoneId)
   if (r.id) {
     const { data: row } = await db.from('academy_messages').insert({ channel: 'whatsapp', number, direction: 'out', author: 'staff', kind: 'audio', body: '[voice note]', wa_message_id: r.id }).select('id').single()
-    if (row) {
-      const path = `whatsapp/${number}/${row.id}.${EXT[mime]}`
-      const saved = await db.storage.from(BUCKET).upload(path, bytes, { contentType: mime, upsert: true })
-      if (!saved.error) await db.from('academy_messages').update({ media_url: `sb:${path}` }).eq('id', row.id)
+    if (row && env('INBOX_KEY')) {
+      const key = `whatsapp/${number}/${row.id}.${EXT[mime]}`
+      try { await r2Put(key, bytes, mime); await db.from('academy_messages').update({ media_url: `r2:${key}` }).eq('id', row.id) } catch (e) { console.error('[inbox] voice copy', e) }
     }
     await staffMessage(db, 'academy', number)
   }
@@ -155,8 +176,7 @@ Deno.serve(async (req) => {
       return r.id ? json({ ok: true }) : json({ error: r.error ?? 'send_failed' }, 502)
     }
     if (body.action === 'media') {
-      const link = await mediaLink(db, channel, id, String(body.message ?? ''))
-      return link ? json(link) : json({ error: 'no_media' }, 404)
+      return await mediaLink(db, channel, id, String(body.message ?? ''), body.raw === true)
     }
     if (body.action === 'voice') {
       if (channel !== 'whatsapp') return json({ error: 'voice_whatsapp_only' }, 400)

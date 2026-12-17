@@ -53,9 +53,17 @@ function Media({ m, channel, number, label }: { m: Msg; channel: Channel; number
   useEffect(() => {
     if (url || failed || !m.media_url) return
     let live = true
-    void supabase.functions.invoke('inbox', { body: { action: 'media', channel, id: number, message: m.id } })
-      .then(({ data }) => { if (!live) return; if (data?.url) setUrl(data.url); else setFailed(true) })
-    return () => { live = false }
+    let objectUrl: string | null = null
+    void (async () => {
+      const { data } = await supabase.functions.invoke('inbox', { body: { action: 'media', channel, id: number, message: m.id } })
+      if (!live) return
+      if (data?.url) { setUrl(data.url); return }
+      if (!data?.raw) { setFailed(true); return }
+      const big = await supabase.functions.invoke('inbox', { body: { action: 'media', channel, id: number, message: m.id, raw: true } })
+      if (!live) return
+      if (big.data instanceof Blob) { objectUrl = URL.createObjectURL(big.data); setUrl(objectUrl) } else setFailed(true)
+    })()
+    return () => { live = false; if (objectUrl) URL.revokeObjectURL(objectUrl) }
   }, [url, failed, m.media_url, m.id, channel, number])
   const kind = m.kind ?? ''
   if (failed) return <span className="ib-media-off"><Paperclip size={13} /> {kind === 'audio' ? label.voiceNote : label.attachment}</span>

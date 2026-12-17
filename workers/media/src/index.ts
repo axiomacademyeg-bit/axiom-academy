@@ -1,9 +1,11 @@
 // Axiom media worker: Zoom cloud recordings → Google Drive (cron), and protected playback for students.
+// Inbox: WhatsApp voice notes and photos live in R2 (bucket axiom-inbox); /inbox/* is written by Supabase (INBOX_KEY) and read with signed links.
 // Video bytes pass through Cloudflare only; Supabase is used for small reads/writes (sessions, recording_transfers).
 export interface Env {
   SUPABASE_URL: string; SITE_ORIGIN: string; SUPABASE_SERVICE_KEY: string; SIGNING_KEY: string
   ZOOM_ACCOUNT_ID: string; ZOOM_CLIENT_ID: string; ZOOM_CLIENT_SECRET: string
   GOOGLE_DRIVE_CLIENT_ID: string; GOOGLE_DRIVE_CLIENT_SECRET: string; GOOGLE_DRIVE_REFRESH_TOKEN: string
+  INBOX: R2Bucket; INBOX_KEY: string
 }
 // deno-lint-ignore no-explicit-any
 type Any = any
@@ -174,11 +176,39 @@ async function stream(req: Request, env: Env, tok: string) {
   return new Response(r.body, { status: r.status, headers: h })
 }
 
+// ── Inbox media (R2) ──────────────────────────────────────────
+async function inboxSig(env: Env, key: string, exp: string) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.INBOX_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  return b64u(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(`${key}|${exp}`)))
+}
+const safeEq = (a: string, b: string) => a.length === b.length && [...a].reduce((d, c, i) => d | (c.charCodeAt(0) ^ b.charCodeAt(i)), 0) === 0
+async function inbox(req: Request, env: Env, key: string, url: URL) {
+  if (!env.INBOX_KEY || !/^[\w\-/.]{1,200}$/.test(key) || key.includes('..')) return new Response('bad key', { status: 400 })
+  if (req.method === 'PUT') {
+    if (!safeEq(req.headers.get('Authorization') ?? '', `Bearer ${env.INBOX_KEY}`)) return new Response('unauthorized', { status: 401 })
+    const type = req.headers.get('Content-Type') ?? 'application/octet-stream'
+    if (!/^(audio|image)\//.test(type)) return new Response('only audio and images', { status: 415 })
+    await env.INBOX.put(key, req.body, { httpMetadata: { contentType: type } })
+    return new Response('ok')
+  }
+  const exp = url.searchParams.get('e') ?? '', sig = url.searchParams.get('s') ?? ''
+  if (!/^\d+$/.test(exp) || Number(exp) < Date.now() / 1000 || !safeEq(sig, await inboxSig(env, key, exp))) return new Response('link expired', { status: 403 })
+  const range = req.headers.get('Range')
+  const obj = await env.INBOX.get(key, range ? { range: req.headers } : undefined)
+  if (!obj) return new Response('not found', { status: 404 })
+  const h = new Headers({ 'Content-Type': obj.httpMetadata?.contentType ?? 'application/octet-stream', 'Cache-Control': 'private, max-age=3600', 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' })
+  const r = (obj as R2ObjectBody & { range?: { offset: number; length: number } }).range
+  if (range && r) { h.set('Content-Range', `bytes ${r.offset}-${r.offset + r.length - 1}/${obj.size}`); h.set('Content-Length', String(r.length)); return new Response(obj.body, { status: 206, headers: h }) }
+  h.set('Content-Length', String(obj.size))
+  return new Response(obj.body, { headers: h })
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url)
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(env) })
     if (req.method === 'POST' && url.pathname === '/token') return issueToken(req, env)
+    if (url.pathname.startsWith('/inbox/') && (req.method === 'GET' || req.method === 'PUT')) return inbox(req, env, url.pathname.slice(7), url)
     if (req.method === 'GET' && url.pathname.startsWith('/v/')) return stream(req, env, url.pathname.slice(3))
     return new Response('not found', { status: 404 })
   },
