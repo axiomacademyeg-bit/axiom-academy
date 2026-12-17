@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BarChart3, CalendarDays, MessagesSquare, CreditCard, ExternalLink, Globe, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, Target, Users, UserCog } from 'lucide-react'
+import { BarChart3, CalendarDays, Inbox as InboxIcon, MessagesSquare, CreditCard, ExternalLink, Globe, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, Target, Users, UserCog } from 'lucide-react'
 import { Link, usePath } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
 import Guard from '../Guard'
@@ -15,6 +15,7 @@ import Payments from './Payments'
 import FollowUps from './FollowUps'
 import Team from './Team'
 import Chats from './Chats'
+import Inbox from './Inbox'
 import Growth from './Growth'
 import Assistant from './Assistant'
 import WhatsAppStop from './WhatsAppStop'
@@ -30,6 +31,7 @@ const NAV = [
   { href: '/admin/sessions', key: 'sessions', icon: CalendarDays, Page: Sessions },
   { href: '/admin/payments', key: 'payments', icon: CreditCard, Page: Payments },
   { href: '/admin/follow-ups', key: 'followUps', icon: ListChecks, Page: FollowUps },
+  { href: '/admin/inbox', key: 'inbox', icon: InboxIcon, Page: Inbox },
   { href: '/admin/chats', key: 'chats', icon: MessagesSquare, Page: Chats },
   { href: '/admin/growth', key: 'growthNav', icon: BarChart3, Page: Growth },
   { href: '/admin/team', key: 'team', icon: UserCog, Page: Team },

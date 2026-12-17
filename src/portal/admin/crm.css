@@ -463,3 +463,60 @@
   .assignment-tree .tree-msg.lane-student, .assignment-tree .tree-msg.lane-admin, .assignment-tree .tree-msg.lane-tutor { grid-column: 1; }
   .assignment-tree .tree-lane { display: block; }
 }
+
+/* Unified inbox (WhatsApp · Messenger · Instagram) */
+.crm .ib { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); height: calc(100dvh - 190px); min-height: 480px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--panel); }
+.crm .ib-list { display: flex; flex-direction: column; min-height: 0; border-inline-end: 1px solid var(--line); }
+.crm .ib-tools { display: grid; gap: 10px; padding: 12px; border-block-end: 1px solid var(--line); }
+.crm .ib-tools .chips { flex-wrap: wrap; }
+.crm .ib-list ul { list-style: none; margin: 0; padding: 0; overflow: auto; overscroll-behavior: contain; flex: 1; }
+.crm .ib-empty { padding: 28px 18px; color: var(--muted); line-height: 1.8; font-size: var(--fs-sm); }
+.crm .ib-row { display: flex; gap: 12px; align-items: center; width: 100%; padding: 12px 14px; border: 0; border-block-end: 1px solid var(--line); background: transparent; color: inherit; text-align: start; font: inherit; cursor: pointer; }
+.crm .ib-row:hover { background: rgba(255,255,255,.03); }
+.crm .ib-row.on { background: var(--teal-soft); }
+.crm .ib-row-main { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.crm .ib-row-top, .crm .ib-row-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.crm .ib-row-top b { font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm .ib-row-top time { flex: none; font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.crm .ib-row-sub > span { font-size: var(--fs-xs); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm .ib-row-sub em { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: rgb(198 244 50); color: #1C1C1C; font: 700 11px/20px sans-serif; text-align: center; font-style: normal; }
+.crm .ib-face { position: relative; flex: none; width: 42px; height: 42px; }
+.crm .ib-face > img, .crm .ib-face > .avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; }
+.crm .ch-mark { position: absolute; inset-block-end: -2px; inset-inline-end: -2px; width: 17px; height: 17px; padding: 2px; border-radius: 50%; background: var(--bg); }
+.crm .ch-wa { color: #25D366; } .crm .ch-ms { color: #0A7CFF; } .crm .ch-ig { color: #E1306C; }
+
+.crm .ib-chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.crm .ib-pick { margin: auto; color: var(--muted); }
+.crm .ib-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-block-end: 1px solid var(--line); }
+.crm .ib-head > div { display: grid; gap: 2px; min-width: 0; }
+.crm .ib-head small { color: var(--muted); font-size: var(--fs-xs); }
+.crm .ib-back { display: none; border: 0; background: none; color: inherit; cursor: pointer; padding: 6px; }
+[dir='rtl'] .crm .ib-back svg, .crm[dir='rtl'] .ib-back svg { transform: scaleX(-1); }
+.crm .ib-mode { display: flex; align-items: center; gap: 6px; margin: 0; padding: 7px 16px; font-size: var(--fs-xs); color: var(--ink-2); background: rgba(255,255,255,.03); border-block-end: 1px solid var(--line); }
+.crm .ib-msgs { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 18px 16px; display: flex; flex-direction: column; gap: 8px; }
+.crm .ib-msg { max-width: min(72%, 560px); display: grid; gap: 3px; }
+.crm .ib-msg.in { align-self: flex-start; }
+.crm .ib-msg.out { align-self: flex-end; justify-items: end; }
+.crm .ib-msg small { font-size: 11px; color: var(--muted); }
+.crm .ib-msg p { margin: 0; padding: 8px 11px 6px; border-radius: 14px; background: #2E2E2C; line-height: 1.7; font-size: var(--fs-sm); white-space: pre-wrap; overflow-wrap: anywhere; display: grid; gap: 4px; }
+.crm .ib-msg p time { justify-self: end; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.crm .ib-msg p img { max-width: 260px; max-height: 320px; border-radius: 10px; }
+.crm .ib-msg p a { display: inline-flex; align-items: center; gap: 5px; color: inherit; }
+.crm .ib-whatsapp .ib-msg.out p { background: #134D37; }
+.crm .ib-messenger .ib-msg.out p { background: #0A5FC2; color: #fff; }
+.crm .ib-instagram .ib-msg.out p { background: #5B2A86; color: #fff; }
+.crm .ib-messenger .ib-msg.out p time, .crm .ib-instagram .ib-msg.out p time { color: rgba(255,255,255,.7); }
+.crm .ib-closed, .crm .ib-error { margin: 0; padding: 8px 16px; font-size: var(--fs-xs); line-height: 1.7; border-block-start: 1px solid var(--line); }
+.crm .ib-closed { color: var(--muted); }
+.crm .ib-error { color: #F08A8A; }
+.crm .ib-composer { display: flex; gap: 10px; align-items: flex-end; padding: 12px 16px; border-block-start: 1px solid var(--line); }
+.crm .ib-composer textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 160px; resize: vertical; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; }
+.crm .ib-composer .btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.crm .ib-composer .btn:active:not(:disabled) { transform: scale(.98); }
+@media (max-width: 820px) {
+  .crm .ib { grid-template-columns: 1fr; height: calc(100dvh - 170px); }
+  .crm .ib.ib-has-sel .ib-list { display: none; }
+  .crm .ib:not(.ib-has-sel) .ib-chat { display: none; }
+  .crm .ib-back { display: inline-flex; }
+  .crm .ib-msg { max-width: 86%; }
+}

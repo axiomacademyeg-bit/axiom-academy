@@ -1,4 +1,5 @@
 // Meta Lead Ads (Instant Forms) → meta_leads → admin push/email + WhatsApp welcome (Migration 75).
+// Also receives Messenger + Instagram DMs (entry.messaging) for the unified inbox (Migration 81).
 // GET  : Meta webhook verification (META_LEADS_VERIFY_TOKEN).
 // POST : Meta "leadgen" change, signed with X-Hub-Signature-256 (META_APP_SECRET, falling back to WHATSAPP_APP_SECRET
 //        when the Page webhook lives on the same Meta app). Answers 200 at once; the lead fetch, push and welcome run after.
@@ -11,6 +12,7 @@ import { pushUser } from '../_shared/push.ts'
 import { esc, GRAPH, waPost } from '../_shared/relay.ts'
 import { isTutorContact, academyPhoneId } from '../_shared/academy.ts'
 import { mapFields, normalizePhone } from './map.ts'
+import { handleSocialEvent } from '../_shared/social-inbox.ts'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
 const DEFAULT_FORM = '__LEAD_FORM_ID__'
@@ -235,5 +237,7 @@ Deno.serve(async (req) => {
   try { evt = JSON.parse(raw) } catch { return new Response('ok', { status: 200 }) }
   const changes = (evt.entry ?? []).flatMap((e: any) => (e.changes ?? []).filter((c: any) => c.field === 'leadgen').map((c: any) => ({ ...c.value, page_id: c.value?.page_id ?? e.id })))
   later(Promise.allSettled(changes.map((v: any) => handleChange(db, v))))
+  // Messenger / Instagram DMs for the unified inbox (Migration 81).
+  if ((evt.object === 'page' || evt.object === 'instagram') && (evt.entry ?? []).some((e: any) => e.messaging?.length)) later(handleSocialEvent(db, evt))
   return new Response('ok', { status: 200 })
 })
