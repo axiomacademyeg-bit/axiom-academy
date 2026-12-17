@@ -13,6 +13,8 @@ import { esc, GRAPH, waPost } from '../_shared/relay.ts'
 import { isTutorContact, academyPhoneId } from '../_shared/academy.ts'
 import { mapFields, normalizePhone } from './map.ts'
 import { handleSocialEvent } from '../_shared/social-inbox.ts'
+import { notifyAdmin } from '../_shared/relay.ts'
+import { enqueueMetaCapiEvent } from '../_shared/meta-capi.ts'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
 const DEFAULT_FORM = '__LEAD_FORM_ID__'
@@ -201,15 +203,43 @@ async function backfill(db: SupabaseClient, formId: string) {
   return { ok: true, seen, added }
 }
 
+/** Homepage booking form (design/motion/index.html) → leads(source=website) + admin alert + CAPI Lead (deduped with the browser pixel by event_id). */
+async function siteLead(db: SupabaseClient, b: Record<string, unknown>, origin: string) {
+  if (!/^https:\/\/([a-z0-9-]+\.)?(axiomacademyeg\.com|axiom-academy\.pages\.dev)$/.test(origin)) return { ok: false, error: 'origin' }
+  const str = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n)
+  const name = str(b.name, 120), phoneRaw = str(b.phone, 30), university = str(b.university, 120), course = str(b.course, 160), format = str(b.format, 40), eventId = str(b.event_id, 80)
+  if (str(b.hp, 50)) return { ok: true } // honeypot
+  const phone = normalizePhone(phoneRaw) ?? phoneRaw.replace(/[^\d+]/g, '')
+  if (!name || phone.replace(/\D/g, '').length < 8) return { ok: false, error: 'invalid' }
+  const since = new Date(Date.now() - 10 * 60_000).toISOString()
+  const { count } = await db.from('leads').select('id', { count: 'exact', head: true }).eq('phone', phone).eq('source', 'website').gte('created_at', since)
+  if (count) return { ok: true, duplicate: true }
+  const message = [university && `University: ${university}`, format && `Format: ${format}`].filter(Boolean).join('\n') || null
+  const { error } = await db.from('leads').insert({ source: 'website', status: 'new', name, phone, subject: course || null, message })
+  if (error) return { ok: false, error: 'insert' }
+  later(notifyAdmin(db, `🆕 *Website booking form*\n${esc(name)} · ${esc(phone)}${course ? `\n📘 ${esc(course)}` : ''}${university ? `\n🎓 ${esc(university)}` : ''}${format ? `\n👥 ${esc(format)}` : ''}`))
+  if (eventId) later(enqueueMetaCapiEvent(db, { eventId, eventName: 'Lead', actionSource: 'website', phone, customData: { content_name: course || 'booking form' } }))
+  return { ok: true }
+}
+
 Deno.serve(async (req) => {
   const url = new URL(req.url)
   if (req.method === 'GET') {
     const ok = url.searchParams.get('hub.mode') === 'subscribe' && !!env('META_LEADS_VERIFY_TOKEN') && url.searchParams.get('hub.verify_token') === env('META_LEADS_VERIFY_TOKEN')
     return ok ? new Response(url.searchParams.get('hub.challenge') ?? '', { status: 200 }) : new Response('forbidden', { status: 403 })
   }
+  const origin = req.headers.get('origin') ?? ''
+  const cors = { 'Access-Control-Allow-Origin': origin || '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'content-type', Vary: 'Origin' }
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
   if (req.method !== 'POST') return new Response('method not allowed', { status: 405 })
   const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'))
   const raw = await req.text()
+  if (url.searchParams.get('site_lead') === '1') {
+    let b: Record<string, unknown> = {}
+    try { b = JSON.parse(raw || '{}') } catch { /* empty */ }
+    const r = await siteLead(db, b, origin)
+    return Response.json(r, { status: r.ok ? 200 : 400, headers: cors })
+  }
 
   const key = req.headers.get('x-backfill-key')
   if (key) {

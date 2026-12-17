@@ -33,12 +33,14 @@ function ActivityLog() {
   )
 }
 
+type CapiRow = { event_name: string; status: string; pixel_id: string; created_at: string }
 type MetaLead = { id: string; full_name: string | null; campaign_name: string | null; ad_name: string | null; created_at: string }
 
 const T = {
-  en: { month: 'Month', newContacts: 'New contacts', newContactsHint: 'first message on WhatsApp, Messenger or a form', signups: 'Student sign-ups', requests: 'Session requests', requestsHint: 'cancelled', paidCount: 'Payments completed', revenue: 'Revenue', sessionsDone: 'Sessions held', adLeads: 'Lead ads (Meta campaigns)', adLeadsHint: 'Only leads from Facebook / Instagram lead-form campaigns', byCampaign: 'By campaign', noAds: 'No lead-ad leads this month.', vsPrev: 'vs previous month' },
-  ar: { month: 'الشهر', newContacts: 'تواصل جديد', newContactsHint: 'أول رسالة على الواتساب أو ماسنجر أو فورم', signups: 'طلاب سجّلوا', requests: 'طلبات جلسات', requestsHint: 'اتلغت', paidCount: 'مدفوعات تمت', revenue: 'الإيراد', sessionsDone: 'جلسات اتعملت', adLeads: 'ليدز الإعلانات (كامبينات Meta)', adLeadsHint: 'الليدز اللي جت من فورمات إعلانات فيسبوك وانستجرام بس', byCampaign: 'حسب الكامبين', noAds: 'مفيش ليدز من الإعلانات الشهر ده.', vsPrev: 'مقارنة بالشهر اللي فات' },
+  en: { month: 'Month', newContacts: 'New contacts', newContactsHint: 'first message on WhatsApp, Messenger or a form', signups: 'Student sign-ups', requests: 'Session requests', requestsHint: 'cancelled', paidCount: 'Payments completed', revenue: 'Revenue', sessionsDone: 'Sessions held', adLeads: 'Lead ads (Meta campaigns)', adLeadsHint: 'Only leads from Facebook / Instagram lead-form campaigns', byCampaign: 'By campaign', noAds: 'No lead-ad leads this month.', vsPrev: 'vs previous month', sources: 'Where contacts came from', tracking: 'Meta tracking', pixel: 'Website pixel', pixelOn: 'Installed on the homepage and the portal', capi: 'Server events sent to Meta this month', capiNone: 'No server events yet this month.', sent: 'sent', failed: 'failed', pending: 'waiting', src: { whatsapp: 'WhatsApp', website: 'Website form', messenger: 'Messenger', instagram: 'Instagram', meta_lead_ad: 'Lead ad' } as Record<string, string> },
+  ar: { month: 'الشهر', newContacts: 'تواصل جديد', newContactsHint: 'أول رسالة على الواتساب أو ماسنجر أو فورم', signups: 'طلاب سجّلوا', requests: 'طلبات جلسات', requestsHint: 'اتلغت', paidCount: 'مدفوعات تمت', revenue: 'الإيراد', sessionsDone: 'جلسات اتعملت', adLeads: 'ليدز الإعلانات (كامبينات Meta)', adLeadsHint: 'الليدز اللي جت من فورمات إعلانات فيسبوك وانستجرام بس', byCampaign: 'حسب الكامبين', noAds: 'مفيش ليدز من الإعلانات الشهر ده.', vsPrev: 'مقارنة بالشهر اللي فات', sources: 'التواصل جه منين', tracking: 'تتبّع Meta', pixel: 'بيكسل الموقع', pixelOn: 'متركّب على الصفحة الرئيسية والبوابة', capi: 'أحداث السيرفر اللي اتبعتت لميتا الشهر ده', capiNone: 'مفيش أحداث سيرفر لسه الشهر ده.', sent: 'اتبعت', failed: 'فشل', pending: 'مستني', src: { whatsapp: 'واتساب', website: 'فورم الموقع', messenger: 'ماسنجر', instagram: 'انستجرام', meta_lead_ad: 'إعلان ليدز' } as Record<string, string> },
 }
+const PIXEL = '1192589613309886'
 const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 const range = (key: string) => { const [y, mo] = key.split('-').map(Number); return [new Date(y, mo - 1, 1).getTime(), new Date(y, mo, 1).getTime()] as const }
 const pct = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : null)
@@ -52,6 +54,11 @@ export default function Overview() {
   const locale = lang === 'ar' ? 'ar' : 'en-GB'
   const [month, setMonth] = useState(() => monthKey(new Date()))
   const [metaLeads, setMetaLeads] = useState<MetaLead[]>([])
+  const [capi, setCapi] = useState<CapiRow[]>([])
+  useEffect(() => {
+    supabase.from('meta_capi_events').select('event_name, status, pixel_id, created_at').order('created_at', { ascending: false }).limit(2000)
+      .then(({ data: rows }) => setCapi((rows as CapiRow[] | null) ?? []))
+  }, [])
   useEffect(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ;(supabase as any).from('meta_leads').select('id, full_name, campaign_name, ad_name, created_at').order('created_at', { ascending: false }).limit(2000)
@@ -75,7 +82,9 @@ export default function Overview() {
       for (const p of data.payments) if (p.status === 'paid' && inM(p.paid_at)) { paid++; rev[p.currency] = (rev[p.currency] ?? 0) + Number(p.amount) }
       for (const x of real) if (x.payment_state === 'paid' && inM(x.paid_at) && x.payment_amount) { paid++; const c = x.payment_currency ?? 'EGP'; rev[c] = (rev[c] ?? 0) + Number(x.payment_amount) }
       const ads = metaLeads.filter((l) => inM(l.created_at))
-      return { contacts, signups, requests: reqs.length, cancelled, held, paid, rev, ads }
+      const bySource = Object.entries(data.leads.filter((l) => inM(l.created_at)).reduce<Record<string, number>>((acc, l) => { acc[l.source || '—'] = (acc[l.source || '—'] ?? 0) + 1; return acc }, {})).sort((p, q) => q[1] - p[1])
+      const events = Object.entries(capi.filter((e) => e.pixel_id === PIXEL && inM(e.created_at)).reduce<Record<string, Record<string, number>>>((acc, e) => { (acc[e.event_name] ??= {})[e.status] = (acc[e.event_name]?.[e.status] ?? 0) + 1; return acc }, {}))
+      return { contacts, signups, requests: reqs.length, cancelled, held, paid, rev, ads, bySource, events }
     }
     const [y, mo] = month.split('-').map(Number)
     const cur = stats(month), prev = stats(monthKey(new Date(y, mo - 2, 1)))
@@ -83,7 +92,7 @@ export default function Overview() {
     const upcoming = data.sessions.filter((x) => x.status === 'scheduled' && new Date(x.starts_at).getTime() >= now).slice(0, 6)
     const attention = data.followUps.filter((f) => !f.done && new Date(f.due_at).getTime() < now + DAY).slice(0, 6)
     return { cur, prev, byCampaign, upcoming, attention }
-  }, [data, now, month, metaLeads])
+  }, [data, now, month, metaLeads, capi])
 
   const { cur, prev } = m
   const revenueText = Object.entries(cur.rev).map(([c, n]) => fmtMoney(n, c)).join(' · ') || '—'
@@ -132,6 +141,26 @@ export default function Overview() {
                 ))}
               </ul>
             </>
+          )}
+        </Panel>
+
+        <Panel title={t.tracking}>
+          <ul className="rows">
+            <li><span className="dot-ok" aria-hidden style={{ inlineSize: 10, blockSize: 10, borderRadius: 99, background: '#7bd88f', flex: 'none' }} />
+              <div className="grow"><b>{t.pixel} · <span className="num">{PIXEL}</span></b><small>{t.pixelOn}</small></div></li>
+          </ul>
+          <h4 style={{ margin: '12px 0 6px' }}>{t.capi}</h4>
+          {cur.events.length === 0 ? <Empty>{t.capiNone}</Empty> : (
+            <ul className="rows">{cur.events.map(([name, st]) => (
+              <li key={name}><div className="grow"><b>{name}</b><small>{(st.sent ?? 0)} {t.sent}{st.failed ? ` · ${st.failed} ${t.failed}` : ''}{st.pending ? ` · ${st.pending} ${t.pending}` : ''}</small></div></li>
+            ))}</ul>
+          )}
+          <h4 style={{ margin: '12px 0 6px' }}>{t.sources}</h4>
+          {cur.bySource.length === 0 ? <Empty>{s.nothing}</Empty> : (
+            <div className="funnel">{cur.bySource.map(([src, n]) => (
+              <div key={src} className="funnel-row"><span>{t.src[src] ?? src}</span>
+                <div className="bar"><div className="fill fill-contacted" style={{ inlineSize: `${(n / Math.max(1, cur.bySource[0][1])) * 100}%` }} /></div><b>{n}</b></div>
+            ))}</div>
           )}
         </Panel>
 
