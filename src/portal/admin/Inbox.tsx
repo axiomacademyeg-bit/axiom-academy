@@ -286,7 +286,7 @@ export default function Inbox() {
               {current.channel === 'whatsapp' && detail && (
                 <p className="ib-mode">
                   {humanActive ? <><UserRound size={14} /> {tx.human} {time(detail.human_until!)}</> : <><Bot size={14} /> {tx.botOn}</>}
-                  <button type="button" className="ib-mode-btn" onClick={() => void setAi(!humanActive)}>{humanActive ? tx.aiBack : tx.takeOver}</button>
+                  <button type="button" className="ib-mode-btn" onClick={() => void setAi(humanActive)}>{humanActive ? tx.aiBack : tx.takeOver}</button>
                 </p>
               )}
               <div className={`ib-msgs ib-${current.channel}`}>
