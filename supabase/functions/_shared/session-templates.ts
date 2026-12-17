@@ -4,7 +4,7 @@ import { env, GRAPH } from './relay.ts'
 // Neutral-number templates (tutors receive some of them, so no academy name). Used outside the 24-hour window.
 export const SESSION_TEMPLATES = [
   { name: 'session_join_details', category: 'UTILITY', language: 'en', components: [
-    { type: 'BODY', text: 'Your {{1}} session starts in 5 minutes ({{2}}).\nMeeting ID: {{3}}\nPasscode: {{4}}\nSee you there.',
+    { type: 'BODY', text: 'Reminder for your booked {{1}} session at {{2}}. It starts in 5 minutes.\nMeeting ID: {{3}}\nPasscode: {{4}}\nUse the button below to join.',
       example: { body_text: [['Mathematics', 'Thu 6 Nov, 4:00 pm', '812 3456 7890', '483920']] } },
     { type: 'BUTTONS', buttons: [{ type: 'URL', text: 'Join Zoom', url: 'https://zoom.us/j/{{1}}', example: ['81234567890?pwd=abc123'] }] },
   ] },
@@ -29,11 +29,11 @@ export const SESSION_TEMPLATES = [
       example: { body_text: [['Mathematics', 'Your connection dropped. Here is a new link: https://zoom.us/j/81234567890']] } },
   ] },
   { name: 'session_time_offer', category: 'UTILITY', language: 'en', components: [
-    { type: 'BODY', text: 'Proposed session time: {{1}}.\nReply OK to accept, or suggest another day and time.\nRef {{2}}',
+    { type: 'BODY', text: 'Proposed session time: {{1}}.\nReply OK to accept, or suggest another day and time.\nRef {{2}} (for our records).',
       example: { body_text: [['Fri 6 Nov, 4:00 pm (Africa/Cairo)', 'S8bd6cdf2 / 2']] } },
   ] },
   { name: 'session_time_agreed', category: 'UTILITY', language: 'en', components: [
-    { type: 'BODY', text: 'Your session is confirmed for {{1}}. The join link arrives 5 minutes before it starts.\nRef {{2}}',
+    { type: 'BODY', text: 'Your session is confirmed for {{1}}. The join link arrives 5 minutes before it starts.\nRef {{2}} (for our records).',
       example: { body_text: [['Fri 6 Nov, 4:00 pm (Africa/Cairo)', 'S8bd6cdf2 / 2']] } },
   ] },
   { name: 'session_time_ask', category: 'UTILITY', language: 'en', components: [
@@ -61,7 +61,7 @@ const BUTTON_TEMPLATES = [
   ['tutor_student_left_btn', 'ar', body('الطالب لسه مارجعش لحصة {{1}} (المرجع {{2}}). تحب تعمل إيه؟', ['الرياضيات', 'S-1001']), qr('استنى', 'رابط جديد', 'إنهاء الحصة')],
   ['tutor_session_end_btn', 'en', body('Thank you! The {{1}} session (ref {{2}}) has ended. Please send your notes here.', ['Mathematics', 'S-1001']), qr('Upload notes', 'Report a problem')],
   ['tutor_session_end_btn', 'ar', body('شكرًا! حصة {{1}} (المرجع {{2}}) انتهت. ابعت الملاحظات هنا من فضلك.', ['الرياضيات', 'S-1001']), qr('رفع الملاحظات', 'الإبلاغ عن مشكلة')],
-  ['tutor_new_session_btn', 'en', body('Hello {{1}}, new session request: {{2}} with {{3}}, {{4}} ({{5}} min).\nBrief: {{6}}\nMaterials ({{7}}): {{8}}\nDoes this time work? Choose below.', ['Mohamed', 'Mathematics', 'Sara', 'Thu 6 Nov, 4:00 pm (Africa/Cairo)', '60', 'Review chapter 2', '2', 'https://drive.google.com/drive/folders/abc']), qr('Accept', 'Suggest another time')],
+  ['tutor_new_session_btn', 'en', body('Hello {{1}}, new session request: {{2}} with {{3}}, {{4}} ({{5}} min).\nBrief: {{6}}\nMaterials ({{7}}): {{8}}\nPlease check the details above and let us know if this time works for you. Choose one of the buttons below to reply.', ['Mohamed', 'Mathematics', 'Sara', 'Thu 6 Nov, 4:00 pm (Africa/Cairo)', '60', 'Review chapter 2', '2', 'https://drive.google.com/drive/folders/abc']), qr('Accept', 'Suggest another time')],
   ['tutor_new_session_btn', 'ar', body('أهلاً {{1}}، طلب حصة جديد: {{2}} مع {{3}}، {{4}} ({{5}} دقيقة).\nالمطلوب: {{6}}\nالماتريال ({{7}}): {{8}}\nهل الموعد مناسب؟ اختار من الأزرار.', ['محمد', 'الرياضيات', 'سارة', 'الخميس 4:00 م (Africa/Cairo)', '60', 'Review chapter 2', '2', 'https://drive.google.com/drive/folders/abc']), qr('موافق', 'اقترح موعد آخر')],
   ['admin_agreement_btn', 'en', body('Final agreement: {{1}} ({{2}}). Approve and place it in the CRM?', ['S-1001 Maths, Sara and Ahmed, Fri 6 Nov 4:00 pm', 'the agreed time']), qr('Approve', 'Reject')],
   ['admin_review_btn', 'en', body('Booking {{1}} ended after a disruption and needs your review: {{2}}. Please choose.', ['S-1001', 'tutor never returned, attended 20 of 60 min']), qr('Make-up', 'Treat as finished', 'Cancel')],
@@ -75,7 +75,7 @@ export const MARKETING_TEMPLATES = [
     components: [
       {
         type: 'BODY',
-        text: 'مرحباً بك! 👋\n\nمع متطلبات الفصل الدراسي وضغط المقررات، يسر أكسيوم أكاديمي (Axiom Academy) تقديم الدعم الأكاديمي لطلاب الجامعات:\n\n🔹 مراجعة وشرح المواد الهندسية والجامعية.\n🔹 مساعدة وإشراف على مشاريع التخرج والتطبيقات العملية.\n🔹 جلسات تعليمية خاصة ومكثفة مع نخبة من الأساتذة والمهندسين.\n\nإذا كنت ترغب في تحسين مستواك الدراسي أو الاستفسار عن مادة معينة، يسعدنا تواصلك معنا دائماً.',
+        text: 'مرحباً بك! 👋\n\nمع متطلبات الفصل الدراسي وضغط المقررات، يسر أكسيوم أكاديمي (Axiom Academy) تقديم الدعم الأكاديمي لطلاب الجامعات:\n\n🔹 مراجعة وشرح المواد الهندسية والجامعية.\n🔹 مراجعات مركزة قبل الميدترم والفاينال.\n🔹 جلسات تعليمية خاصة ومكثفة مع نخبة من الأساتذة والمهندسين.\n\nإذا كنت ترغب في تحسين مستواك الدراسي أو الاستفسار عن مادة معينة، يسعدنا تواصلك معنا دائماً.',
       },
       {
         type: 'FOOTER',
@@ -84,8 +84,8 @@ export const MARKETING_TEMPLATES = [
       {
         type: 'BUTTONS',
         buttons: [
-          { type: 'QUICK_REPLY', text: 'استفسار عن المواد 📚' },
-          { type: 'QUICK_REPLY', text: 'تحدث مع مستشار 💬' },
+          { type: 'QUICK_REPLY', text: 'استفسار عن المواد' },
+          { type: 'QUICK_REPLY', text: 'تحدث مع مستشار' },
         ],
       },
     ],
@@ -97,7 +97,7 @@ export const MARKETING_TEMPLATES = [
     components: [
       {
         type: 'BODY',
-        text: 'أهلاً بك! 🎓\n\nهل تحتاج لمساعدة أكاديمية في شرح موادك الجامعية أو تسليم مشاريعك الهندسية؟\n\nفي أكسيوم أكاديمي نوفر لك تدريساً مبسطاً وشاملاً لمساعدتك على التفوق الدراسي أونلاين بمواعيد مرنة تناسب جدولك.\n\nاختر من الأزرار بالأسفل لبدء المحادثة ومعرفة التفاصيل:',
+        text: 'أهلاً بك! 🎓\n\nمحتاج حد يشرحلك موادك الجامعية خطوة بخطوة؟\n\nفي أكسيوم أكاديمي بنقدّم حصص لايف أونلاين على زووم مع مدرسين متخصصين، على منهج جامعتك وبمواعيد تناسبك، وتسجيل الحصة يفضل معاك.\n\nاختار من الأزرار تحت عشان نبدأ:',
       },
       {
         type: 'FOOTER',
@@ -106,8 +106,8 @@ export const MARKETING_TEMPLATES = [
       {
         type: 'BUTTONS',
         buttons: [
-          { type: 'QUICK_REPLY', text: 'أحتاج مساعدة دراسية 📖' },
-          { type: 'QUICK_REPLY', text: 'تفاصيل التسجيل 💳' },
+          { type: 'QUICK_REPLY', text: 'عايز أحجز حصة' },
+          { type: 'QUICK_REPLY', text: 'تفاصيل التسجيل' },
         ],
       },
     ],
@@ -119,7 +119,7 @@ export const MARKETING_TEMPLATES = [
     components: [
       {
         type: 'BODY',
-        text: 'أهلاً ومرحباً بك! ✨\n\nنود الاطمئنان على سير فترك الدراسية، ونذكرك بأن فريق المهندسين والأساتذة في أكسيوم أكاديمي متواجد دائماً لمساعدتك في:\n\n• مراجعات الامتحانات النصفية والنهائية.\n• حل الواجبات ودعم المواد الصعبة.\n• الاستشارات الأكاديمية وخطط التخرج.\n\nنتمنى لك التوفيق الدائم، ويمكنك التواصل معنا مباشرة بالضغط على الأزرار بالأسفل:',
+        text: 'أهلاً ومرحباً بك! ✨\n\nحابين نطمن عليك في الترم ده، ونفكرك إن مدرسين أكسيوم أكاديمي موجودين عشان يساعدوك في:\n\n• مراجعات الميدترم والفاينال.\n• شرح المواد الصعبة في حصص لايف.\n• تنظيم المذاكرة قبل الامتحانات.\n\nبالتوفيق دايماً، ولو محتاج حاجة دوس على الأزرار تحت:',
       },
       {
         type: 'FOOTER',
@@ -128,8 +128,8 @@ export const MARKETING_TEMPLATES = [
       {
         type: 'BUTTONS',
         buttons: [
-          { type: 'QUICK_REPLY', text: 'استشارة دراسية 🎯' },
-          { type: 'QUICK_REPLY', text: 'تواصل مع المدرس 💬' },
+          { type: 'QUICK_REPLY', text: 'استشارة دراسية' },
+          { type: 'QUICK_REPLY', text: 'احجز حصة' },
         ],
       },
     ],
