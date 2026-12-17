@@ -2,10 +2,13 @@
 // POST {action:'list'}                         → threads, newest first, with unread counts
 // POST {action:'thread', channel, id}          → last 200 messages, marks the chat read
 // POST {action:'send', channel, id, text}      → sends as staff; WhatsApp also hands the chat to a person for 2h
+// POST {action:'media', channel, id, message}  → short signed link to a message's voice note / photo / file
+// POST {action:'voice', channel:'whatsapp', id, audio(base64), mime} → sends a recorded voice note
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { academyPhoneId } from '../_shared/academy.ts'
 import { staffMessage } from '../_shared/chat-mode.ts'
-import { waPost } from '../_shared/relay.ts'
+import { GRAPH, waPost } from '../_shared/relay.ts'
+import { downloadMedia } from '../_shared/voice.ts'
 import { sendSocial, type SocialChannel } from '../_shared/social-inbox.ts'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
@@ -72,6 +75,54 @@ async function send(db: SupabaseClient, channel: Channel, id: string, text: stri
   return r
 }
 
+const BUCKET = 'inbox-media'
+const EXT: Record<string, string> = { 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/mpeg': 'mp3', 'audio/aac': 'aac', 'audio/amr': 'amr', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'application/pdf': 'pdf' }
+
+/** WhatsApp media ids expire, so the first view copies the file into private storage. */
+async function mediaLink(db: SupabaseClient, channel: Channel, number: string, messageId: string) {
+  const { data: m } = await db.from('academy_messages').select('id, media_url, kind').eq('id', messageId).eq('channel', channel).eq('number', number).maybeSingle()
+  if (!m?.media_url) return null
+  let path = m.media_url as string
+  if (/^https?:/.test(path)) return { url: path }
+  if (path.startsWith('wa:')) {
+    const mediaId = path.slice(3)
+    const info = await (await fetch(`${GRAPH}/${mediaId}`, { headers: { Authorization: `Bearer ${env('WHATSAPP_TOKEN')}` } })).json().catch(() => ({}))
+    const mime = String(info.mime_type ?? 'application/octet-stream').split(';')[0]
+    const bytes = await downloadMedia(mediaId, 16 * 1024 * 1024)
+    path = `whatsapp/${number}/${m.id}.${EXT[mime] ?? 'bin'}`
+    const up = await db.storage.from(BUCKET).upload(path, bytes, { contentType: mime, upsert: true })
+    if (up.error) throw up.error
+    await db.from('academy_messages').update({ media_url: `sb:${path}` }).eq('id', m.id)
+  } else path = path.replace(/^sb:/, '')
+  const { data } = await db.storage.from(BUCKET).createSignedUrl(path, 3600)
+  return data ? { url: data.signedUrl } : null
+}
+
+async function sendVoice(db: SupabaseClient, number: string, b64: string, mimeIn: string) {
+  const mime = mimeIn.split(';')[0]
+  if (!['audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/aac'].includes(mime)) return { id: null, error: 'unsupported_audio' }
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+  if (!bytes.length || bytes.length > 16 * 1024 * 1024) return { id: null, error: 'audio_too_large' }
+  const phoneId = await academyPhoneId(db)
+  if (!phoneId) return { id: null, error: 'WhatsApp line not connected' }
+  const form = new FormData()
+  form.append('messaging_product', 'whatsapp'); form.append('type', mime)
+  form.append('file', new Blob([bytes as BlobPart], { type: mime }), `voice.${EXT[mime]}`)
+  const up = await (await fetch(`${GRAPH}/${phoneId}/media`, { method: 'POST', headers: { Authorization: `Bearer ${env('WHATSAPP_TOKEN')}` }, body: form })).json().catch(() => ({}))
+  if (!up.id) return { id: null, error: up.error?.message ?? 'media upload failed' }
+  const r = await waPost({ to: number, type: 'audio', audio: { id: up.id, ...(mime === 'audio/ogg' ? { voice: true } : {}) } }, phoneId)
+  if (r.id) {
+    const { data: row } = await db.from('academy_messages').insert({ channel: 'whatsapp', number, direction: 'out', author: 'staff', kind: 'audio', body: '[voice note]', wa_message_id: r.id }).select('id').single()
+    if (row) {
+      const path = `whatsapp/${number}/${row.id}.${EXT[mime]}`
+      const saved = await db.storage.from(BUCKET).upload(path, bytes, { contentType: mime, upsert: true })
+      if (!saved.error) await db.from('academy_messages').update({ media_url: `sb:${path}` }).eq('id', row.id)
+    }
+    await staffMessage(db, 'academy', number)
+  }
+  return r
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   const auth = req.headers.get('Authorization')
@@ -93,6 +144,15 @@ Deno.serve(async (req) => {
       const text = typeof body.text === 'string' ? body.text.trim() : ''
       if (!text || text.length > 4000) return json({ error: 'invalid_message' }, 400)
       const r = await send(db, channel, id, text)
+      return r.id ? json({ ok: true }) : json({ error: r.error ?? 'send_failed' }, 502)
+    }
+    if (body.action === 'media') {
+      const link = await mediaLink(db, channel, id, String(body.message ?? ''))
+      return link ? json(link) : json({ error: 'no_media' }, 404)
+    }
+    if (body.action === 'voice') {
+      if (channel !== 'whatsapp') return json({ error: 'voice_whatsapp_only' }, 400)
+      const r = await sendVoice(db, id, String(body.audio ?? ''), String(body.mime ?? ''))
       return r.id ? json({ ok: true }) : json({ error: r.error ?? 'send_failed' }, 502)
     }
     return json({ error: 'unknown_action' }, 400)

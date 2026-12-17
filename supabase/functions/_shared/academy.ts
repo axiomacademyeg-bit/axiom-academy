@@ -85,7 +85,7 @@ export async function academyEcho(db: SupabaseClient, e: any) {
   if (!to) return
   const { data: dup } = await db.from('academy_messages').select('id').eq('wa_message_id', e.id).maybeSingle()
   if (dup) return                                                   // our own API message echoed back
-  await db.from('academy_messages').insert({ number: to, direction: 'out', author: 'staff', kind: e.type ?? 'text', body: e.text?.body ?? `[${e.type}]`, wa_message_id: e.id })
+  await db.from('academy_messages').insert({ number: to, direction: 'out', author: 'staff', kind: e.type ?? 'text', body: e.text?.body ?? e[e.type]?.caption ?? `[${e.type}]`, media_url: e[e.type]?.id ? `wa:${e[e.type].id}` : null, wa_message_id: e.id })
   await db.from('academy_threads').upsert({ number: to, updated_at: new Date().toISOString() })
   await staffMessage(db, 'academy', to)
 }

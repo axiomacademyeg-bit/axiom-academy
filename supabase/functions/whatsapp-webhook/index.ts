@@ -112,6 +112,11 @@ Deno.serve(async (req) => {
     const repliesPaused = Boolean(pauseError) || pause?.value === 'true'
     for (const m of messages) {
       try { await processMessage(db, m, academy, repliesPaused) } catch (e) { console.error('[whatsapp-webhook]', m.id, e) }
+      // Inbox: keep the media id so the CRM can play voice notes and show photos/files.
+      const mediaId = m[m.type]?.id
+      if (academy && m._phoneId === academy && mediaId) {
+        try { await db.from('academy_messages').update({ media_url: `wa:${mediaId}` }).eq('wa_message_id', m.id).is('media_url', null) } catch { /* best effort */ }
+      }
     }
   })()
   // deno-lint-ignore no-explicit-any

@@ -573,3 +573,12 @@
 }
 .crm .ib-rail .ch-mark { position: static; width: 20px; height: 20px; padding: 0; background: none; }
 .crm .ib-rail-all { color: rgb(198 244 50); }
+.crm .ib-audio { width: 260px; max-width: 100%; height: 40px; }
+.crm .ib-video { max-width: 280px; border-radius: 10px; }
+.crm .ib-media-off { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: var(--fs-xs); }
+.crm .ib-rec { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 8px; border: 1px solid rgba(229,57,53,.4); border-radius: 12px; background: rgba(229,57,53,.06); font-size: var(--fs-sm); }
+.crm .ib-rec time { margin-inline-start: auto; padding-inline-end: 8px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.crm .ib-rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #E53935; animation: ib-blink 1s ease-in-out infinite; }
+@keyframes ib-blink { 50% { opacity: .25; } }
+.crm .ib-icon-btn { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; }
+.crm .ib-icon-btn:hover { color: #FF8A80; background: rgba(229,57,53,.1); }

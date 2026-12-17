@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, Bot, Inbox as InboxAll, Paperclip, Send, UserRound } from 'lucide-react'
+import { ArrowLeft, Bot, Inbox as InboxAll, Mic, Paperclip, Send, Square, Trash2, UserRound } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { matches, useS } from './data'
 import { Avatar, PageHeader, SearchBox } from './ui'
@@ -17,7 +17,7 @@ const T = {
     you: 'You', bot: 'Bot', placeholder: 'Write a reply…', send: 'Send', sending: 'Sending…',
     closed: 'More than 24 hours since their last message. Meta only allows a reply after they write again (WhatsApp: use a template).',
     human: 'You are handling this chat. The bot is quiet until', botOn: 'The bot answers this chat. Sending a reply hands it to you for 2 hours.',
-    failed: 'Not sent', back: 'Back', attachment: 'Attachment',
+    failed: 'Not sent', back: 'Back', attachment: 'Attachment', record: 'Record a voice note', stop: 'Send voice note', cancel: 'Cancel', recording: 'Recording', voiceNote: 'Voice note', noMic: 'Microphone not allowed. Allow it from the lock icon in the address bar.', noVoice: 'This browser cannot record a format WhatsApp accepts. Use Chrome, Safari or Firefox (latest).', voiceOnly: 'Voice notes are WhatsApp only for now.', loading: 'Loading…',
   },
   ar: {
     title: 'صندوق الرسائل', subtitle: 'رسائل واتساب وماسنجر وانستجرام في مكان واحد، وترد عليها من هنا.',
@@ -26,7 +26,7 @@ const T = {
     you: 'أنت', bot: 'البوت', placeholder: 'اكتب ردك…', send: 'إرسال', sending: 'بيتبعت…',
     closed: 'عدّى أكتر من 24 ساعة على آخر رسالة منه. ميتا مش بتسمح بالرد غير لما يكتب تاني (واتساب: لازم قالب).',
     human: 'أنت اللي ماسك المحادثة دي. البوت ساكت لحد', botOn: 'البوت هو اللي بيرد هنا. أول ما تبعت رد المحادثة بتبقى معاك لمدة ساعتين.',
-    failed: 'متبعتش', back: 'رجوع', attachment: 'مرفق',
+    failed: 'متبعتش', back: 'رجوع', attachment: 'مرفق', record: 'سجّل فويس نوت', stop: 'ابعت الفويس', cancel: 'إلغاء', recording: 'بيسجّل', voiceNote: 'فويس نوت', noMic: 'المايك مش متسمح. اسمح بيه من علامة القفل جنب اللينك.', noVoice: 'المتصفح ده مش بيسجّل بصيغة الواتساب بيقبلها. استخدم أحدث كروم أو سفاري أو فايرفوكس.', voiceOnly: 'الفويس نوت على الواتساب بس حالياً.', loading: 'بيحمّل…',
   },
 } as const
 
@@ -40,6 +40,29 @@ function ChannelMark({ channel }: { channel: Channel }) {
   return (
     <svg viewBox="0 0 24 24" className="ch-mark ch-ig" aria-hidden><path fill="currentColor" d="M12 7.3a4.7 4.7 0 1 0 0 9.4 4.7 4.7 0 0 0 0-9.4Zm0 7.7a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm6-7.9a1.1 1.1 0 1 1-2.2 0 1.1 1.1 0 0 1 2.2 0ZM21.9 8c-.1-1.6-.4-3-1.6-4.2C19.1 2.6 17.6 2.2 16 2.1c-1.7-.1-6.4-.1-8 0-1.6.1-3 .4-4.2 1.6S2.2 6.4 2.1 8c-.1 1.7-.1 6.4 0 8 .1 1.6.4 3 1.6 4.2s2.6 1.5 4.2 1.6c1.7.1 6.4.1 8 0 1.6-.1 3-.4 4.2-1.6s1.5-2.6 1.6-4.2c.1-1.7.1-6.3.2-8Zm-2.1 9.8a3.3 3.3 0 0 1-1.8 1.8c-1.3.5-4.3.4-5.9.4s-4.6.1-5.9-.4a3.3 3.3 0 0 1-1.8-1.8c-.5-1.3-.4-4.3-.4-5.8s-.1-4.6.4-5.9A3.3 3.3 0 0 1 6.2 4.4c1.3-.5 4.3-.4 5.8-.4s4.6-.1 5.9.4a3.3 3.3 0 0 1 1.8 1.8c.5 1.3.4 4.3.4 5.8s.1 4.5-.3 5.8Z" /></svg>
   )
+}
+
+const VOICE_TYPES = ['audio/ogg;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/aac']
+const pickVoiceType = () => typeof MediaRecorder === 'undefined' ? null : VOICE_TYPES.find((t) => MediaRecorder.isTypeSupported(t)) ?? null
+
+/** Voice notes, photos and files: the link is fetched only when the bubble is shown. */
+function Media({ m, channel, number, label }: { m: Msg; channel: Channel; number: string; label: { attachment: string; voiceNote: string; loading: string } }) {
+  const [url, setUrl] = useState<string | null>(m.media_url && /^https?:/.test(m.media_url) ? m.media_url : null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (url || failed || !m.media_url) return
+    let live = true
+    void supabase.functions.invoke('inbox', { body: { action: 'media', channel, id: number, message: m.id } })
+      .then(({ data }) => { if (!live) return; if (data?.url) setUrl(data.url); else setFailed(true) })
+    return () => { live = false }
+  }, [url, failed, m.media_url, m.id, channel, number])
+  const kind = m.kind ?? ''
+  if (failed) return <span className="ib-media-off"><Paperclip size={13} /> {kind === 'audio' ? label.voiceNote : label.attachment}</span>
+  if (!url) return <span className="ib-media-off">{label.loading}</span>
+  if (kind === 'audio') return <audio className="ib-audio" controls preload="metadata" src={url} />
+  if (/image|sticker/.test(kind)) return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="" referrerPolicy="no-referrer" /></a>
+  if (kind === 'video') return <video className="ib-video" controls preload="metadata" src={url} />
+  return <a href={url} target="_blank" rel="noreferrer"><Paperclip size={13} /> {label.attachment}</a>
 }
 
 function Face({ t }: { t: Pick<Thread, 'name' | 'id' | 'avatar_url' | 'channel'> }) {
@@ -65,6 +88,17 @@ export default function Inbox() {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
+  const [rec, setRec] = useState<{ started: number } | null>(null)
+  const [tick, setTick] = useState(0)
+  const recorder = useRef<MediaRecorder | null>(null)
+  const chunks = useRef<Blob[]>([])
+  const keep = useRef(false)
+  useEffect(() => {
+    if (!rec) return
+    const t = window.setInterval(() => setTick(Date.now() - rec.started), 250)
+    return () => window.clearInterval(t)
+  }, [rec])
+  useEffect(() => () => { keep.current = false; recorder.current?.stream.getTracks().forEach((t) => t.stop()) }, [])
   const endRef = useRef<HTMLDivElement>(null)
 
   const loadList = useCallback(async () => {
@@ -125,6 +159,44 @@ export default function Inbox() {
     setText('')
     void loadThread(sel); void loadList()
   }
+
+  const startVoice = async () => {
+    if (!sel || rec || sending) return
+    setError('')
+    if (sel.channel !== 'whatsapp') { setError(tx.voiceOnly); return }
+    const type = pickVoiceType()
+    if (!type) { setError(tx.noVoice); return }
+    let stream: MediaStream
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }) } catch { setError(tx.noMic); return }
+    const r = new MediaRecorder(stream, { mimeType: type })
+    chunks.current = []; keep.current = false
+    r.ondataavailable = (e) => { if (e.data.size) chunks.current.push(e.data) }
+    const target = sel
+    r.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop())
+      setRec(null); setTick(0)
+      if (!keep.current || !chunks.current.length) return
+      const blob = new Blob(chunks.current, { type })
+      const buf = new Uint8Array(await blob.arrayBuffer())
+      let bin = ''
+      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000))
+      setSending(true)
+      const { data, error: err } = await supabase.functions.invoke('inbox', { body: { action: 'voice', ...target, audio: btoa(bin), mime: type } })
+      setSending(false)
+      if (err || !data?.ok) {
+        const ctx = (err as { context?: Response } | null)?.context
+        const body = ctx ? await ctx.json().catch(() => null) : null
+        setError(`${tx.failed}: ${body?.error ?? data?.error ?? err?.message ?? ''}`)
+        return
+      }
+      void loadThread(target); void loadList()
+    }
+    recorder.current = r
+    r.start(250)
+    setRec({ started: Date.now() })
+  }
+  const stopVoice = (send: boolean) => { keep.current = send; recorder.current?.stop(); recorder.current = null }
+  const clock = (ms: number) => { const sec = Math.floor(ms / 1000); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` }
 
   const humanActive = !!detail?.human_until && new Date(detail.human_until) > new Date()
   const locale = lang === 'ar' ? 'ar-EG' : 'en-GB'
@@ -190,9 +262,8 @@ export default function Inbox() {
                   <div key={m.id} className={`ib-msg ${m.direction}`}>
                     {m.direction === 'out' && <small>{m.author === 'staff' ? tx.you : tx.bot}</small>}
                     <p>
-                      {m.media_url && /image|sticker/.test(m.kind ?? '') ? <img src={m.media_url} alt="" referrerPolicy="no-referrer" /> :
-                        m.media_url ? <a href={m.media_url} target="_blank" rel="noreferrer"><Paperclip size={13} /> {tx.attachment}</a> : null}
-                      {!(m.media_url && /^\[.*\]$/.test(m.body)) && <span dir="auto">{m.body}</span>}
+                      {m.media_url && <Media key={m.id} m={m} channel={current.channel} number={current.id} label={tx} />}
+                      {!(m.media_url && /^\[.*\]$/.test(m.body)) && <span dir="auto">{m.body === '[audio]' || m.body === '[voice note]' ? tx.voiceNote : m.body}</span>}
                       <time>{time(m.created_at)}</time>
                     </p>
                   </div>
@@ -202,12 +273,27 @@ export default function Inbox() {
               {detail && !detail.window_open && <p className="ib-closed">{tx.closed}</p>}
               {error && <p className="ib-error">{error}</p>}
               <form className="ib-composer" onSubmit={send}>
-                <textarea value={text} placeholder={tx.placeholder} rows={1} dir="auto"
-                  onChange={(e) => setText(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(e) } }} />
-                <button type="submit" className="btn primary" disabled={sending || !text.trim()} aria-label={tx.send}>
-                  <Send size={16} /> <span>{sending ? tx.sending : tx.send}</span>
-                </button>
+                {rec ? (
+                  <div className="ib-rec" role="status">
+                    <button type="button" className="ib-icon-btn" onClick={() => stopVoice(false)} aria-label={tx.cancel} title={tx.cancel}><Trash2 size={18} /></button>
+                    <span className="ib-rec-dot" aria-hidden /><span>{tx.recording}</span><time>{clock(tick)}</time>
+                  </div>
+                ) : (
+                  <textarea value={text} placeholder={tx.placeholder} rows={1} dir="auto"
+                    onChange={(e) => setText(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(e) } }} />
+                )}
+                {rec ? (
+                  <button type="button" className="btn primary ib-round" onClick={() => stopVoice(true)} aria-label={tx.stop} title={tx.stop}><Square size={15} fill="currentColor" /> <span>{tx.stop}</span></button>
+                ) : text.trim() || current.channel !== 'whatsapp' ? (
+                  <button type="submit" className="btn primary" disabled={sending || !text.trim()} aria-label={tx.send}>
+                    <Send size={16} /> <span>{sending ? tx.sending : tx.send}</span>
+                  </button>
+                ) : (
+                  <button type="button" className="btn primary ib-round" onClick={() => void startVoice()} disabled={sending} aria-label={tx.record} title={tx.record}>
+                    <Mic size={17} /> <span>{sending ? tx.sending : tx.voiceNote}</span>
+                  </button>
+                )}
               </form>
             </>
           )}
