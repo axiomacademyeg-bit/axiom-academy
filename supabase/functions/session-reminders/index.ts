@@ -1,5 +1,4 @@
 import { runWhatsAppPurchases } from '../_shared/whatsapp-conversions.ts'
-import { findRecordings, pumpTransfers } from '../_shared/recording-drive.ts'
 import { coordinationMaintenance, checkTutorOfferSla } from '../_shared/session-coordination.ts'
 // Runs every minute (pg_cron). For confirmed sessions starting within 5 minutes:
 // WhatsApp the tutor and the student (from the neutral "Tutoring" number) and email the student, each with the Zoom link.
@@ -42,7 +41,6 @@ Deno.serve(async (req) => {
   await coordinationMaintenance(db)
   try { await checkTutorOfferSla(db) } catch (e) { console.error('[reminders] offer sla', e) }
   try { await processZoomRevocations(db) } catch (e) { console.error('[reminders] zoom revocations', e) }
-  try { await findRecordings(db) } catch (e) { console.error('[reminders] find recordings', e) }
   // Admin-only button self-test, requested by setting assistant_state.button_test_request (sends only to admin numbers).
   const { data: btReq } = await db.from('assistant_state').select('value').eq('key', 'button_test_request').maybeSingle()
   if (btReq) {
@@ -104,7 +102,6 @@ Deno.serve(async (req) => {
   await db.from('sessions').update({ recording_url: null }).not('recording_url', 'is', null).lte('recording_ready_at', h(48))
 
   await deliverNotes(db)
-  try { await pumpTransfers(db, 60_000) } catch (e) { console.error('[reminders] recording transfer', e) }
   await assignmentFollowUps(db, now)
   await ensureSessionTemplates(db).catch(() => {})
   await newActivity(db)

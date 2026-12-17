@@ -1,4 +1,5 @@
 import SessionCoordination from '../SessionCoordination'
+import { WatchRecording } from './RecordingPlayer'
 import SessionJourney from '../SessionJourney'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CalendarPlus, Paperclip, Pencil, PlayCircle, Upload, Video } from 'lucide-react'
@@ -129,7 +130,8 @@ function SessionCard({ session: x, past }: { session: Session; past: boolean }) 
               <small className="muted">{s.joinTMinus5}</small>
             )
           )}
-          {past && x.recording_url && ((x.replacement_links ?? 0) > 0 ? <RecordingParts sessionId={x.id} label={s.recording} part={s.part} /> : <a className="ink-btn" href={x.recording_url} target="_blank" rel="noreferrer"><PlayCircle size={15} /> {s.recording}</a>)}
+          {past && x.recording_drive_id && <WatchRecording sessionId={x.id} label={s.recording} />}
+          {past && !x.recording_drive_id && x.recording_url && ((x.replacement_links ?? 0) > 0 ? <RecordingParts sessionId={x.id} label={s.recording} part={s.part} /> : <a className="ink-btn" href={x.recording_url} target="_blank" rel="noreferrer"><PlayCircle size={15} /> {s.recording}</a>)}
           {past && x.recording_url && x.recording_ready_at && <small className="muted">{s.recordingUntil} {fmtDate(new Date(Date.parse(x.recording_ready_at) + 48 * 3600e3).toISOString())}</small>}
           {!past && x.subject_id && (
             <>

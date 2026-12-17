@@ -192,6 +192,7 @@ export type LifecycleState =
 
 export type Session = Timestamps & {
   student_notes?: string | null
+  recording_drive_id?: string | null
   ref?: number
   ai_brief?: { summary: string; level: string | null; looks_like_assignment: boolean; files: { name: string; category: string; topics: string }[]; photos: string[]; picks: { tutor_id: string; name: string; reason: string }[] } | null
   admin_approval_status?: 'PENDING' | 'APPROVED'
