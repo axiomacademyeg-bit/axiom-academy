@@ -107,3 +107,9 @@ Axiom is a fully independent business. The code, data, accounts, assets and copy
 ### 2026-12-17 — App sign-in returns to the app
 - The app's sign-in callback `com.axiomacademyeg.app://login` was missing from the iOS URL types, the Android intent-filter and the Supabase redirect allow-list, so Google/email sign-in landed on the website inside the in-app browser. All three added (allow-list patched via the Management API).
 - iOS build 2 uploaded (TestFlight group "Axiom Team", owner added as internal tester; export compliance = no non-exempt encryption). Android versionCode 3 bundle built (~/Desktop/Axiom-Academy-1.0-v3.aab).
+
+### 2026-12-18 — CRM posting tracker
+- `/admin/posting` (`src/portal/admin/Posting.tsx`, styles at the end of `crm.css`): per platform today's count, 7-day average, last post, 14-day bars, posts by hour and the day's list. Days are Cairo days. Refreshes every 5 minutes.
+- Data: function `posting` (admin only, read only, never publishes) reads Instagram `/media` and Facebook `/published_posts` with `META_PAGE_ACCESS_TOKEN`, at most once a minute, into `social_posts`; `social_sync` keeps the last good read and Meta's error (migration 083). A failed read shows "Not updating" with Meta's message, never a false zero. Stories are not counted.
+- It counts everything live on the accounts, manual or automated. There is no automation on/off state yet: the Axiom posting workflow is not built.
+- **Meta incident, seen 2026-12-18 17:07 UTC:** every Graph call through app 1192589613309886 (WhatsApp token, app token) answers "API access blocked" (code 200, subcode 5258005). Last WhatsApp receipt 06:40 UTC. While it lasts WhatsApp, Messenger/Instagram inbox and this tracker cannot reach Meta. Check the app's Required actions from the Facebook profile that administers it.

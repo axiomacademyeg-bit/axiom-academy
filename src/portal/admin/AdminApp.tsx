@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BarChart3, CalendarDays, Inbox as InboxIcon, BrainCircuit, CreditCard, ExternalLink, Globe, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, Target, Users, UserCog } from 'lucide-react'
+import { BarChart3, CalendarDays, Inbox as InboxIcon, BrainCircuit, CreditCard, ExternalLink, Globe, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, Send, Target, Users, UserCog } from 'lucide-react'
 import { Link, usePath } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
 import Guard from '../Guard'
@@ -17,6 +17,7 @@ import Team from './Team'
 import Chats from './Chats'
 import Inbox from './Inbox'
 import Growth from './Growth'
+import Posting from './Posting'
 import Assistant from './Assistant'
 import WhatsAppStop from './WhatsAppStop'
 import { isNative } from '../../lib/native'
@@ -33,6 +34,7 @@ const NAV = [
   { href: '/admin/follow-ups', key: 'followUps', icon: ListChecks, Page: FollowUps },
   { href: '/admin/inbox', key: 'inbox', icon: InboxIcon, Page: Inbox },
   { href: '/admin/chats', key: 'chats', icon: BrainCircuit, Page: Chats },
+  { href: '/admin/posting', key: 'postingNav', icon: Send, Page: Posting },
   { href: '/admin/growth', key: 'growthNav', icon: BarChart3, Page: Growth },
   { href: '/admin/team', key: 'team', icon: UserCog, Page: Team },
 ] as const

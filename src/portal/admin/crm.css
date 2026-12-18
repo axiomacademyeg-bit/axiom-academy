@@ -697,3 +697,23 @@
 .crm .voice-fill.rec { background: rgba(229, 72, 77, .16); color: #ff8a8e; border-color: rgba(229, 72, 77, .45); animation: vf-pulse 1.4s ease-in-out infinite; }
 @keyframes vf-pulse { 50% { box-shadow: 0 0 0 4px rgba(229, 72, 77, .14); } }
 @media (prefers-reduced-motion: reduce) { .crm .voice-fill.rec { animation: none; } }
+
+/* Posting tracker (/admin/posting) */
+.post-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.post-error { font-size: var(--fs-xs); color: #F0C062; overflow-wrap: anywhere; text-align: start; }
+.post-alert { margin: 0 0 12px; padding: 10px 12px; border: 1px solid rgba(240,192,98,.4); color: #F0C062; }
+.post-grid { margin-block-start: 14px; }
+.post-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 10px; font-size: var(--fs-sm); }
+.post-legend i { display: inline-block; width: 10px; height: 10px; margin-inline-end: 6px; }
+.post-instagram { background: #C6F432; } .post-facebook { background: #7FA8D9; }
+.post-days { display: grid; gap: 2px; }
+.post-days button { display: grid; grid-template-columns: 104px 1fr 32px; align-items: center; gap: 10px; min-height: 32px; padding: 4px 8px; border: 1px solid transparent; background: none; color: inherit; font: inherit; font-size: var(--fs-sm); text-align: start; cursor: pointer; }
+.post-days button:hover { background: var(--line-2); }
+.post-days button[aria-pressed='true'] { border-color: #C6F432; background: var(--line-2); }
+.post-days b { text-align: end; font-variant-numeric: tabular-nums; }
+.post-track { display: flex; height: 10px; background: var(--line-2); }
+.post-hours { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; align-items: end; min-height: 150px; }
+.post-hours span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.post-hours i { width: 100%; min-height: 2px; background: #C6F432; }
+.post-hours em, .post-hours small { height: 16px; font-style: normal; font-size: var(--fs-xs); color: var(--muted); }
+.post-thumb { width: 48px; height: 48px; flex-shrink: 0; object-fit: cover; background: var(--line-2); }
