@@ -1,5 +1,5 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-17_
+_Last updated: 2026-12-19_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
 
@@ -113,3 +113,4 @@ Axiom is a fully independent business. The code, data, accounts, assets and copy
 - Data: function `posting` (admin only, read only, never publishes) reads Instagram `/media` and Facebook `/published_posts` with `META_PAGE_ACCESS_TOKEN`, at most once a minute, into `social_posts`; `social_sync` keeps the last good read and Meta's error (migration 083). A failed read shows "Not updating" with Meta's message, never a false zero. Stories are not counted.
 - It counts everything live on the accounts, manual or automated. There is no automation on/off state yet: the Axiom posting workflow is not built.
 - **Meta incident, seen 2026-12-18 17:07 UTC:** every Graph call through app 1192589613309886 (WhatsApp token, app token) answers "API access blocked" (code 200, subcode 5258005). Last WhatsApp receipt 06:40 UTC. While it lasts WhatsApp, Messenger/Instagram inbox and this tracker cannot reach Meta. Check the app's Required actions from the Facebook profile that administers it.
+- **Resolved 2026-12-19:** the block came from the app administrator's developer account ("Account confirmation needed" at developers.facebook.com/apps, unusual activity). The owner confirmed the account and access returned with the same tokens: WhatsApp number CONNECTED / GREEN, tracker read real Instagram and Facebook posts. If the same error returns, look there first.
