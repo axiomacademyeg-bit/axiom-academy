@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Brain, Pencil, Trash2, UserPlus } from 'lucide-react'
+import { Brain, Link2, Pencil, Trash2, UserPlus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import type { AppRole, Profile } from '../../lib/database.types'
@@ -49,6 +49,13 @@ export default function Team() {
     const ok = await run(() => supabase.from('profiles').update({ full_name: full_name.trim(), phone: phone || null, timezone }).eq('id', id))
     setEditError(!ok)
     if (ok) setEditing(null)
+  }
+  // A one-time sign-in link the owner can hand to a tutor who can't find theirs.
+  const [copied, setCopied] = useState<{ id: string; ok: boolean } | null>(null)
+  const copyLink = async (id: string) => {
+    const { data: res } = await supabase.functions.invoke<{ url?: string }>('tutor', { body: { action: 'link', tutor_id: id } })
+    const ok = Boolean(res?.url) && await navigator.clipboard.writeText(res!.url!).then(() => true, () => false)
+    setCopied({ id, ok })
   }
   const [removing, setRemoving] = useState<string | null>(null)
   const removeTutor = async (id: string) => {
@@ -124,6 +131,8 @@ export default function Team() {
                   onBlur={(v) => v !== (p.phone ?? '') && run(() => supabase.from('profiles').update({ phone: v || null }).eq('id', p.id))} />
                 <WaLink p={p} />
                 {p.role === 'tutor' && <button className="icon" aria-label={s.editTutor} title={s.editTutor} onClick={() => { setEditError(false); setEditing({ id: p.id, full_name: p.full_name ?? '', phone: p.phone ?? '', timezone: p.timezone ?? 'Africa/Cairo' }) }}><Pencil size={15} /></button>}
+                {p.role === 'tutor' && <button className="icon" aria-label={s.tutorLink} title={s.tutorLink} onClick={() => copyLink(p.id)}><Link2 size={15} /></button>}
+                {copied?.id === p.id && <small role="status" className={copied.ok ? 'saved' : 'red'}>{copied.ok ? s.tutorLinkCopied : t.errGeneric}</small>}
                 {p.role === 'tutor' && <button className="icon" aria-label={s.memory} title={s.memory} onClick={() => setMemoryFor(p)}><Brain size={15} /></button>}
                 {p.role === 'tutor' && (removing === p.id
                   ? <span className="confirm-inline">

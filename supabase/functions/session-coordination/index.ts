@@ -10,6 +10,10 @@ Deno.serve(async req => {
  if (!identity) return reply({ error: 'unauthorized' }, 401)
  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
  const { session_id, revision, action, at } = await req.json().catch(() => ({}))
+ if (action === 'mine') {
+  const { data: open } = await db.from('session_coordination').select('session_id, proposed_at, revision').eq('student_id', identity.id).eq('state', 'open').eq('expected_party', 'student')
+  return reply({ waiting: open ?? [] })
+ }
  const { data: c } = await db.from('session_coordination').select('*').eq('session_id', session_id).maybeSingle()
  const { data: profile } = await db.from('profiles').select('role').eq('id', identity.id).single()
  if (!c || (c.student_id !== identity.id && profile?.role !== 'admin')) return reply({ error: 'not_found' }, 404)

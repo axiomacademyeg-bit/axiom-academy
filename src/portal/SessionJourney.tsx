@@ -1,3 +1,4 @@
+import { useI18n } from './i18n'
 import { useEffect, useState } from 'react'
 import { Check, CreditCard, Receipt, CalendarCheck, Handshake, ExternalLink } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -33,7 +34,7 @@ type Event = { id: string; created_at: string; kind: string; by: string; at: str
 const AGREED = ['awaiting_admin', 'applying', 'confirmed']
 
 export default function SessionJourney({ session, admin = false, onChanged }: { session: Session; admin?: boolean; onChanged?: () => Promise<void> | void }) {
-  const lang = document.documentElement.lang.startsWith('ar') ? 'ar' : 'en'
+  const { lang } = useI18n()
   const t = T[lang]
   const pay = session.payment_state ?? 'none'
   const [events, setEvents] = useState<Event[]>([])

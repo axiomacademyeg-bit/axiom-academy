@@ -91,7 +91,7 @@ async function main() {
 
     const routes = getPrerenderRoutes()
     const clientOnlyClearScript =
-      `<script>if((window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())||/^\\/(dashboard|admin|login)(\\/|$)/.test(location.pathname)){document.getElementById('root').innerHTML=''}</script>`
+      `<script>if((window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())||/^\\/(dashboard|admin|tutor|login)(\\/|$)/.test(location.pathname)){document.getElementById('root').innerHTML=''}</script>`
 
     for (const routeMeta of routes) {
       const { html: appHtml, meta } = renderPublicRoute(routeMeta.path)

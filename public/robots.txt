@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /dashboard
+Disallow: /tutor
 Disallow: /admin
 Disallow: /app
 

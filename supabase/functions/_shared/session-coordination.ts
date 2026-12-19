@@ -6,6 +6,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { digits, waNumber, waText, notifyAdmin, esc } from './relay.ts'
 import { claude } from './academy.ts'
 import { whatsAppRepliesPaused } from './whatsapp-control.ts'
+import { pushUser } from './push.ts'
 import { confirmSession } from './sessions.ts'
 import { proposeToAdmin } from './agent.ts'
 import { isQuietHours, logSessionAudit } from './session-sla.ts'
@@ -56,6 +57,7 @@ export async function coordinationMaintenance(db: SupabaseClient) {
         if (!sent.id) throw new Error(sent.error || 'delivery_uncertain')
         await db.from('session_coordination_jobs').update({ wa_message_id: sent.id }).eq('id', job.id)
       } else if (job.kind === 'ask') {
+        if (!session.is_test && job.delivery_state === 'unknown') await pushUser(db, c.tutor_id, { url: '/tutor', en: { title: 'Another time needed', body: 'The student can’t make that time. Suggest another one.' }, ar: { title: 'مطلوب ميعاد تاني', body: 'الميعاد مش مناسب للطالب. اقترح ميعاد تاني.' } })
         const { data: tutor } = await db.from('profiles').select('phone,timezone').eq('id', c.tutor_id).single()
         const to = waNumber(tutor?.phone)
         if (!to) throw new Error('رقم المدرّس غير متاح')
@@ -92,6 +94,7 @@ export async function coordinationMaintenance(db: SupabaseClient) {
           const party = id === c.student_id ? 'student' : 'tutor'
           const formattedTime = stamp(c.proposed_at, (id === c.student_id ? session.student_timezone : null) || person?.timezone || (id === c.tutor_id ? 'Africa/Cairo' : 'Asia/Qatar'))
           const refText = `S${c.session_id.slice(0, 8)} / ${c.revision}`
+          if (!session.is_test) await pushUser(db, id, { url: party === 'tutor' ? '/tutor' : '/dashboard/sessions', en: { title: 'Session confirmed', body: 'Your session time is confirmed.' }, ar: { title: 'الحصة اتأكدت', body: 'ميعاد الحصة اتثبت.' } })
           const confirmBody = `✅ تم تأكيد الحصة: ${formattedTime}. رابط الدخول يصلك قبل الحصة بخمس دقائق.\nYour session is confirmed for ${formattedTime}. The clickable Zoom link will be delivered 5 minutes before start time.\n${refText}`
           if ((session as { is_test?: boolean }).is_test) {
             await logSessionAudit(db, { sessionId: c.session_id, eventType: `confirmed_notice_${party}`, actorRole: 'system', toState: 'CONFIRMED', revision: c.revision, metadata: { party, to: to ?? person?.phone ?? null, body: confirmBody, zoom_link_included: false } })
@@ -107,6 +110,8 @@ export async function coordinationMaintenance(db: SupabaseClient) {
         const id = c.expected_party === 'tutor' ? c.tutor_id : c.student_id
         const { data: person } = await db.from('profiles').select('phone,timezone,email').eq('id', id).single()
         const to = waNumber(person?.phone)
+        // First attempt only: a retried WhatsApp message must not buzz the phone again.
+        if (!session.is_test && job.delivery_state === 'unknown') await pushUser(db, id, { url: id === c.tutor_id ? '/tutor' : '/dashboard/sessions', en: { title: 'New session time proposed', body: 'Accept it or suggest another time.' }, ar: { title: 'طلب تغيير ميعاد الحصة', body: 'وافق على الميعاد الجديد أو اقترح ميعاد تاني.' } })
         if (!to) throw new Error('رقم الطرف الآخر غير متاح')
         const sent = await sendScheduleMessage(db, to, c.expected_party, 'session_time_offer', stamp(c.proposed_at, (id === c.student_id ? session.student_timezone : null) || person?.timezone || (id === c.tutor_id ? 'Africa/Cairo' : 'Asia/Qatar')), `S${c.session_id.slice(0, 8)} / ${c.revision}`, { sessionId: c.session_id, revision: c.revision })
         let emailed = Boolean(job.email_sent_at)

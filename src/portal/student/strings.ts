@@ -4,6 +4,7 @@ const en = {
   home: 'Home', book: 'Book a session', sessions: 'My sessions', materials: 'My library', payments: 'Payments', profile: 'Profile',
   signOut: 'Sign out', site: 'Back to website', portal: 'Student',
   // home
+  tutorSuggested: 'Your tutor suggested a new time', reviewTime: 'Review and reply',
   hi: 'Welcome back', hiNew: 'Welcome to Axiom Academy',
   nextSession: 'Your next session', startsIn: 'Starts in', join: 'Join on Zoom', meetingId: 'Meeting ID', passcode: 'Passcode', joinSoon: 'The Zoom link appears once your tutor confirms.', joinTMinus5: 'Zoom link unlocks 5 minutes before start time.',
   noNext: 'No upcoming sessions', noNextHint: 'Pick a time that suits you — it takes under a minute.',
@@ -98,6 +99,7 @@ const en = {
 const ar: typeof en = {
   home: 'الرئيسية', book: 'احجز جلسة', sessions: 'جلساتي', materials: 'مكتبتي', payments: 'المدفوعات', profile: 'الملف الشخصي',
   signOut: 'تسجيل الخروج', site: 'العودة للموقع', portal: 'الطالب',
+  tutorSuggested: 'المدرّس اقترح ميعادًا جديدًا', reviewTime: 'راجع الميعاد ورد',
   hi: 'أهلاً بعودتك', hiNew: 'أهلاً بك في أكسيوم أكاديمي',
   nextSession: 'جلستك القادمة', startsIn: 'تبدأ خلال', join: 'انضم عبر Zoom', meetingId: 'رقم الاجتماع', passcode: 'رمز الدخول', joinSoon: 'يظهر رابط Zoom بعد تأكيد المدرّس.', joinTMinus5: 'يُفتح رابط Zoom قبل بداية الجلسة بـ 5 دقائق.',
   noNext: 'لا توجد جلسات قادمة', noNextHint: 'اختر الوقت المناسب لك — يستغرق أقل من دقيقة.',

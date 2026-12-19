@@ -8,6 +8,7 @@ import { sizeLabel, useStudent, useT } from './data'
 import { deviceTimeZone, zoneCity } from '../../lib/time'
 import { useAuth } from '../../lib/auth'
 import PhoneField from '../admin/PhoneField'
+import LateNote from '../LateNote'
 
 const ACCEPT = Object.keys(ALLOWED_TYPES).map((e) => `.${e}`).join(',')
 const extOk = (f: File) => Boolean(ALLOWED_TYPES[f.name.split('.').pop()?.toLowerCase() ?? ''])
@@ -290,6 +291,7 @@ export default function Book() {
                 {inPast ? s.errSoon : <>✓ {fmtDate(slot.start.toISOString())} · {minutes} {s.minutesShort}</>}
               </p>
             )}
+            {slot && !inPast && <LateNote at={slot.start} minutes={minutes} />}
             <p className="tz-note">🌍 {s.timesIn}: <b>{zoneCity(deviceTimeZone())}</b> <span dir="ltr">({deviceTimeZone()})</span></p>
           </>
         )}

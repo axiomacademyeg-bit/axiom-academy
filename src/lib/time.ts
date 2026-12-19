@@ -10,3 +10,9 @@ export function fmtIn(iso: string, tz: string, locale: string, withDate = true) 
     timeZone: tz, ...(withDate ? { weekday: 'short', day: 'numeric', month: 'short' } : {}), hour: '2-digit', minute: '2-digit',
   })
 }
+
+/** True when a session runs past midnight or starts before 6:00, Cairo time. */
+export function endsLate(start: Date, minutes: number) {
+  const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(start).split(':').map(Number)
+  return h < 6 || h * 60 + m + minutes > 1440
+}

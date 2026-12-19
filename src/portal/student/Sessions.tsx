@@ -8,6 +8,7 @@ import { Link } from '../../lib/router'
 import type { Session } from '../../lib/database.types'
 import { Empty } from '../admin/ui'
 import { deviceTimeZone } from '../../lib/time'
+import LateNote from '../LateNote'
 import Stamp from './Stamp'
 import { sizeLabel, useStudent, useT } from './data'
 
@@ -55,7 +56,7 @@ export default function Sessions() {
 
 function SessionCard({ session: x, past }: { session: Session; past: boolean }) {
   const { s, lang, fmtDate } = useT()
-  const { data, reload, uploadAll } = useStudent()
+  const { data, waiting, reload, uploadAll } = useStudent()
   const locale = lang === 'ar' ? 'ar' : 'en-GB'
   const input = useRef<HTMLInputElement>(null)
   const [confirming, setConfirming] = useState(false)
@@ -99,7 +100,7 @@ function SessionCard({ session: x, past }: { session: Session; past: boolean }) 
       </div>
 
       <div className="entry-main">
-        <SessionCoordination id={x.id} state={x.schedule_state} onChanged={reload} />
+        <SessionCoordination key={waiting.find((w) => w.session_id === x.id)?.revision ?? 0} id={x.id} state={x.schedule_state} minutes={x.duration} onChanged={reload} />
         <SessionJourney session={x} onChanged={reload} />
         <div className="entry-time">{t(start)} — {t(end)} · {x.duration} {s.minutesShort}</div>
         <h3 dir="auto">{subject?.title ?? '—'}</h3>
@@ -209,6 +210,7 @@ function EditRequest({ session: x, onDone }: { session: Session; onDone: () => v
         </label>
         <label className="f full"><span>{s.note}</span><textarea rows={3} dir="auto" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
       </div>
+      <LateNote at={new Date(`${date}T${time}`)} minutes={minutes} />
       {err && <p className="hint red" role="alert">{err}</p>}
       <div className="entry-actions">
         <button className="ink-btn solid" disabled={busy}>{busy ? s.saving : s.save}</button>

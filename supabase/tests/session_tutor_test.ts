@@ -76,7 +76,9 @@ for (const scenario of ['open window', 'closed window', 'duplicate', 'concurrent
       if (url.includes('graph.facebook.com')) {
         assert(url.includes('/neutral-tutoring/messages'), 'only neutral Tutoring line used')
         const body = JSON.parse(String(init?.body));whatsapp.push(body);f.events.push('tutor-send')
-        assert(!/axiom|201012345678/i.test(body.type === 'text' ? body.text.body : body.type === 'interactive' ? JSON.stringify(body.interactive) : JSON.stringify(body.template)), 'no academy branding or student contact details in tutor content')
+        const content = body.type === 'text' ? body.text.body : JSON.stringify(body[body.type])
+        if (body.type === 'text' || body.type === 'interactive') assert(/axiomacademyeg\.com\/tutor\/enter#[\w-]{43}/.test(content), 'the tutor gets a personal dashboard link')
+        assert(!/axiom|201012345678/i.test(content.replace(/https:\/\/axiomacademyeg\.com\/tutor\S*/g, '')), 'no academy branding or student contact details in tutor content')
         if (scenario === 'uncertain') throw new Error('network dropped after request')
         if (scenario === 'rejected' || (scenario === 'retry rejected' && whatsapp.length === 1)) return Response.json({ error: { message: 'Template not approved' } }, { status: 400 })
         return Response.json({ messages: [{ id: `wamid-${whatsapp.length}` }] })
@@ -98,7 +100,7 @@ for (const scenario of ['open window', 'closed window', 'duplicate', 'concurrent
         const result = await notifySessionTutor(f.db, 'session', 'tutor')
         if (scenario === 'rejected') {
           assert(!result.ok && f.notifications[0].status === 'failed', 'explicit rejection visible and retryable')
-          assert(result.fallback_text && !/axiom|201012345678/i.test(result.fallback_text), 'manual fallback contains only server-sanitized tutor details')
+          assert(result.fallback_text && !/axiom|201012345678/i.test(result.fallback_text.replace(/https:\/\/axiomacademyeg\.com\/tutor\S*/g, '')), 'manual fallback contains only server-sanitized tutor details')
         }
         else if (scenario === 'retry rejected') {
           // Buttons refused by Meta → the same offer as plain text, in the same attempt.

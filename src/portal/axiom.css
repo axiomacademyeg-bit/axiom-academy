@@ -155,3 +155,14 @@
 .crm .me .truncate { max-width: 100%; }
 .crm .me small { font-family: var(--ax-mono); }
 .crm .me > :first-child, .crm .me .icon { flex-shrink: 0; }
+
+/* Preference shown next to a chosen time (LateNote) and the "answer this time" banner on the student home. */
+.late-note { display: flex; align-items: flex-start; gap: 8px; margin-block: 10px; padding: 10px 12px; border: 1px solid #F0C062; color: #F0C062; font-size: var(--fs-sm); line-height: 1.6; }
+.late-note svg { flex-shrink: 0; margin-top: 2px; }
+.time-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 16px; padding: 14px 16px; border: 1px solid #C6F432; background: rgba(198,244,50,.08); color: #F2F2EC; }
+.time-banner > div { flex: 1 1 220px; min-width: 0; }
+.time-banner small { display: block; color: #D6D6CF; }
+
+/* Time proposal card: long button labels wrap instead of running off a phone screen. */
+.coord .btn { max-width: 100%; height: auto; min-height: 44px; white-space: normal; text-align: center; margin-block: 8px 0; margin-inline-end: 8px; }
+.coord input[type='datetime-local'] { display: block; width: 100%; margin-top: 6px; }

@@ -182,6 +182,11 @@ export default function Login() {
                 </button>
                 <p className="muted" style={{ textAlign: 'center' }}>{t.noPassword}</p>
               </form>
+              {!isNative && !booking && (
+                <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--fs-sm)', textAlign: 'center', marginTop: 16 }}>
+                  <a href="https://wa.me/201100359496?text=dashboard" target="_blank" rel="noreferrer">{t.lang === 'English' ? 'مدرّس معانا؟ اطلب لينك الداشبورد على الواتساب' : 'A tutor with us? Get your dashboard link on WhatsApp'}</a>
+                </p>
+              )}
 
               <p role="status" aria-live="polite" style={{ minHeight: 20, marginTop: 10, textAlign: 'center', color: '#F3A6B5', fontSize: 'var(--fs-sm)' }}>
                 {state.kind === 'error' && state.message}

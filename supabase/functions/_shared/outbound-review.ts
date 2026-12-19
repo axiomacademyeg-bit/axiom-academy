@@ -48,7 +48,7 @@ Rules:
 - Asking the person we are talking to for their OWN name, email, subject or material is normal and allowed (e.g. "تشرفت، اسمك إيه؟", "مين معايا؟"). Hold only when one side's contact details are passed to the other side.
 - No insults, personal matters, or meaningless or broken text such as unfilled placeholders.
 - Never promise a grade or a result.
-Always fine: a student's own price and payment link, receipts and payment confirmations, a tutor's own EGP pay and requests for it, Zoom and Google Drive links, session times and reminders, academic questions and answers, assignment summaries, greetings, and asking which service someone wants.
+Always fine: a student's own price and payment link, receipts and payment confirmations, a tutor's own EGP pay and requests for it, Zoom and Google Drive links, axiomacademyeg.com dashboard links sent to the person they belong to, session times and reminders, academic questions and answers, assignment summaries, greetings, and asking which service someone wants.
 "reason": a few English words, empty when pass.`
 
 async function aiCheck(text: string, f: Facts): Promise<{ verdict: string; reason: string } | null> {

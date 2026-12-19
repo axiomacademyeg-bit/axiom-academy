@@ -47,7 +47,7 @@ export default function StudentApp() {
 function Layout() {
   const { s, toggle, lang } = useT()
   const { signOut } = useAuth()
-  const { me, data } = useStudent()
+  const { me, data, waiting } = useStudent()
   const path = usePath()
   const [menuOpen, setMenuOpen] = useState(false)
   const [tour, setTour] = useState(() => !tourDone())
@@ -74,7 +74,7 @@ function Layout() {
               aria-current={current.href === href ? 'page' : undefined}>
               <Icon size={18} aria-hidden />
               <span>{s[key]}</span>
-              {key === 'sessions' && pending > 0 && <em>{pending}</em>}
+              {key === 'sessions' && (waiting.length || pending) > 0 && <em>{waiting.length || pending}</em>}
             </Link>
           ))}
         </nav>

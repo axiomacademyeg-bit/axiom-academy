@@ -17,6 +17,7 @@ import { customerWhileHuman, heldSchedulingReply, isHuman, logIfHuman, matchTarg
 // • Session notes: a tutor's reply after a session (text, photos, documents) is attached to that session;
 //   the student gets it in the app and by email (at most once an hour per session).
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
+import { asksForDashboard, tutorLink } from '../_shared/tutor-access.ts'
 import { handleAdmin } from '../_shared/agent.ts'
 import { handleTutoringChat } from '../_shared/tutoring.ts'
 import { receivePaymentProof, tutorReply } from '../_shared/worker.ts'
@@ -157,6 +158,17 @@ export async function processMessage(db: SupabaseClient, m: any, academy: string
       return
     }
     if (pressed && 'feed' in pressed) m = pressed.feed
+  }
+  // A tutor texting "dashboard" gets a fresh sign-in link. WhatsApp already proves who owns the number.
+  if (m.type === 'text' && m.from && asksForDashboard(String(m.text?.body ?? ''))) {
+    const { data: people } = await db.from('profiles').select('id, role, phone').in('role', ['tutor', 'admin']).not('phone', 'is', null)
+    const same = (people ?? []).filter((p) => digits(p.phone) === digits(m.from))
+    const tutor = same.find((p) => p.role === 'tutor')
+    if (tutor && !same.some((p) => p.role === 'admin')) {
+      const { data: fresh, error } = await db.from('whatsapp_inbox').upsert({ wa_message_id: m.id, from_number: String(m.from), profile_id: tutor.id, kind: 'text', body: String(m.text.body), matched: true, phone_number_id: m._phoneId || env('WHATSAPP_PHONE_ID') }, { onConflict: 'wa_message_id', ignoreDuplicates: true }).select('id')
+      if (!error && fresh?.length) await waText(String(m.from), `ده لينك الداشبورد بتاعك، لمرة واحدة وصالح 7 أيام. ماتبعتوش لحد:\n${await tutorLink(db, tutor.id)}`)
+      return
+    }
   }
   const human = m.from ? await isHuman(db, line, String(m.from)) : false
   if (human && line === 'tutoring') await customerWhileHuman(db, line, String(m.from))

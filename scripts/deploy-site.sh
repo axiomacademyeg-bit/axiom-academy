@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build and deploy axiomacademyeg.com. Stops on any build failure (brand-guard included) so a stale dist never ships.
-# Public site = design/motion/index.html. The React bundle only serves the portal (/login, /dashboard, /admin, legal).
+# Public site = design/motion/index.html. The React bundle only serves the portal (/login, /dashboard, /tutor, /admin, legal).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 npm run build
@@ -16,6 +16,8 @@ cat > "$OUT/_redirects" <<'R'
 /dashboard /portal 200
 /dashboard/* /portal 200
 /admin /portal 200
+/tutor /portal 200
+/tutor/* /portal 200
 /admin/* /portal 200
 /ar / 301
 /ar/* / 301

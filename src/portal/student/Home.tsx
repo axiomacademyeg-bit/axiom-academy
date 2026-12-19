@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, CalendarPlus, Check, Clock, FolderUp, PlayCircle, Video } from 'lucide-react'
+import { ArrowRight, CalendarClock, CalendarPlus, Check, Clock, FolderUp, PlayCircle, Video } from 'lucide-react'
 import { Link } from '../../lib/router'
 import { Empty, Kpi, Panel, Pill } from '../admin/ui'
 import { useStudent, useT } from './data'
@@ -22,7 +22,7 @@ function until(ms: number, lang: string) {
 
 export default function Home() {
   const { s, lang, fmtDate } = useT()
-  const { me, data } = useStudent()
+  const { me, data, waiting } = useStudent()
   const now = useNow()
   const locale = lang === 'ar' ? 'ar' : 'en-GB'
 
@@ -50,6 +50,14 @@ export default function Home() {
           <p>{new Date(now).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         </div>
       </div>
+
+      {waiting.map((w) => (
+        <section key={w.session_id} className="time-banner" role="status">
+          <CalendarClock size={20} aria-hidden />
+          <div><b>{s.tutorSuggested}</b><small><bdi>{subjectOf(data.sessions.find((x) => x.id === w.session_id)?.subject_id ?? null)}</bdi> · {fmtDate(w.proposed_at)}</small></div>
+          <Link href="/dashboard/sessions" className="btn primary">{s.reviewTime}</Link>
+        </section>
+      ))}
 
       {/* Next session hero */}
       <section className="hero-card">

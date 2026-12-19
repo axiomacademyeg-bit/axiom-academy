@@ -20,15 +20,16 @@ async function textFrom(db: SupabaseClient, to: string, body: string, phoneId: s
 export async function sendScheduleMessage(db: SupabaseClient, to: string, party: Party, name: string, time: string, ref: string, meta?: { sessionId: string; revision: number }): Promise<{ id: string | null; error?: string; error_code?: number; sender_phone_id: string }> {
  const neutral = env('WHATSAPP_PHONE_ID')
  if (await whatsAppRepliesPaused(db)) return { id: null, error: 'paused', sender_phone_id: neutral }
+ const dash = party === 'tutor' ? '\nأو من الداشبورد: https://axiomacademyeg.com/tutor' : ''
  // Time offers carry buttons (Confirm/Accept · Suggest another time); typed replies still work.
  if (name === 'session_time_offer' && meta) {
-  const body = `🗓 الموعد المقترح للحصة: ${time}\nاختار من الأزرار، أو اعمل رد بـ «موافق» أو اقترح يومًا وساعةً بديلة.\n${ref}`
+  const body = `🗓 الموعد المقترح للحصة: ${time}\nاختار من الأزرار، أو اعمل رد بـ «موافق» أو اقترح يومًا وساعةً بديلة.${dash}\n${ref}`
   const { askChoices } = await import('./session-buttons.ts')
   const sent = await askChoices(db, { to, party, kind: party === 'student' ? 'offer_student' : 'offer_tutor', body, sessionId: meta.sessionId, ref: { revision: meta.revision }, templateParams: [time, ref], expiresMin: 7 * 24 * 60, fallbackText: body })
   if (sent.id) return { id: sent.id, sender_phone_id: (await activeSender(db, to, party)) ?? neutral }
  }
  const body = name === 'session_time_ask'
-  ? `الطالب مش هيقدر في موعد ${time}.\nإيه يوم وساعة مناسبين لك؟ (صباحًا ولا مساءً، بتوقيتك)\n${ref}`
+  ? `الطالب مش هيقدر في موعد ${time}.\nإيه يوم وساعة مناسبين لك؟ (صباحًا ولا مساءً، بتوقيتك)${dash}\n${ref}`
   : name === 'session_time_offer'
   ? `🗓 الموعد المقترح للحصة: ${time}\nاعمل رد على هذه الرسالة بــ «موافق»، أو اقترح يومًا وساعةً بديلة (صباحًا/مساءً).\n${ref}`
   : `✅ تم تأكيد الحصة: ${time}. رابط الدخول يصلك قبل الحصة بخمس دقائق.\n${ref}`

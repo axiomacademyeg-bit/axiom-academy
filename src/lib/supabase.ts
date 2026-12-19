@@ -68,6 +68,20 @@ export async function downloadMaterial(f: { id: string; storage_path: string; or
   setTimeout(() => URL.revokeObjectURL(href), 60000)
 }
 
+/** Tutors have no table access: their files stream through the `tutor` function, which checks the session is theirs. */
+export async function downloadTutorFile(sessionId: string, f: { id: string; name: string }) {
+  const { data: { session } } = await supabase.auth.getSession()
+  const r = await fetch(`${url}/functions/v1/tutor`, {
+    method: 'POST', headers: { Authorization: `Bearer ${session?.access_token ?? ''}`, apikey: anonKey ?? '', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'file', session_id: sessionId, file_id: f.id }),
+  })
+  if (!r.ok) throw new Error('download_failed')
+  const href = URL.createObjectURL(await r.blob())
+  const a = Object.assign(document.createElement('a'), { href, download: f.name })
+  document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(href), 60000)
+}
+
 /** Remove stored copies (Drive or old Storage) before their rows are deleted. */
 export async function removeMaterials(files: { id: string; storage_path: string }[]) {
   const drive = files.filter(onDrive).map((f) => f.id)

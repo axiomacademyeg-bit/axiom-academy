@@ -41,7 +41,7 @@ const en = {
   due: 'Due', note: 'Note', regarding: 'Regarding', overdueGroup: 'Overdue', todayGroup: 'Today', laterGroup: 'Upcoming', doneGroup: 'Done',
   markDone: 'Mark done', reopen: 'Reopen', lead: 'Lead',
   // team
-  removeTutor: 'Remove tutor', removeConfirm: 'Remove', editTutor: 'Edit tutor',
+  removeTutor: 'Remove tutor', removeConfirm: 'Remove', editTutor: 'Edit tutor', tutorLink: 'Copy dashboard sign-in link (works once)', tutorLinkCopied: 'Link copied. It works once, for 7 days.',
   memory: 'Bot memory', memoryNotes: 'Notes about this tutor', memoryHint: 'Tone, how to address them, subjects and working rules. Don’t add prices or student details.',
   memoryOn: 'The bot is using approved notes', memoryOff: 'The bot isn’t using notes yet', memoryChanged: 'These edits aren’t approved yet',
   memorySave: 'Save draft', memoryApprove: 'Approve for the bot', memoryStop: 'Stop using',
@@ -207,7 +207,7 @@ const ar: typeof en = {
   outstanding: 'قيد الانتظار',
   due: 'الموعد', note: 'الملاحظة', regarding: 'بخصوص', overdueGroup: 'متأخرة', todayGroup: 'اليوم', laterGroup: 'قادمة', doneGroup: 'منجزة',
   markDone: 'تم', reopen: 'إعادة فتح', lead: 'عميل',
-  removeTutor: 'حذف المدرّس', removeConfirm: 'حذف', editTutor: 'تعديل بيانات المدرّس',
+  removeTutor: 'حذف المدرّس', removeConfirm: 'حذف', editTutor: 'تعديل بيانات المدرّس', tutorLink: 'انسخ لينك دخول الداشبورد (بيشتغل مرة واحدة)', tutorLinkCopied: 'اللينك اتنسخ. بيشتغل مرة واحدة وصالح 7 أيام.',
   memory: 'ذاكرة البوت', memoryNotes: 'ملاحظات عن المدرّس', memoryHint: 'الأسلوب، وطريقة مخاطبته، والمواد، وقواعد الشغل. ما تكتبش أسعار أو بيانات طلاب.',
   memoryOn: 'البوت بيستخدم الملاحظات المعتمدة', memoryOff: 'البوت لسه مش بيستخدم ملاحظات', memoryChanged: 'التعديلات دي لسه ما اتعتمدتش',
   memorySave: 'حفظ كمسودة', memoryApprove: 'اعتماد للبوت', memoryStop: 'إيقاف الاستخدام',

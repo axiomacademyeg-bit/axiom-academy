@@ -1,4 +1,6 @@
 import { registerSent } from './whatsapp-delivery.ts'
+import { tutorLink } from './tutor-access.ts'
+import { pushUser } from './push.ts'
 import { computeOfferSla, logSessionAudit } from './session-sla.ts'
 // Operational tutor brief delivery. Independent of the conversational AI pause.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
@@ -141,10 +143,12 @@ export async function notifySessionTutor(db: SupabaseClient, session_id: string,
   }
   await updateClaim({ folder_url: folderUrl, files_count: copied, folder_ready: true })
   const note = neutral(s.request_note, '—').replace(/\s+/g, ' ').slice(0, 300)
+  const dashboard = await tutorLink(db, tutor_id)
   const message = lang === 'ar'
-    ? `طلب جلسة\nالطالب: ${studentFirst}\nالمادة: ${subjectLabel}\nالموعد: ${when(s.starts_at, tz, lang)} (${tz})\nالمدة: ${s.duration} دقيقة\nالمطلوب: ${note}\nالماتريال (${copied}): ${folderUrl}\n⏳ مهلة الرد حتى: ${deadlineLabel}\nهل يناسبك؟ رد على هذه الرسالة بنعم أو بموعد بديل واضح.`
-    : `Session request\nStudent: ${studentFirst}\nSubject: ${subjectLabel}\nWhen: ${when(s.starts_at, tz, lang)} (${tz})\nDuration: ${s.duration} min\nBrief: ${note}\nMaterials (${copied}): ${folderUrl}\n⏳ Respond by: ${deadlineLabel}\nDoes this time work? Reply to this message with Yes or suggest another date and time.`
+    ? `طلب جلسة\nالطالب: ${studentFirst}\nالمادة: ${subjectLabel}\nالموعد: ${when(s.starts_at, tz, lang)} (${tz})\nالمدة: ${s.duration} دقيقة\nالمطلوب: ${note}\nالماتريال (${copied}): ${folderUrl}\nوافق أو غيّر الميعاد من الداشبورد: ${dashboard}\n⏳ مهلة الرد حتى: ${deadlineLabel}\nهل يناسبك؟ رد على هذه الرسالة بنعم أو بموعد بديل واضح.`
+    : `Session request\nStudent: ${studentFirst}\nSubject: ${subjectLabel}\nWhen: ${when(s.starts_at, tz, lang)} (${tz})\nDuration: ${s.duration} min\nBrief: ${note}\nMaterials (${copied}): ${folderUrl}\nAccept or change the time on your dashboard: ${dashboard}\n⏳ Respond by: ${deadlineLabel}\nDoes this time work? Reply to this message with Yes or suggest another date and time.`
   const to = tutor.phone.replace(/\D/g, '')
+  await pushUser(db, tutor_id, { url: '/tutor', en: { title: 'New session request', body: `${subjectLabel} · ${when(s.starts_at, tz, 'en')}` }, ar: { title: 'طلب حصة جديد', body: `${subjectLabel} · ${when(s.starts_at, tz, 'ar')}` } })
   // A failed/uncertain network attempt is never silently repeated through another route.
   sending = true
   // Inside the window: Accept / Suggest another time buttons (falling back to this same wording as text).
@@ -152,7 +156,7 @@ export async function notifySessionTutor(db: SupabaseClient, session_id: string,
   const { data: thread } = await db.from('session_coordination').select('revision').eq('session_id', session_id).maybeSingle()
   const offer = await (await import('./session-buttons.ts')).askChoices(db, { to, party: 'tutor', kind: 'offer_tutor', body: message.slice(0, 1000), fallbackText: message.slice(0, 4000),
     sessionId: session_id, ref: { revision: thread?.revision ?? 1, offer_expires_at: offerExpiresAt }, expiresMin, template: 'tutor_new_session_btn',
-    templateParams: [neutral((tutor.full_name ?? '').split(' ')[0], 'Tutor'), subjectLabel, studentFirst, `${when(s.starts_at, tz, lang)} (${tz})`, String(s.duration), note, String(copied), folderUrl] })
+    templateParams: [neutral((tutor.full_name ?? '').split(' ')[0], 'Tutor'), subjectLabel, studentFirst, `${when(s.starts_at, tz, lang)} (${tz})`, String(s.duration), note, String(copied), `${folderUrl} · Dashboard: ${dashboard}`] })
   const result = offer.id ? offer
     : !offer.error || !offer.via?.startsWith('template_') ? offer
     : await waPost({ to, type: 'template', template: { name: 'tutor_new_session', language: { code: lang }, components: [

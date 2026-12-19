@@ -32,7 +32,11 @@ async function fetchMine(me: string): Promise<StudentData> {
   }
 }
 
+/** A time the tutor suggested that this student has not answered yet. */
+export type Waiting = { session_id: string; proposed_at: string; revision: number }
+
 type Ctx = {
+  waiting: Waiting[]
   me: Profile
   data: StudentData
   loaded: boolean
@@ -50,9 +54,23 @@ export function StudentProvider({ children }: { children: ReactNode }) {
   const me = profile!
   const [data, setData] = useState<StudentData>(EMPTY)
   const [loaded, setLoaded] = useState(false)
+  const [waiting, setWaiting] = useState<Waiting[]>([])
 
-  const reload = useCallback(() => fetchMine(me.id).then((d) => { setData(d); setLoaded(true) }), [me.id])
+  const reload = useCallback(() => Promise.all([
+    fetchMine(me.id),
+    supabase.functions.invoke<{ waiting: Waiting[] }>('session-coordination', { body: { action: 'mine' } }),
+  ]).then(([d, w]) => {
+    setData(d); setLoaded(true)
+    if (w.data?.waiting) setWaiting(w.data.waiting)
+  }), [me.id])
   useEffect(() => { reload() }, [reload])
+  // In-app notice of a tutor's answer: checked every minute and when the student returns to the app.
+  useEffect(() => {
+    const tick = () => { if (document.visibilityState === 'visible') void reload() }
+    const id = setInterval(tick, 60000)
+    document.addEventListener('visibilitychange', tick)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick) }
+  }, [reload])
   useEffect(() => {
     setAnalyticsOptOut(Boolean(me.analytics_opt_out))
     void requestTrackingAfterAuth()
@@ -81,7 +99,7 @@ export function StudentProvider({ children }: { children: ReactNode }) {
     return !error
   }
 
-  return <StudentContext.Provider value={{ me, data, loaded, reload, uploadAll, deleteSubject }}>{children}</StudentContext.Provider>
+  return <StudentContext.Provider value={{ me, data, waiting, loaded, reload, uploadAll, deleteSubject }}>{children}</StudentContext.Provider>
 }
 
 export function useStudent() {

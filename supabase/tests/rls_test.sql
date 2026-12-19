@@ -131,15 +131,15 @@ reset role;
 
 -- ════════════ tutor (Sara → assigned to Omar only) ════════════
 select tests.login('authenticated', :tutor);
-select tests.eq((select count(*) from public.profiles), 2, 'tutor sees self + assigned student');
-select tests.eq((select count(*) from public.subjects), 2, 'tutor sees assigned student subjects only');
+select tests.eq((select count(*) from public.profiles), 1, 'tutor sees only self (students come through the tutor function)');
+select tests.eq((select count(*) from public.subjects), 0, 'tutor has no direct access to subjects');
 select tests.eq((select count(*) from public.files where student_id = '00000000-0000-0000-0000-0000000000c2'), 0, 'tutor cannot see unassigned student files');
-select tests.eq((select count(*) from storage.objects), 2, 'tutor reads assigned student storage');
-select tests.eq((select count(*) from public.sessions), 1, 'tutor sees own sessions only');
+select tests.eq((select count(*) from storage.objects), 0, 'tutor has no direct access to student storage');
+select tests.eq((select count(*) from public.sessions), 0, 'tutor cannot read session rows (they carry price and payment)');
 select tests.eq((select count(*) from public.payments), 0, 'tutor sees no payments');
 select tests.eq((select count(*) from public.leads), 0, 'tutor cannot read leads');
-select tests.eq(tests.affected($$update public.sessions set notes = 'Covered entropy', recording_url = 'https://rec.example/1'$$), 1, 'tutor adds notes to own session');
-select tests.denied($$update public.sessions set student_id = '00000000-0000-0000-0000-0000000000c2'$$, 'tutor cannot reassign a session');
+select tests.eq(tests.affected($$update public.sessions set notes = 'Covered entropy', recording_url = 'https://rec.example/1'$$), 0, 'tutor cannot write session rows');
+select tests.eq(tests.affected($$update public.sessions set student_id = '00000000-0000-0000-0000-0000000000c2'$$), 0, 'tutor cannot reassign a session');
 select tests.denied($$update public.profiles set role = 'admin' where id = auth.uid()$$, 'tutor cannot promote self');
 reset role;
 
