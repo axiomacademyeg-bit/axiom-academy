@@ -140,3 +140,7 @@ Axiom is a fully independent business. The code, data, accounts, assets and copy
 - Phone apps bundle the website, so this chat and the microphone permission need **new iOS/Android builds**.
 - Checked on a local copy (real functions and SQL; WhatsApp and the AI check faked): text, photo, voice, held and edited message, transfer, report and block, booking button, waiting list, ready reply, reopen, settings. Voice transcription checked with the real service in WebM and MP4. **Not exercised live:** a real tutor and student, WhatsApp delivery, swipe-reply, the 30 min / 2 h alerts.
 - Tests: `support_chat_test.ts`, `support_chat_test.sql`. The other suites fail only where listed above.
+
+### 2026-12-19 — Test accounts (live)
+- One student (the store-review login, signs in with a fixed code) and one tutor, both named "(Test)"; their support chat was opened with `granted = true`, without a session. Sign-in details are only in `~/.config/axiom/test-accounts.txt`, never in the repo.
+- The test tutor has no phone, so no WhatsApp alerts until one is added. New sign-in link: CRM → Team → link icon. Never assign the test tutor to a real student.
