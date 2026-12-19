@@ -22,6 +22,12 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Record a voice note to ask your tutor a question.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of a question to send it to your tutor.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a photo of a question to send it to your tutor.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

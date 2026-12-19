@@ -179,25 +179,29 @@ verdict:
 Only a mention of the agency name (nothing else wrong) is "redact", not "hold".
 For an attached file only "clean" or "hold" are possible. "reason": a few English words, empty when clean.`
 
+/** What the AI reads of an attachment, or why it can't be read. */
+export function fileParts(file: { bytes: Uint8Array; mime: string; name: string }): { parts: Record<string, unknown>[] } | { held: string } {
+  const ext = MIME_EXT[file.mime] ?? file.name.split('.').pop()?.toLowerCase() ?? ''
+  if (file.mime === 'application/pdf' || file.mime.startsWith('image/')) {
+    if (file.bytes.length > 15 * 1024 * 1024) return { held: 'file too large to scan' }
+    let bin = ''
+    for (let i = 0; i < file.bytes.length; i += 0x8000) bin += String.fromCharCode(...file.bytes.subarray(i, i + 0x8000))
+    return { parts: [{ text: `Attached file: ${file.name}` }, { inline_data: { mime_type: file.mime, data: btoa(bin) } }] }
+  }
+  if (!['docx', 'pptx', 'xlsx'].includes(ext)) return { held: 'file type cannot be scanned' }
+  const t = officeText(file.bytes, ext)
+  if (t === null) return { held: 'file could not be read' }
+  if (hardFilter(t).hits) return { held: 'contact details inside the file' }
+  return { parts: [{ text: `Attached file "${file.name}" text:\n${t}` }] }
+}
+
 export async function moderate(text: string | null, file?: { bytes: Uint8Array; mime: string; name: string }): Promise<Verdict> {
   const hard = text ? hardFilter(text) : { text: null, hits: 0 }
   const parts: Record<string, unknown>[] = [{ text: `Message:\n${text?.trim() || '(no text)'}` }]
   if (file) {
-    const ext = MIME_EXT[file.mime] ?? file.name.split('.').pop()?.toLowerCase() ?? ''
-    if (file.mime === 'application/pdf' || file.mime.startsWith('image/')) {
-      if (file.bytes.length > 15 * 1024 * 1024) return { moderation: 'held', text: hard.text, reason: 'file too large to scan' }
-      let bin = ''
-      for (let i = 0; i < file.bytes.length; i += 0x8000) bin += String.fromCharCode(...file.bytes.subarray(i, i + 0x8000))
-      parts.push({ text: `Attached file: ${file.name}` }, { inline_data: { mime_type: file.mime, data: btoa(bin) } })
-    } else if (['docx', 'pptx', 'xlsx'].includes(ext)) {
-      const t = officeText(file.bytes, ext)
-      if (t === null) return { moderation: 'held', text: hard.text, reason: 'file could not be read' }
-      const fileHits = hardFilter(t).hits
-      if (fileHits) return { moderation: 'held', text: hard.text, reason: 'contact details inside the file' }
-      parts.push({ text: `Attached file "${file.name}" text:\n${t}` })
-    } else {
-      return { moderation: 'held', text: hard.text, reason: 'file type cannot be scanned' }
-    }
+    const read = fileParts(file)
+    if ('held' in read) return { moderation: 'held', text: hard.text, reason: read.held }
+    parts.push(...read.parts)
   }
   const out = await ask(parts)
   if (!out) return { moderation: 'held', text: hard.text, reason: 'check unavailable — please review' }
@@ -488,7 +492,7 @@ export async function notifyAdmin(db: SupabaseClient, text: string) {
     if (!r.id) await db.from('assistant_state').upsert({ key: 'admin_alert_error', value: JSON.stringify({ to, at: new Date().toISOString(), error: r.error ?? 'unknown' }) })
   }
   // New bookings and requests that need a decision also go by email.
-  if (/^(📅|🧠|🧾|🙋|📥)/.test(text)) {
+  if (/^(📅|🧠|🧾|🙋|📥|🕐|🎓)/u.test(text)) {
     const emails = list.map((a) => a.email).filter(Boolean) as string[]
     const subject = text.split('\n')[0].replace(/[*_]/g, '').slice(0, 120)
     await sendEmail(emails, subject, emailShell({ cmd: 'crm --alert', kicker: 'Admin alert', title: esc(subject), body: `<div style="white-space:pre-wrap">${esc(text.slice(0, 4000))}</div>`, cta: { href: 'https://axiomacademyeg.com/admin', label: 'Open the CRM' } })).catch((e) => console.warn('[alert email]', e))

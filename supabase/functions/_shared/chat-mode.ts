@@ -1,6 +1,7 @@
 // BOT or HUMAN per chat. A message staff type in the WhatsApp Business app (coexistence "echo") puts the chat
 // in HUMAN mode: the AI stays quiet, operational session messages still go out (and are logged).
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
+import { answered } from './desk.ts'
 
 export type Line = 'academy' | 'tutoring'
 export type ChatCfg = { pause_min: number; reminder_min: number; debounce_ms: number }
@@ -31,7 +32,10 @@ export async function setMode(db: SupabaseClient, line: Line, number: string, mi
 }
 
 /** A staff message (echo) — HUMAN now, and the pause restarts. */
-export const staffMessage = (db: SupabaseClient, line: Line, number: string) => setMode(db, line, number, null, 'staff message')
+export async function staffMessage(db: SupabaseClient, line: Line, number: string) {
+  await answered(db, number)
+  return setMode(db, line, number, null, 'staff message')
+}
 
 /** A customer wrote while a person is handling the chat: start the "nobody answered" clock once. */
 export async function customerWhileHuman(db: SupabaseClient, line: Line, number: string) {

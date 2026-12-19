@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, Bot, Inbox as InboxAll, Mic, Paperclip, Send, Square, Trash2, UserRound } from 'lucide-react'
+import { ArrowLeft, Bot, Check, Clock, Inbox as InboxAll, Mic, Paperclip, Send, Square, Trash2, UserRound } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { matches, useS } from './data'
 import { Avatar, PageHeader, SearchBox } from './ui'
 import { webmToOgg } from './webmToOgg'
+import { CannedPicker, DeskStrip, type Canned, type Desk } from './InboxDesk'
 
 type Channel = 'whatsapp' | 'messenger' | 'instagram'
-type Thread = { channel: Channel; id: string; name: string | null; username: string | null; avatar_url: string | null; last_text: string; last_at: string; last_dir: 'in' | 'out'; last_author: string; unread: number }
+type Thread = { channel: Channel; id: string; name: string | null; username: string | null; avatar_url: string | null; last_text: string; last_at: string; last_dir: 'in' | 'out'; last_author: string; unread: number; owner_id: string | null; waiting_since: string | null }
+type Admin = { id: string; name: string }
 type Msg = { id: string; direction: 'in' | 'out'; author: string; kind: string | null; body: string; media_url: string | null; created_at: string; status?: string | null; status_error?: string | null }
 type Detail = { messages: Msg[]; window_open: boolean; human_until: string | null }
 
@@ -18,7 +20,7 @@ const T = {
     you: 'You', bot: 'Bot', placeholder: 'Write a reply…', send: 'Send', sending: 'Sending…',
     closed: 'More than 24 hours since their last message. Meta only allows a reply after they write again (WhatsApp: use a template).',
     human: 'You are handling this chat. The AI is quiet until', botOn: 'The AI answers this chat. While it is open here, or for 10 minutes after you reply, it stays quiet.', aiBack: 'Let the AI reply', takeOver: 'I will reply',
-    failed: 'Not sent', back: 'Back', attachment: 'Attachment', record: 'Record a voice note', stop: 'Send voice note', cancel: 'Cancel', recording: 'Recording', voiceNote: 'Voice note', noMic: 'Microphone not allowed. Allow it from the lock icon in the address bar.', noVoice: 'This browser cannot record a format WhatsApp accepts. Use Chrome, Safari or Firefox (latest).', voiceOnly: 'Voice notes are WhatsApp only for now.', undelivered: 'Not delivered', loading: 'Loading…', openMeta: 'Reply in Business Suite', metaBlocked: 'Meta does not let the platform reply to this person until the app passes App Review. Reply from Meta Business Suite.',
+    failed: 'Not sent', back: 'Back', attachment: 'Attachment', record: 'Record a voice note', stop: 'Send voice note', cancel: 'Cancel', recording: 'Recording', voiceNote: 'Voice note', noMic: 'Microphone not allowed. Allow it from the lock icon in the address bar.', noVoice: 'This browser cannot record a format WhatsApp accepts. Use Chrome, Safari or Firefox (latest).', voiceOnly: 'Voice notes are WhatsApp only for now.', undelivered: 'Not delivered', loading: 'Loading…', openMeta: 'Reply in Business Suite', waiting: 'Waiting', waitingFor: 'Waiting for', min: 'min', hour: 'h', owner: 'Handled by', nobody: 'Nobody yet', done: 'No reply needed', noWaiting: 'Nobody is waiting for a reply.', reopen: 'Send “we have a reply for you”', reopened: 'Sent. The chat opens again when they tap or write.', closedPeople: 'More than 24 hours since their last message, so WhatsApp only allows an approved message.', metaBlocked: 'Meta does not let the platform reply to this person until the app passes App Review. Reply from Meta Business Suite.',
   },
   ar: {
     title: 'صندوق الرسائل', subtitle: 'رسائل واتساب وماسنجر وانستجرام في مكان واحد، وترد عليها من هنا.',
@@ -27,7 +29,7 @@ const T = {
     you: 'أنت', bot: 'البوت', placeholder: 'اكتب ردك…', send: 'إرسال', sending: 'بيتبعت…',
     closed: 'عدّى أكتر من 24 ساعة على آخر رسالة منه. ميتا مش بتسمح بالرد غير لما يكتب تاني (واتساب: لازم قالب).',
     human: 'إنت اللي ماسك المحادثة دي. الـ AI ساكت لحد', botOn: 'الـ AI هو اللي بيرد هنا. وهي مفتوحة قدامك هنا، أو لمدة 10 دقايق بعد ما ترد، بيسكت.', aiBack: 'خلّي الـ AI يرد', takeOver: 'أنا هرد',
-    failed: 'متبعتش', back: 'رجوع', attachment: 'مرفق', record: 'سجّل فويس نوت', stop: 'ابعت الفويس', cancel: 'إلغاء', recording: 'بيسجّل', voiceNote: 'فويس نوت', noMic: 'المايك مش متسمح. اسمح بيه من علامة القفل جنب اللينك.', noVoice: 'المتصفح ده مش بيسجّل بصيغة الواتساب بيقبلها. استخدم أحدث كروم أو سفاري أو فايرفوكس.', voiceOnly: 'الفويس نوت على الواتساب بس حالياً.', undelivered: 'موصلتش', loading: 'بيحمّل…', openMeta: 'رد من Business Suite', metaBlocked: 'ميتا مش سامحة للبلاتفورم يرد على الشخص ده لحد ما التطبيق يعدّي App Review. رد من Meta Business Suite.',
+    failed: 'متبعتش', back: 'رجوع', attachment: 'مرفق', record: 'سجّل فويس نوت', stop: 'ابعت الفويس', cancel: 'إلغاء', recording: 'بيسجّل', voiceNote: 'فويس نوت', noMic: 'المايك مش متسمح. اسمح بيه من علامة القفل جنب اللينك.', noVoice: 'المتصفح ده مش بيسجّل بصيغة الواتساب بيقبلها. استخدم أحدث كروم أو سفاري أو فايرفوكس.', voiceOnly: 'الفويس نوت على الواتساب بس حالياً.', undelivered: 'موصلتش', loading: 'بيحمّل…', openMeta: 'رد من Business Suite', waiting: 'مستنيين', waitingFor: 'مستني بقاله', min: 'دقيقة', hour: 'ساعة', owner: 'ماسكها', nobody: 'محدش لسه', done: 'مش محتاجة رد', noWaiting: 'مفيش حد مستني رد.', reopen: 'ابعت «عندنا رد ليك»', reopened: 'اتبعتت. المحادثة هتفتح تاني لما يدوس أو يكتب.', closedPeople: 'عدّى أكتر من 24 ساعة على آخر رسالة منه، فالواتساب بيسمح برسالة معتمدة بس.', metaBlocked: 'ميتا مش سامحة للبلاتفورم يرد على الشخص ده لحد ما التطبيق يعدّي App Review. رد من Meta Business Suite.',
   },
 } as const
 
@@ -83,6 +85,7 @@ function Face({ t }: { t: Pick<Thread, 'name' | 'id' | 'avatar_url' | 'channel'>
   )
 }
 
+const waited = (iso: string, tx: { min: string; hour: string }) => { const m = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000)); return m < 60 ? `${m} ${tx.min}` : `${Math.round(m / 60)} ${tx.hour}` }
 const label = (t: Thread) => t.name || (t.channel === 'whatsapp' ? `+${t.id}` : t.username ? `@${t.username}` : t.id)
 
 export default function Inbox() {
@@ -90,7 +93,11 @@ export default function Inbox() {
   const tx = T[lang === 'ar' ? 'ar' : 'en']
   const [threads, setThreads] = useState<Thread[]>([])
   const [loaded, setLoaded] = useState(false)
-  const [filter, setFilter] = useState<'all' | Channel>('all')
+  const [filter, setFilter] = useState<'waiting' | 'all' | Channel>('all')
+  const [desk, setDesk] = useState<Desk | null>(null)
+  const [canned, setCanned] = useState<Canned[]>([])
+  const [admins, setAdmins] = useState<Admin[]>([])
+  const [notice, setNotice] = useState('')
   const [q, setQ] = useState('')
   const [sel, setSel] = useState<{ channel: Channel; id: string } | null>(null)
   const [detail, setDetail] = useState<Detail | null>(null)
@@ -112,7 +119,7 @@ export default function Inbox() {
 
   const loadList = useCallback(async () => {
     const { data } = await supabase.functions.invoke('inbox', { body: { action: 'list' } })
-    if (data?.threads) setThreads(data.threads)
+    if (data?.threads) { setThreads(data.threads); setDesk(data.desk ?? null); setCanned(data.canned ?? []); setAdmins(data.admins ?? []) }
     setLoaded(true)
   }, [])
 
@@ -141,18 +148,19 @@ export default function Inbox() {
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }) }, [count, sel])
 
   const counts = useMemo(() => {
-    const c: Record<'all' | Channel, number> = { all: 0, whatsapp: 0, messenger: 0, instagram: 0 }
+    const c: Record<'waiting' | 'all' | Channel, number> = { waiting: threads.filter((t) => t.waiting_since).length, all: 0, whatsapp: 0, messenger: 0, instagram: 0 }
     for (const t of threads) if (t.unread) { c[t.channel] += t.unread; c.all += t.unread }
     return c
   }, [threads])
 
   const shown = threads
-    .filter((t) => filter === 'all' || t.channel === filter)
+    .filter((t) => filter === 'all' || (filter === 'waiting' ? t.waiting_since || (sel?.channel === t.channel && sel.id === t.id) : t.channel === filter))
     .filter((t) => matches(q, t.name, t.username, t.id, t.last_text))
+  if (filter === 'waiting') shown.sort((a, b) => (a.waiting_since ?? '9').localeCompare(b.waiting_since ?? '9'))
   const current = sel ? threads.find((t) => t.channel === sel.channel && t.id === sel.id) : undefined
 
   const open = (t: Thread) => {
-    setSel({ channel: t.channel, id: t.id }); setDetail(null); setError(''); setText('')
+    setSel({ channel: t.channel, id: t.id }); setDetail(null); setError(''); setNotice(''); setText('')
     setThreads((all) => all.map((x) => (x === t ? { ...x, unread: 0 } : x)))
   }
 
@@ -224,6 +232,16 @@ export default function Inbox() {
     await supabase.functions.invoke('inbox', { body: { action: 'mode', channel: 'whatsapp', id: sel.id, ai } })
     void loadThread(sel)
   }
+  const act = async (body: Record<string, unknown>, ok = '') => {
+    if (!sel) return
+    setError(''); setNotice('')
+    const { data, error: err } = await supabase.functions.invoke('inbox', { body: { ...sel, ...body } })
+    if (err || !data?.ok) {
+      const why = await (err as { context?: Response } | null)?.context?.json().catch(() => null)
+      setError(`${tx.failed}: ${why?.error ?? err?.message ?? ''}`)
+    } else setNotice(ok)
+    void loadThread(sel); void loadList()
+  }
   const humanActive = !!detail?.human_until && new Date(detail.human_until) > new Date()
   const locale = lang === 'ar' ? 'ar-EG' : 'en-GB'
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
@@ -235,11 +253,12 @@ export default function Inbox() {
   return (
     <>
       <PageHeader title={tx.title} subtitle={tx.subtitle} />
+      {desk && <DeskStrip desk={desk} onChanged={loadList} />}
       <div className={`ib ${sel ? 'ib-has-sel' : ''}`}>
         <nav className="ib-rail" aria-label={tx.channel}>
-          {(['all', 'whatsapp', 'messenger', 'instagram'] as const).map((c) => (
+          {(['waiting', 'all', 'whatsapp', 'messenger', 'instagram'] as const).map((c) => (
             <button key={c} type="button" className={filter === c ? 'on' : ''} aria-pressed={filter === c} onClick={() => setFilter(c)}>
-              <span className={`ib-rail-ico ib-rail-${c}`}>{c === 'all' ? <InboxAll aria-hidden /> : <ChannelMark channel={c} />}</span>
+              <span className={`ib-rail-ico ib-rail-${c}`}>{c === 'waiting' ? <Clock aria-hidden /> : c === 'all' ? <InboxAll aria-hidden /> : <ChannelMark channel={c} />}</span>
               {tx[c]}
               {counts[c] > 0 && <em>{counts[c] > 99 ? '99+' : counts[c]}</em>}
             </button>
@@ -251,7 +270,7 @@ export default function Inbox() {
             <SearchBox value={q} onChange={setQ} />
           </div>
           <ul>
-            {loaded && !shown.length && <li className="ib-empty">{tx.empty}</li>}
+            {loaded && !shown.length && <li className="ib-empty">{filter === 'waiting' ? tx.noWaiting : tx.empty}</li>}
             {shown.map((t) => (
               <li key={`${t.channel}:${t.id}`}>
                 <button type="button" className={`ib-row ${sel?.channel === t.channel && sel.id === t.id ? 'on' : ''}`} onClick={() => open(t)}>
@@ -262,6 +281,7 @@ export default function Inbox() {
                       <span>{t.last_dir === 'out' ? `${t.last_author === 'staff' ? tx.you : tx.bot}: ` : ''}{t.last_text}</span>
                       {t.unread > 0 && <em>{t.unread}</em>}
                     </span>
+                    {t.waiting_since && <span className="ib-wait">{tx.waitingFor} {waited(t.waiting_since, tx)}{t.owner_id ? ` · ${admins.find((a) => a.id === t.owner_id)?.name ?? ''}` : ''}</span>}
                   </span>
                 </button>
               </li>
@@ -283,7 +303,16 @@ export default function Inbox() {
                   <a className="ib-meta-link" href={`https://business.facebook.com/latest/inbox/${current.channel === 'instagram' ? 'instagram_direct' : 'messenger'}?asset_id=1475712722295847`} target="_blank" rel="noreferrer">{tx.openMeta}</a>
                 )}
               </header>
-              {current.channel === 'whatsapp' && detail && (
+              <div className="ib-desk">
+                <label>{tx.owner}
+                  <select value={current.owner_id ?? ''} onChange={(e) => { const owner = e.target.value || null; setThreads((all) => all.map((x) => (x === current ? { ...x, owner_id: owner } : x))); void act({ action: 'desk', owner }) }}>
+                    <option value="">{tx.nobody}</option>{admins.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                  </select>
+                </label>
+                {current.waiting_since && <span className="ib-wait">{tx.waitingFor} {waited(current.waiting_since, tx)}</span>}
+                {current.waiting_since && <button type="button" className="btn sm" onClick={() => void act({ action: 'desk', done: true })}><Check size={14} aria-hidden /> {tx.done}</button>}
+              </div>
+              {current.channel === 'whatsapp' && detail && desk && !desk.people && (
                 <p className="ib-mode">
                   {humanActive ? <><UserRound size={14} /> {tx.human} {time(detail.human_until!)}</> : <><Bot size={14} /> {tx.botOn}</>}
                   <button type="button" className="ib-mode-btn" onClick={() => void setAi(humanActive)}>{humanActive ? tx.aiBack : tx.takeOver}</button>
@@ -303,7 +332,12 @@ export default function Inbox() {
                 ))}
                 <div ref={endRef} />
               </div>
-              {detail && !detail.window_open && <p className="ib-closed">{tx.closed}</p>}
+              {detail && !detail.window_open && (
+                <p className="ib-closed">{current.channel === 'whatsapp' ? tx.closedPeople : tx.closed}
+                  {current.channel === 'whatsapp' && <button type="button" className="btn sm" onClick={() => void act({ action: 'reopen' }, tx.reopened)}>{tx.reopen}</button>}
+                </p>
+              )}
+              {notice && <p className="ib-closed" role="status">{notice}</p>}
               {error && <p className="ib-error">{error}</p>}
               <form className="ib-composer" onSubmit={send}>
                 {rec ? (
@@ -311,11 +345,12 @@ export default function Inbox() {
                     <button type="button" className="ib-icon-btn" onClick={() => stopVoice(false)} aria-label={tx.cancel} title={tx.cancel}><Trash2 size={18} /></button>
                     <span className="ib-rec-dot" aria-hidden /><span>{tx.recording}</span><time>{clock(tick)}</time>
                   </div>
-                ) : (
+                ) : (<>
+                  <CannedPicker items={canned} onPick={(body) => setText((v) => (v.trim() ? `${v.trim()}\n${body}` : body))} onChanged={loadList} />
                   <textarea value={text} placeholder={tx.placeholder} rows={1} dir="auto"
                     onChange={(e) => setText(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(e) } }} />
-                )}
+                </>)}
                 {rec ? (
                   <button type="button" className="btn primary ib-round" onClick={() => stopVoice(true)} aria-label={tx.stop} title={tx.stop}><Square size={15} fill="currentColor" /> <span>{tx.stop}</span></button>
                 ) : text.trim() || current.channel !== 'whatsapp' ? (

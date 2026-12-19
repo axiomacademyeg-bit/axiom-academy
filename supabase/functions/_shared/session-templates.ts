@@ -28,6 +28,11 @@ export const SESSION_TEMPLATES = [
     { type: 'BODY', text: 'Update about your {{1}} session:\n\n{{2}}\n\nPlease reply to this message.',
       example: { body_text: [['Mathematics', 'Your connection dropped. Here is a new link: https://zoom.us/j/81234567890']] } },
   ] },
+  // Reopens the 24-hour window from the CRM inbox, so a person can continue the conversation.
+  { name: 'inbox_followup', category: 'UTILITY', language: 'ar', components: [
+    { type: 'BODY', text: 'أهلاً بيك، عندنا رد على رسالتك الأخيرة. ابعتلنا أي رسالة هنا وهنكمل معاك.' },
+    { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'نكمل' }] },
+  ] },
   { name: 'session_time_offer', category: 'UTILITY', language: 'en', components: [
     { type: 'BODY', text: 'Proposed session time: {{1}}.\nReply OK to accept, or suggest another day and time.\nRef {{2}} (for our records).',
       example: { body_text: [['Fri 6 Nov, 4:00 pm (Africa/Cairo)', 'S8bd6cdf2 / 2']] } },

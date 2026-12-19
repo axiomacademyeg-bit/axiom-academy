@@ -1,7 +1,7 @@
 import type { Lang } from '../i18n'
 
 const en = {
-  home: 'Home', book: 'Book a session', sessions: 'My sessions', materials: 'My library', payments: 'Payments', profile: 'Profile',
+  home: 'Home', book: 'Book a session', sessions: 'My sessions', ask: 'Ask your tutor', materials: 'My library', payments: 'Payments', profile: 'Profile',
   signOut: 'Sign out', site: 'Back to website', portal: 'Student',
   // home
   tutorSuggested: 'Your tutor suggested a new time', reviewTime: 'Review and reply',
@@ -97,7 +97,7 @@ const en = {
 }
 
 const ar: typeof en = {
-  home: 'الرئيسية', book: 'احجز جلسة', sessions: 'جلساتي', materials: 'مكتبتي', payments: 'المدفوعات', profile: 'الملف الشخصي',
+  home: 'الرئيسية', book: 'احجز جلسة', sessions: 'جلساتي', ask: 'اسأل مدرّسك', materials: 'مكتبتي', payments: 'المدفوعات', profile: 'الملف الشخصي',
   signOut: 'تسجيل الخروج', site: 'العودة للموقع', portal: 'الطالب',
   tutorSuggested: 'المدرّس اقترح ميعادًا جديدًا', reviewTime: 'راجع الميعاد ورد',
   hi: 'أهلاً بعودتك', hiNew: 'أهلاً بك في أكسيوم أكاديمي',

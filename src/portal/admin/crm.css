@@ -717,3 +717,31 @@
 .post-hours i { width: 100%; min-height: 2px; background: #C6F432; }
 .post-hours em, .post-hours small { height: 16px; font-style: normal; font-size: var(--fs-xs); color: var(--muted); }
 .post-thumb { width: 48px; height: 48px; flex-shrink: 0; object-fit: cover; background: var(--line-2); }
+
+/* Human replies: settings strip, waiting list, owner and ready replies (2026-12-19) */
+.crm .desk-strip { margin-bottom: 14px; border: 1px solid var(--line); background: var(--panel); }
+.crm .desk-now { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 10px 14px; font-size: var(--fs-sm); }
+.crm .desk-now span { color: var(--ink-2); }
+.crm .desk-now .btn { margin-inline-start: auto; }
+.crm .desk-strip form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: end; gap: 12px; padding: 14px; border-top: 1px solid var(--line); }
+.crm .desk-strip form > p, .crm .desk-strip form > div { grid-column: 1 / -1; margin: 0; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.7; }
+.crm .desk-strip form > div, .crm .ib-canned-edit > div { display: flex; gap: 8px; }
+.crm .ib-wait { font-size: var(--fs-xs); color: #F0C062; }
+.crm .ib-desk { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 10px 14px 0; font-size: var(--fs-xs); color: var(--ink-2); }
+.crm .ib-desk label { display: inline-flex; align-items: center; gap: 8px; }
+.crm .ib-desk select { width: auto; min-height: 34px; padding: 4px 10px; }
+.crm .ib-desk .btn { margin-inline-start: auto; }
+.crm .ib-closed .btn { margin-inline-start: 10px; }
+.crm .ib-composer { position: relative; }
+.crm .ib-canned-btn { flex: none; width: 42px; height: 42px; }
+.crm .ib-canned-btn:hover, .crm .ib-canned .ib-icon-btn:hover { color: var(--ink); background: rgba(255,255,255,.06); }
+.crm .ib-canned { position: absolute; inset-block-end: calc(100% + 8px); inset-inline: 0; z-index: 5; display: grid; gap: 8px; max-height: 340px; overflow: auto; padding: 12px; background: #242423; border: 1px solid #3B3B38; }
+.crm .ib-canned-head { display: flex; align-items: center; gap: 8px; }
+.crm .ib-canned-head b { margin-inline-end: auto; }
+.crm .ib-canned ul { list-style: none; margin: 0; padding: 0; }
+.crm .ib-canned li { display: flex; align-items: center; gap: 4px; border-top: 1px solid #333331; }
+.crm .ib-canned-item { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 10px 4px; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-sm); text-align: start; cursor: pointer; }
+.crm .ib-canned-item span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm .ib-canned-item:hover b { color: #C6F432; }
+.crm .ib-canned-edit { display: grid; gap: 10px; }
+.crm .ib-canned-edit textarea { border: 1px solid #3B3B38; border-radius: 0; background: #1C1C1C; }

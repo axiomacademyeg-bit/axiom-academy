@@ -10,7 +10,8 @@ async function textFrom(db: SupabaseClient, to: string, body: string, phoneId: s
  if (!operational && await whatsAppRepliesPaused(db)) return { id: null, error: 'paused', sender_phone_id: phoneId }
  const sent = phoneId === env('WHATSAPP_PHONE_ID') ? await waText(to, body, replyTo)
   : await waPost({ to, type: 'text', text: { body, preview_url: false }, ...(replyTo ? { context: { message_id: replyTo } } : {}) }, phoneId)
- if (sent.id && phoneId !== env('WHATSAPP_PHONE_ID')) {
+ // With one number for everyone the CRM inbox shows academy_messages, so automatic messages are kept there too.
+ if (sent.id && (phoneId !== env('WHATSAPP_PHONE_ID') || phoneId === await academyPhoneId(db))) {
   await db.from('academy_messages').insert({ number: to, direction: 'out', author: 'ai', kind: 'text', body, wa_message_id: sent.id })
  }
  return { ...sent, sender_phone_id: phoneId }
@@ -43,12 +44,11 @@ export async function sendScheduleMessage(db: SupabaseClient, to: string, party:
 export async function activeSender(db: SupabaseClient, to: string, party: Party): Promise<string | null> {
  const neutral = env('WHATSAPP_PHONE_ID')
  const since = new Date(Date.now() - 23.5 * 3600e3).toISOString()
- if (party === 'student') {
+ const publicPhone = await academyPhoneId(db)
+ // One number for everyone (publicPhone === neutral): any message to it opens the window, for tutors too.
+ if (party === 'student' || publicPhone === neutral) {
   const { data: recent } = await db.from('academy_messages').select('id').eq('number', to).eq('direction', 'in').gte('created_at', since).limit(1)
-  if (recent?.length) {
-   const publicPhone = await academyPhoneId(db)
-   if (publicPhone && publicPhone !== neutral) return publicPhone
-  }
+  if (recent?.length && publicPhone) return publicPhone
  }
  // Tutors always remain on the neutral line. Public inbound does not open its window.
  const { data: recent } = await db.from('whatsapp_inbox').select('id').eq('from_number', to).eq('phone_number_id', neutral).gte('received_at', since).limit(1)

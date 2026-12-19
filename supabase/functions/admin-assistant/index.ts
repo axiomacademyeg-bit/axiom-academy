@@ -1,5 +1,5 @@
 import { reviewSession } from '../_shared/session-disruption.ts'
-import { readWhatsAppReplyState, WHATSAPP_PAUSE_KEY } from '../_shared/whatsapp-control.ts'
+import { agentOff, readWhatsAppReplyState, WHATSAPP_PAUSE_KEY } from '../_shared/whatsapp-control.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { handleAdmin } from '../_shared/agent.ts'
 import { env } from '../_shared/relay.ts'
@@ -156,7 +156,7 @@ export async function handleRequest(req: Request) {
         party: body.party === 'student' ? 'student' : 'tutor',
       }))
     }
-    if (body.action === 'whatsapp_status') return json(await readWhatsAppReplyState(db))
+    if (body.action === 'whatsapp_status') return json({ ...await readWhatsAppReplyState(db), people: await agentOff(db) })
     if (body.action === 'pause_whatsapp' || body.action === 'resume_whatsapp') {
       const paused = body.action === 'pause_whatsapp'
       if (!paused && body.confirm_resume !== true) return json({ error: 'resume_confirmation_required' }, 400)

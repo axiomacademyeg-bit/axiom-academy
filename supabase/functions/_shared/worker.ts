@@ -1,6 +1,7 @@
 // The worker: one brain for every WhatsApp conversation. It writes the replies; fixed code moves money and states.
 // What it can see is decided here by who it is talking to, so a tutor's cost or a student's contact never enters a prompt for the other side.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
+import { agentOff } from './whatsapp-control.ts'
 import { afterTransition, askAdminToVerify, readAnswer, sendReceiptToAdmin } from './assignment-flow.ts'
 import { notifyAdminPaymentScreenshot, sha256Hex, transitionAssignment, type TransitionAction } from './assignment-state.ts'
 import { intakeRule } from './chat-assignment.ts'
@@ -253,7 +254,7 @@ export async function tutorSandboxReply(db: SupabaseClient, tutor: Row, memory: 
 
 /** A tutor's conversational message. Uses the fixed sentence if the AI is down. */
 export async function tutorReply(db: SupabaseClient, me: Row, number: string, text: string | null, fallback: string) {
-  if (!text?.trim()) return fallback
+  if (!text?.trim() || await agentOff(db)) return fallback
   try {
     const memory = await approvedTutorMemory(db, me.id)
     const out = await claude(workerPrompt({ kind: 'tutor', context: await tutorContext(db, me.id, me.full_name), memory }), await tutoringHistory(db, number, text))

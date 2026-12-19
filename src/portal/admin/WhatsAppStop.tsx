@@ -6,6 +6,7 @@ import { useS } from './data'
 export default function WhatsAppStop() {
   const { s, lang } = useS()
   const [paused, setPaused] = useState<boolean | null>(null)
+  const [people, setPeople] = useState(false)
   const [busy, setBusy] = useState(false)
   const [checking, setChecking] = useState(false)
   const [action, setAction] = useState<'pause' | 'resume'>('pause')
@@ -21,8 +22,7 @@ export default function WhatsAppStop() {
       const { data, error: failure } = await supabase.functions.invoke('admin-assistant', { body: { action: 'whatsapp_status' }, timeout: 10000 })
       if (version !== requestVersion.current) return
       if (failure || typeof data?.paused !== 'boolean') { setPaused(null); return }
-      setPaused(data.paused)
-
+      setPaused(data.paused); setPeople(data.people === true)
     } catch { if (version === requestVersion.current) setPaused(null) }
   }, [])
   useEffect(() => {
@@ -56,7 +56,7 @@ export default function WhatsAppStop() {
 
   const [open, setOpen] = useState(false)
   const live = paused === false
-  const state = busy ? 'busy' : live ? 'live' : paused === true ? 'off' : 'unknown'
+  const state = busy ? 'busy' : live ? (people ? 'team' : 'live') : paused === true ? 'off' : 'unknown'
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
@@ -67,12 +67,12 @@ export default function WhatsAppStop() {
   return <div className={`wa-switch wa-${state}`}>
     <button type="button" className="wa-switch-btn" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={s.waControlTitle} title={s.waControlTitle}>
       <span className="wa-core">{busy ? <LoaderCircle size={18} className="assistant-spin" aria-hidden /> : <Power size={18} aria-hidden />}</span>
-      <span className="wa-switch-label">{live ? 'LIVE' : paused === true ? 'OFF' : '…'}</span>
+      <span className="wa-switch-label">{live ? (people ? 'TEAM' : 'LIVE') : paused === true ? 'OFF' : '…'}</span>
     </button>
     {open && <section className={`wa-pop ${busy ? 'is-busy' : ''}`} aria-busy={busy} aria-label={s.waControlTitle}>
       <div className="wa-pop-copy">
-        <div className="wa-pop-head"><b><ShieldCheck size={16} aria-hidden />{s.waControlTitle}</b><i className="wa-chip">{live ? 'LIVE' : paused === true ? 'OFF' : '—'}</i></div>
-        <span className="wa-pop-state" role="status">{busy ? (action === 'pause' ? s.waStopping : s.waStarting) : paused === true ? s.waRepliesPaused : paused === false ? s.waRepliesActive : s.waRepliesUnknown}</span>
+        <div className="wa-pop-head"><b><ShieldCheck size={16} aria-hidden />{s.waControlTitle}</b><i className="wa-chip">{live ? (people ? 'TEAM' : 'LIVE') : paused === true ? 'OFF' : '—'}</i></div>
+        <span className="wa-pop-state" role="status">{busy ? (action === 'pause' ? s.waStopping : s.waStarting) : paused === true ? s.waRepliesPaused : paused === false ? (people ? s.waTeam : s.waRepliesActive) : s.waRepliesUnknown}</span>
         <small>{s.waStopHint}</small>
         {(busy || confirmedAt) && <div className="wa-pop-note" role="status" aria-live="polite">
           {busy ? <LoaderCircle size={18} className="assistant-spin" aria-hidden /> : <CircleCheck size={18} aria-hidden />}

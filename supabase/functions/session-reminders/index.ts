@@ -16,6 +16,9 @@ import { processZoomRevocations, zoomToken } from '../_shared/sessions.ts'
 import { buttonSelfTest } from '../_shared/session-buttons.ts'
 import { clearStaleMeetings, disruptionTick } from '../_shared/session-disruption.ts'
 import { humanReminders } from '../_shared/chat-mode.ts'
+import { deskTick } from '../_shared/desk.ts'
+import { supportTick } from '../_shared/support.ts'
+import { agentOff } from '../_shared/whatsapp-control.ts'
 import { dispatchZoomLinks, runNoShowWatchdog, sendReadinessReminders } from '../_shared/session-lifecycle.ts'
 import { runAssignmentOutboxWorker } from '../_shared/assignment-state.ts'
 import { runExamAndChurnReminders } from '../_shared/exam-reminders.ts'
@@ -50,7 +53,8 @@ Deno.serve(async (req) => {
   }
   try { await zoomPlanCheck(db, zoomToken, (t) => notifyAdmin(db, t)) } catch (e) { console.error('[reminders] zoom plan', e) }
   try { await disruptionTick(db) } catch (e) { console.error('[reminders] disruptions', e) }
-  try { await humanReminders(db, (t) => notifyAdmin(db, t)) } catch (e) { console.error('[reminders] human chats', e) }
+  try { await ((await agentOff(db)) ? deskTick : humanReminders)(db, (t) => notifyAdmin(db, t)) } catch (e) { console.error('[reminders] human chats', e) }
+  try { await supportTick(db) } catch (e) { console.error('[reminders] support chat', e) }
   const now = Date.now()
   try { await sendReadinessReminders(db, { nowMs: now }) } catch (e) { console.error('[reminders] readiness', e) }
   const out = await dispatchZoomLinks(db, { nowMs: now, clearStale: () => clearStaleMeetings(db) })

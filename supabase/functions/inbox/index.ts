@@ -3,11 +3,17 @@
 // POST {action:'thread', channel, id, watching?} → last 200 messages, marks the chat read; watching keeps the AI quiet ~90 s
 // POST {action:'mode', channel:'whatsapp', id, ai} → AI back now (ai=true) or a person takes the chat (ai=false)
 // POST {action:'send', channel, id, text}      → sends as staff; WhatsApp also hands the chat to a person for 2h
+// POST {action:'desk', channel, id, owner? | done:true}  → who handles the chat, or close it without a reply
+// POST {action:'reopen', channel:'whatsapp', id} → approved template when the 24 h window is closed
+// POST {action:'settings', mode?, open?, close?, wait_min?} → people or AI, working hours, alert delay
+// POST {action:'canned_save', title, body, canned?} / {action:'canned_delete', canned}
 // POST {action:'media', channel, id, message}  → short signed link to a message's voice note / photo / file
 // POST {action:'voice', channel:'whatsapp', id, audio(base64), mime} → sends a recorded voice note
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { academyPhoneId } from '../_shared/academy.ts'
 import { holdWhileViewing, setMode, staffMessage } from '../_shared/chat-mode.ts'
+import { answered, deskCfg, deskOpen } from '../_shared/desk.ts'
+import { agentOff } from '../_shared/whatsapp-control.ts'
 import { GRAPH, waPost } from '../_shared/relay.ts'
 import { downloadMedia } from '../_shared/voice.ts'
 import { sendSocial, syncSocial, type SocialChannel } from '../_shared/social-inbox.ts'
@@ -20,12 +26,17 @@ const CHANNELS: Channel[] = ['whatsapp', 'messenger', 'instagram']
 const DAY = 864e5
 
 async function list(db: SupabaseClient) {
-  const [msgs, wa, social, reads] = await Promise.all([
+  const [msgs, wa, social, reads, desk, admins, canned, cfg, off] = await Promise.all([
     db.from('academy_messages').select('channel, number, direction, author, body, created_at').order('created_at', { ascending: false }).limit(3000),
     db.from('academy_threads').select('number, name'),
     db.from('social_threads').select('channel, ext_id, name, username, avatar_url'),
     db.from('inbox_reads').select('channel, ext_id, read_at'),
+    db.from('inbox_desk').select('channel, ext_id, waiting_since, done_at, owner_id'),
+    db.from('profiles').select('id, full_name, email').eq('role', 'admin'),
+    db.from('canned_replies').select('id, title, body').order('created_at'),
+    deskCfg(db), agentOff(db),
   ])
+  const desks = new Map((desk.data ?? []).map((d) => [`${d.channel}:${d.ext_id}`, d]))
   if (msgs.error) throw msgs.error
   const names = new Map<string, { name: string | null; username?: string | null; avatar_url?: string | null }>()
   for (const t of wa.data ?? []) names.set(`whatsapp:${t.number}`, { name: t.name })
@@ -38,7 +49,7 @@ async function list(db: SupabaseClient) {
     if (!t) {
       const n = names.get(k)
       t = { channel: m.channel, id: m.number, name: n?.name ?? null, username: n?.username ?? null, avatar_url: n?.avatar_url ?? null,
-        last_text: m.body, last_at: m.created_at, last_dir: m.direction, last_author: m.author, last_in_at: null, unread: 0 }
+        last_text: m.body, last_at: m.created_at, last_dir: m.direction, last_author: m.author, last_in_at: null, unread: 0, owner_id: desks.get(k)?.owner_id ?? null, waiting_since: desks.get(k)?.waiting_since ?? null }
       threads.set(k, t)
     }
     if (m.direction === 'in') {
@@ -46,11 +57,33 @@ async function list(db: SupabaseClient) {
       if (!read.get(k) || m.created_at > read.get(k)!) t.unread++
     }
   }
-  return [...threads.values()]
+  // Messenger and Instagram have no automatic replies: whatever they wrote last is waiting, unless it was closed.
+  for (const [k, t] of threads) if (t.channel !== 'whatsapp' && t.last_dir === 'in' && !(desks.get(k)?.done_at >= t.last_at)) t.waiting_since = t.last_at
+  return { threads: [...threads.values()], canned: canned.data ?? [], admins: (admins.data ?? []).map((a) => ({ id: a.id, name: a.full_name?.split(' ')[0] || a.email })), desk: { ...cfg, people: off, open_now: deskOpen(cfg) } }
+}
+
+async function setDesk(db: SupabaseClient, channel: Channel, id: string, patch: Record<string, unknown>) {
+  const { error } = await db.from('inbox_desk').upsert({ channel, ext_id: id, ...patch, updated_at: new Date().toISOString() }, { onConflict: 'channel,ext_id' })
+  if (error) throw error
+}
+/** The first person to answer a chat becomes its owner. */
+async function claimChat(db: SupabaseClient, channel: Channel, id: string, me: string) {
+  await db.from('inbox_desk').upsert({ channel, ext_id: id }, { onConflict: 'channel,ext_id', ignoreDuplicates: true })
+  await db.from('inbox_desk').update({ owner_id: me }).eq('channel', channel).eq('ext_id', id).is('owner_id', null)
+}
+async function reopen(db: SupabaseClient, number: string) {
+  const phoneId = await academyPhoneId(db)
+  if (!phoneId) return { id: null, error: 'WhatsApp line not connected' }
+  const r = await waPost({ to: number, type: 'template', template: { name: 'inbox_followup', language: { code: 'ar' } } }, phoneId)
+  if (r.id) {
+    await db.from('academy_messages').insert({ channel: 'whatsapp', number, direction: 'out', author: 'staff', kind: 'template', body: 'أهلاً بيك، عندنا رد على رسالتك الأخيرة. ابعتلنا أي رسالة هنا وهنكمل معاك.', wa_message_id: r.id })
+    await answered(db, number)
+  }
+  return r
 }
 
 async function thread(db: SupabaseClient, channel: Channel, id: string, watching = false) {
-  if (channel === 'whatsapp' && watching) await holdWhileViewing(db, 'academy', id).catch(() => {})
+  if (channel === 'whatsapp' && watching && !(await agentOff(db))) await holdWhileViewing(db, 'academy', id).catch(() => {})
   const { data, error } = await db.from('academy_messages').select('id, direction, author, kind, body, media_url, created_at, wa_message_id')
     .eq('channel', channel).eq('number', id).order('created_at', { ascending: false }).limit(200)
   if (error) throw error
@@ -166,11 +199,47 @@ Deno.serve(async (req) => {
   if (me?.role !== 'admin') return json({ error: 'forbidden' }, 403)
   try {
     const body = await req.json().catch(() => ({}))
-    if (body.action === 'list') { await syncSocial(db).catch(e => console.error('syncSocial', e)); return json({ threads: await list(db) }) }
+    if (body.action === 'list') { await syncSocial(db).catch(e => console.error('syncSocial', e)); return json(await list(db)) }
+    if (body.action === 'settings') {
+      const hourOk = (h: unknown) => Number.isInteger(h) && Number(h) >= 0 && Number(h) <= 24
+      const cfg = await deskCfg(db)
+      const next = { open: hourOk(body.open) ? body.open : cfg.open, close: hourOk(body.close) ? body.close : cfg.close, wait_min: Number.isInteger(body.wait_min) && body.wait_min >= 1 && body.wait_min <= 240 ? body.wait_min : cfg.wait_min }
+      const at = new Date().toISOString()
+      const rows = [{ key: 'human_desk', value: JSON.stringify(next), updated_at: at }, ...(['human', 'ai'].includes(body.mode) ? [{ key: 'agent_mode', value: body.mode, updated_at: at }] : [])]
+      const { error } = await db.from('assistant_state').upsert(rows)
+      if (error) throw error
+      // Back to the AI: chats nobody answered must not raise alerts later.
+      if (body.mode === 'ai') await db.from('inbox_desk').update({ waiting_since: null, alerted_at: null }).not('waiting_since', 'is', null)
+      return json({ ok: true })
+    }
+    if (body.action === 'canned_save') {
+      const title = String(body.title ?? '').trim().slice(0, 80), text = String(body.body ?? '').trim().slice(0, 2000)
+      if (!title || !text) return json({ error: 'empty' }, 400)
+      const { error } = body.canned ? await db.from('canned_replies').update({ title, body: text }).eq('id', body.canned) : await db.from('canned_replies').insert({ title, body: text })
+      if (error) throw error
+      return json({ ok: true })
+    }
+    if (body.action === 'canned_delete') {
+      const { error } = await db.from('canned_replies').delete().eq('id', String(body.canned ?? ''))
+      if (error) throw error
+      return json({ ok: true })
+    }
     const channel = body.channel as Channel
     const id = typeof body.id === 'string' ? body.id.trim() : ''
     if (!CHANNELS.includes(channel) || !id) return json({ error: 'bad_request' }, 400)
     if (body.action === 'thread') return json(await thread(db, channel, id, body.watching === true))
+    if (body.action === 'desk') {
+      if (body.done === true) await setDesk(db, channel, id, { waiting_since: null, alerted_at: null, done_at: new Date().toISOString() })
+      if ('owner' in body) {
+        const { data: who } = body.owner ? await db.from('profiles').select('id').eq('id', body.owner).eq('role', 'admin').maybeSingle() : { data: null }
+        await setDesk(db, channel, id, { owner_id: who?.id ?? null })
+      }
+      return json({ ok: true })
+    }
+    if (body.action === 'reopen' && channel === 'whatsapp') {
+      const r = await reopen(db, id)
+      return r.id ? json({ ok: true }) : json({ error: r.error ?? 'send_failed' }, 502)
+    }
     if (body.action === 'mode' && channel === 'whatsapp') {
       // ai=true → the AI answers again now (and the open page stops holding it); ai=false → a person takes the chat.
       const until = await setMode(db, 'academy', id, body.ai === true ? 0 : null, body.ai === true ? 'admin: AI back' : 'admin: takeover')
@@ -180,6 +249,7 @@ Deno.serve(async (req) => {
       const text = typeof body.text === 'string' ? body.text.trim() : ''
       if (!text || text.length > 4000) return json({ error: 'invalid_message' }, 400)
       const r = await send(db, channel, id, text)
+      if (r.id) await claimChat(db, channel, id, user.id).catch(() => {})
       return r.id ? json({ ok: true }) : json({ error: r.error ?? 'send_failed' }, 502)
     }
     if (body.action === 'media') {
@@ -188,6 +258,7 @@ Deno.serve(async (req) => {
     if (body.action === 'voice') {
       if (channel !== 'whatsapp') return json({ error: 'voice_whatsapp_only' }, 400)
       const r = await sendVoice(db, id, String(body.audio ?? ''), String(body.mime ?? ''))
+      if (r.id) await claimChat(db, channel, id, user.id).catch(() => {})
       return r.id ? json({ ok: true }) : json({ error: r.error ?? 'send_failed' }, 502)
     }
     return json({ error: 'unknown_action' }, 400)

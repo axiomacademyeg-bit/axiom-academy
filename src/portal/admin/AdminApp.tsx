@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { BarChart3, CalendarDays, Inbox as InboxIcon, BrainCircuit, CreditCard, ExternalLink, Globe, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, Send, Target, Users, UserCog } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { BarChart3, CalendarDays, Inbox as InboxIcon, BrainCircuit, CreditCard, ExternalLink, Globe, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, MessagesSquare, Send, Target, Users, UserCog } from 'lucide-react'
 import { Link, usePath } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
 import Guard from '../Guard'
@@ -16,10 +16,12 @@ import FollowUps from './FollowUps'
 import Team from './Team'
 import Chats from './Chats'
 import Inbox from './Inbox'
+import Support from './Support'
 import Growth from './Growth'
 import Posting from './Posting'
 import Assistant from './Assistant'
 import WhatsAppStop from './WhatsAppStop'
+import { support, usePoll } from '../support/api'
 import { isNative } from '../../lib/native'
 import './crm.css'
 import '../axiom.css'
@@ -33,6 +35,7 @@ const NAV = [
   { href: '/admin/payments', key: 'payments', icon: CreditCard, Page: Payments },
   { href: '/admin/follow-ups', key: 'followUps', icon: ListChecks, Page: FollowUps },
   { href: '/admin/inbox', key: 'inbox', icon: InboxIcon, Page: Inbox },
+  { href: '/admin/support', key: 'supportNav', icon: MessagesSquare, Page: Support },
   { href: '/admin/chats', key: 'chats', icon: BrainCircuit, Page: Chats },
   { href: '/admin/posting', key: 'postingNav', icon: Send, Page: Posting },
   { href: '/admin/growth', key: 'growthNav', icon: BarChart3, Page: Growth },
@@ -58,6 +61,12 @@ function Layout() {
   const { data } = useCrm()
   const path = usePath()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [waiting, setWaiting] = useState({ inbox: 0, support: 0 })
+  const loadWaiting = useCallback(async () => {
+    const { data: n } = await support<{ inbox: number; support: number }>({ action: 'counts' })
+    if (n) setWaiting({ inbox: n.inbox ?? 0, support: n.support ?? 0 })
+  }, [])
+  usePoll(loadWaiting, 60000)
 
   const current = NAV.find((n) => n.href !== '/admin' && path.startsWith(n.href)) ?? NAV[0]
   const Page = current.Page
@@ -67,7 +76,7 @@ function Layout() {
   const [now] = useState(() => Date.now())
   const overdue = data.followUps.filter((f) => !f.done && new Date(f.due_at).getTime() < now).length
   const requests = data.sessions.filter((x) => x.status === 'requested').length
-  const badges: Partial<Record<string, number>> = { leads: newLeads, followUps: overdue, sessions: requests }
+  const badges: Partial<Record<string, number>> = { leads: newLeads, followUps: overdue, sessions: requests, inbox: waiting.inbox, supportNav: waiting.support }
 
   const name = profile?.full_name || profile?.email || ''
 
@@ -116,7 +125,8 @@ function Layout() {
           <Page />
         </main>
       </div>
-      <Assistant />
+      {/* Its floating button would cover the send button in the two chat pages. */}
+      {current.key !== 'inbox' && current.key !== 'supportNav' && <Assistant />}
       <FormLeadAlerts />
     </div>
   )

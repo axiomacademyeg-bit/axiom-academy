@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarPlus, CalendarDays, CreditCard, ExternalLink, Globe, Library, Home as HomeIcon, LogOut, Menu, UserRound } from 'lucide-react'
+import { CalendarPlus, CalendarDays, CreditCard, ExternalLink, Globe, Library, MessageCircleQuestion, Home as HomeIcon, LogOut, Menu, UserRound } from 'lucide-react'
 import { Link, usePath } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
 import { isNative } from '../../lib/native'
@@ -13,6 +13,7 @@ import Sessions from './Sessions'
 import Materials from './Materials'
 import Payments from './Payments'
 import ProfilePage from './Profile'
+import Ask from './Ask'
 import { ProfileSetup, StartTour, needsProfile, tourDone } from './Onboarding'
 import '../admin/crm.css'
 import './student.css'
@@ -24,6 +25,7 @@ const NAV = [
   { href: '/dashboard', key: 'home', icon: HomeIcon, Page: Home },
   { href: '/dashboard/book', key: 'book', icon: CalendarPlus, Page: Book },
   { href: '/dashboard/sessions', key: 'sessions', icon: CalendarDays, Page: Sessions },
+  { href: '/dashboard/ask', key: 'ask', icon: MessageCircleQuestion, Page: Ask },
   { href: '/dashboard/materials', key: 'materials', icon: Library, Page: Materials },
   { href: '/dashboard/payments', key: 'payments', icon: CreditCard, Page: Payments },
   { href: '/dashboard/profile', key: 'profile', icon: UserRound, Page: ProfilePage },

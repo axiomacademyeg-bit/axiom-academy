@@ -5,6 +5,7 @@ import { useAuth } from '../../lib/auth'
 import { navigate, usePath } from '../../lib/router'
 import Guard from '../Guard'
 import LateNote from '../LateNote'
+import SupportChat from '../support/SupportChat'
 import { LogoMark } from '../Shell'
 import { useI18n } from '../i18n'
 import { TUTOR_STRINGS } from './strings'
@@ -23,6 +24,7 @@ type Item = {
   by_student: boolean; can_suggest: boolean; join_url: string | null; files: Material[]
 }
 type Tab = 'needs' | 'upcoming' | 'past'
+const openChat = () => new URLSearchParams(window.location.search).has('open')
 const TAB_OF: Record<State, Tab> = { respond: 'needs', suggest: 'needs', waiting_student: 'upcoming', waiting_admin: 'upcoming', with_admin: 'upcoming', confirmed: 'upcoming', expired: 'past', past: 'past', cancelled: 'past' }
 
 const useT = () => { const i = useI18n(); return { ...i, s: TUTOR_STRINGS[i.lang], locale: i.lang === 'ar' ? 'ar-EG' : 'en-GB' } }
@@ -88,6 +90,11 @@ function Dashboard() {
   const [items, setItems] = useState<Item[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [picked, setPicked] = useState<Tab | null>(null)
+  const [chat, setChat] = useState(openChat)
+  const [unread, setUnread] = useState(0)
+  const jumped = useRef(false)
+  // The WhatsApp alert brings the tutor here for a question: open the questions once when there is one.
+  const onUnread = useCallback((n: number) => { setUnread(n); if (!jumped.current) { jumped.current = true; if (n) setChat(true) } }, [])
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
 
   const load = useCallback(async () => {
@@ -107,7 +114,7 @@ function Dashboard() {
   for (const x of items ?? []) lists[TAB_OF[x.state]].push(x)
   lists.past.reverse()
   const tab = picked ?? (lists.needs.length ? 'needs' : 'upcoming')
-  const waiting = lists.needs.length
+  const waiting = lists.needs.length + unread
   useEffect(() => { document.title = `${waiting ? `(${waiting}) ` : ''}${s.title}` }, [waiting, s.title])
 
   return (
@@ -126,15 +133,19 @@ function Dashboard() {
         <div className="toolbar">
           <div className="ledger-tabs" role="tablist">
             {(['needs', 'upcoming', 'past'] as const).map((k) => (
-              <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setPicked(k)}>{s[k]}<b>{lists[k].length}</b></button>
+              <button key={k} role="tab" aria-selected={!chat && tab === k} className={!chat && tab === k ? 'on' : ''} onClick={() => { setPicked(k); setChat(false) }}>{s[k]}<b>{lists[k].length}</b></button>
             ))}
+            <button role="tab" aria-selected={chat} className={chat ? 'on' : ''} onClick={() => setChat(true)}>{s.questions}<b>{unread}</b></button>
           </div>
         </div>
+        <div hidden={!chat}><SupportChat role="tutor" onUnread={onUnread} /></div>
+        {!chat && <>
         {notice && <p className={`tutor-notice ${notice.ok ? '' : 'bad'}`} role="status">{notice.text}</p>}
         {failed && <p className="tutor-notice bad" role="alert">{s.loadError} <button className="btn sm" onClick={() => void load()}>{s.retry}</button></p>}
         {items === null ? (!failed && <p className="tutor-empty">{s.loading}</p>)
           : lists[tab].length === 0 ? <p className="tutor-empty">{tab === 'needs' ? s.emptyNeeds : tab === 'upcoming' ? s.emptyUpcoming : s.emptyPast}</p>
             : lists[tab].map((x) => <SessionItem key={`${x.id}:${x.revision}:${x.state}`} item={x} onDone={async (n) => { setNotice(n); await load() }} />)}
+        </>}
       </main>
     </div>
   )

@@ -6,7 +6,8 @@ import { recordWhatsAppDelivery } from '../_shared/whatsapp-delivery.ts'
 import { handleSessionCoordination, pendingOfferFor } from '../_shared/session-coordination.ts'
 import { sendSessionUpdate } from '../_shared/session-messaging.ts'
 import { FINISHED, NOTES_LABEL } from '../_shared/session-notes.ts'
-import { whatsAppRepliesPaused } from '../_shared/whatsapp-control.ts'
+import { agentOff, whatsAppRepliesPaused } from '../_shared/whatsapp-control.ts'
+import { supportSwipe } from '../_shared/support.ts'
 import { claimNotesAsk, finishSession, notesRequest, rejoinRequest, reviewSession, studentRejoin, tutorDisruptionReply } from '../_shared/session-disruption.ts'
 import { askChoices, handlePress, pendingTutorQuestion } from '../_shared/session-buttons.ts'
 import { parsePriceProposal, TUTOR_CURRENCY, type TransitionAction, transitionAssignment } from '../_shared/assignment-state.ts'
@@ -24,7 +25,7 @@ import { receivePaymentProof, tutorReply } from '../_shared/worker.ts'
 import { parseVerifyStudent, verifyStudent } from '../_shared/chat-assignment.ts'
 import { moderate, moneyTalk, notesWindowOpen, openNotesWindow, relayBlocked } from '../_shared/relay.ts'
 import { downloadVoice, transcribeVoice } from '../_shared/voice.ts'
-import { handleAcademy, academyEcho, academyPhoneId } from '../_shared/academy.ts'
+import { atDesk, handleAcademy, academyEcho, academyPhoneId } from '../_shared/academy.ts'
 import { env, esc, digits, waNumber, emailAdmins, notifyAdmin, logOutbox, refLabel, waText, waDownload, driveToken, driveUpload, MIME_EXT, relay, flushPending, driveShare, type Assignment, type Party } from '../_shared/relay.ts'
 
 async function validSignature(raw: string, header: string | null) {
@@ -170,6 +171,12 @@ export async function processMessage(db: SupabaseClient, m: any, academy: string
       return
     }
   }
+  // Swipe-reply on a support chat alert: it belongs in that chat, whoever is handling this one.
+  if (m.from && m.context?.id && await supportSwipe(db, m).catch((e) => { console.error('[support] swipe', e); return false })) {
+    await keepInbound(db, m, line, true)
+    return
+  }
+  const off = await agentOff(db)
   const human = m.from ? await isHuman(db, line, String(m.from)) : false
   if (human && line === 'tutoring') await customerWhileHuman(db, line, String(m.from))
   // Scheduling stays paused in HUMAN mode, but the admin hears at once that an offer was answered.
@@ -208,15 +215,41 @@ export async function processMessage(db: SupabaseClient, m: any, academy: string
   }
   // Students, unknown contacts, and tutors on both lines: the unified assistant (brain.ts) reads the whole chat and decides.
   // Admins return handled=false and go to handle() below.
-  if (!human && m.from) {
+  if (!human && !off && m.from) {
     const r = await brain(db, m, line).catch((e) => { console.error('[brain]', e); return null })
     if (r?.handled) return
   }
   if (!human && await handleSessionCoordination(db, m)) return
   // Admins always reach the admin assistant, even on the academy line (Axiom has a single WhatsApp number).
   const isAdmin = m.from ? ((await db.from('profiles').select('phone').eq('role', 'admin').not('phone', 'is', null)).data ?? []).some((p) => digits(p.phone) === digits(m.from)) : false
+  // With people answering, a tutor's message is either session business the rules below handle (notes, "finished", an answer
+  // to a question) or it waits for a person.
+  if (off && !isAdmin && m.from && line === 'academy') {
+    const { data: tp } = await db.from('profiles').select('id, full_name, phone').eq('role', 'tutor').not('phone', 'is', null)
+    const tutor = (tp ?? []).find((p) => digits(p.phone) === digits(m.from))
+    if (tutor) {
+      const { data: asked } = await db.from('session_relays').select('id').eq('tutor_id', tutor.id).is('answered_at', null).gte('created_at', new Date(Date.now() - 3 * 3600e3).toISOString()).limit(1)
+      const business = asked?.length || await recentSession(db, tutor.id)
+      if (!await keepInbound(db, m, line, !business, tutor.id)) return
+      if (business) await handle(db, m)
+      else await atDesk(db, String(m.from), tutor.full_name ?? `+${m.from}`, m.text?.body ?? m[m.type]?.caption ?? `[${m.type}]`)
+      return
+    }
+  }
   if (academy && m._phoneId === academy && !isAdmin) await handleAcademy(db, m)
   else await handle(db, m)
+}
+
+/** Keeps an inbound message in the CRM inbox and, when nothing later writes it, in whatsapp_inbox (which opens the 24 h window). False for a repeat. */
+async function keepInbound(db: SupabaseClient, m: any, line: string, both: boolean, profileId: string | null = null) {
+  const body = m.text?.body ?? m[m.type]?.caption ?? `[${m.type ?? 'unknown'}]`
+  let fresh = true
+  if (line === 'academy') {
+    const { data } = await db.from('academy_messages').upsert({ number: String(m.from), direction: 'in', author: 'customer', kind: m.type ?? 'unknown', body, wa_message_id: m.id }, { onConflict: 'wa_message_id', ignoreDuplicates: true }).select('id')
+    fresh = Boolean(data?.length)
+  }
+  if (both) await db.from('whatsapp_inbox').upsert({ from_number: String(m.from), profile_id: profileId, kind: m.type ?? 'unknown', body, wa_message_id: m.id, matched: true, phone_number_id: m._phoneId || env('WHATSAPP_PHONE_ID') }, { onConflict: 'wa_message_id', ignoreDuplicates: true })
+  return fresh
 }
 
 export async function handle(db: SupabaseClient, m: any) {

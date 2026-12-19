@@ -1,6 +1,6 @@
 const en = {
   title: 'My sessions', eyebrow: 'Tutor', hello: 'Hello', signOut: 'Sign out', lang: 'العربية', refresh: 'Refresh',
-  needs: 'Needs your reply', upcoming: 'Upcoming', past: 'Past',
+  needs: 'Needs your reply', upcoming: 'Upcoming', past: 'Past', questions: 'Questions',
   emptyNeeds: 'Nothing is waiting for you.', emptyUpcoming: 'No upcoming sessions yet.', emptyPast: 'No past sessions yet.',
   with: 'with', min: 'min', yourTime: 'Times are in your device timezone', respondBy: 'Reply before',
   asks: 'What the student needs', materials: 'Materials', forSession: 'for this session', noMaterials: 'The student has not added any files.', more: 'Show all',
@@ -24,7 +24,7 @@ const en = {
 }
 const ar: typeof en = {
   title: 'حصصي', eyebrow: 'المدرّس', hello: 'أهلًا', signOut: 'خروج', lang: 'English', refresh: 'تحديث',
-  needs: 'محتاج ردك', upcoming: 'الجاية', past: 'السابقة',
+  needs: 'محتاج ردك', upcoming: 'الجاية', past: 'السابقة', questions: 'الأسئلة',
   emptyNeeds: 'مفيش حاجة مستنية ردك.', emptyUpcoming: 'لسه مفيش حصص جاية.', emptyPast: 'لسه مفيش حصص سابقة.',
   with: 'مع', min: 'دقيقة', yourTime: 'المواعيد بتوقيت جهازك', respondBy: 'رد قبل',
   asks: 'الطالب محتاج إيه', materials: 'الماتيريال', forSession: 'خاص بالحصة دي', noMaterials: 'الطالب لسه ما رفعش ملفات.', more: 'عرض الكل',

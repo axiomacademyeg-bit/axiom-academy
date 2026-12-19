@@ -1,5 +1,6 @@
 import { chatCfg, customerWhileHuman, isHuman, staffMessage } from './chat-mode.ts'
-import { whatsAppRepliesPaused } from './whatsapp-control.ts'
+import { agentOff, whatsAppRepliesPaused } from './whatsapp-control.ts'
+import { waitForPerson } from './desk.ts'
 import { isWorkAttachment } from './media-policy.ts'
 // The Axiom Academy WhatsApp line: an AI receptionist (Claude Haiku) for students and new enquiries.
 // • New numbers become leads in the CRM; the admin's assistant is told.
@@ -232,14 +233,16 @@ export async function studentContext(db: SupabaseClient, id: string) {
 /** A student's question goes to their tutor on the neutral line; the tutor's reply comes back through whatsapp-webhook. */
 export async function askTutor(db: SupabaseClient, studentId: string, code: string | null, question: string) {
   if (moneyTalk(question)) return false                                  // price questions are for the admin, never the tutor
-  const review = await moderate(question)
-  if (review.moderation === 'held') return false
-  question = review.text ?? question
   const ref = Number(code?.match(/\d+/)?.[0])
   let q = db.from('sessions').select('id, ref, tutor_id, subject_id').eq('student_id', studentId).not('tutor_id', 'is', null).in('status', ['scheduled', 'completed'])
   q = ref ? q.eq('ref', ref) : q.lte('starts_at', new Date(Date.now() + 864e5).toISOString()).gte('starts_at', new Date(Date.now() - 14 * 864e5).toISOString()).order('starts_at', { ascending: false })
   const { data: s } = await q.limit(1).maybeSingle()
   if (!s?.tutor_id) return false
+  // After their first session the question goes into the support chat, where it is checked, answered and followed up.
+  if (await (await import('./support.ts')).askInChat(db, studentId, s.tutor_id, question)) return true
+  const review = await moderate(question)
+  if (review.moderation === 'held') return false
+  question = review.text ?? question
   const [{ data: tutor }, { data: subject }] = await Promise.all([
     db.from('profiles').select('phone').eq('id', s.tutor_id).single(),
     s.subject_id ? db.from('subjects').select('title').eq('id', s.subject_id).single() : Promise.resolve({ data: null }),
@@ -269,6 +272,17 @@ async function typing(db: SupabaseClient, messageId: string) {
   if (id) await waPost({ status: 'read', message_id: messageId, typing_indicator: { type: 'text' } }, id).catch(() => {})
 }
 
+/** Puts the chat on the team's waiting list; the hooks send the out-of-hours note and the alert. */
+export const atDesk = (db: SupabaseClient, number: string, label: string, text: string) => waitForPerson(db, number, label, text, {
+  notify: (t) => notifyAdmin(db, t),
+  send: async (body) => {
+    const id = await academyPhoneId(db)
+    if (!id || await whatsAppRepliesPaused(db)) return
+    const r = await waPost({ to: number, type: 'text', text: { body } }, id)
+    if (r.id) await db.from('academy_messages').insert({ number, direction: 'out', author: 'ai', body, wa_message_id: r.id })
+  },
+})
+
 /** One incoming message on the Axiom line. */
 export async function handleAcademy(db: SupabaseClient, m: any) {
   const number = String(m.from ?? '')
@@ -278,10 +292,12 @@ export async function handleAcademy(db: SupabaseClient, m: any) {
   }
   const { data: dup } = await db.from('academy_messages').select('id').eq('wa_message_id', m.id).maybeSingle()
   if (dup) return
+  const off = await agentOff(db)                                         // people answer, the AI writes nothing
   // Never answer a tutor from this line or expose branded context to them.
   if (await isTutorContact(db, number, m.from_user_id)) {
     const { error } = await db.from('academy_messages').insert({ number, direction: 'in', author: 'customer', kind: m.type, body: m.text?.body ?? `[${m.type}]`, wa_message_id: m.id })
-    if (!error) await notifyAdmin(db, `A saved tutor contacted the public line (+${number}). No reply was sent. Please contact them using the Tutoring number only.`)
+    if (!error && off) await atDesk(db, number, m._profileName ?? `+${number}`, m.text?.body ?? `[${m.type}]`)
+    else if (!error) await notifyAdmin(db, `A saved tutor contacted the public line (+${number}). No reply was sent. Please contact them using the Tutoring number only.`)
     return
   }
   let text: string = m.type === 'text' ? m.text?.body ?? '' : (m[m.type]?.caption ?? '')
@@ -300,6 +316,7 @@ export async function handleAcademy(db: SupabaseClient, m: any) {
     try {
       transcript = await transcribeVoice(await downloadVoice(m.audio?.id), String(m.audio?.mime_type ?? 'audio/ogg'))
     } catch { console.warn('[academy] audio download failed') }
+    if (!transcript && off) { await atDesk(db, number, label, '[voice note]'); return }
     if (!transcript) {
       await academyText(db, number, 'I couldn’t hear that clearly. Could you send a shorter voice note or type your message?', 'ai')
       return
@@ -334,6 +351,8 @@ export async function handleAcademy(db: SupabaseClient, m: any) {
         return
       }
     }
+    // With people answering, a stranger's file just stays in the inbox for them to look at.
+    if (!who.student && off) { await atDesk(db, number, label, text || `[${m.type}]`); return }
     if (!who.student && !(await formSentRecently(db, number, 'academy')) && !(await isWorkAttachment(db, m, 'academy', claude))) {
       await academyText(db, number, 'الملف ده متعلق بمادة أو سيشن؟ لو آه، ابعته مع اسم المادة عشان أحفظه مع الطلب.\nIs this course material or session notes? If so, please resend it with the subject so I can save it with your request.', 'ai')
       return
@@ -343,11 +362,13 @@ export async function handleAcademy(db: SupabaseClient, m: any) {
       text = brief.body
       alertFolderOnce(db, { number, messageId: m.id, line: 'academy', label, folderId: brief.folderId, fallbackLink: brief.link, code: brief.code })
     } catch {
+      if (off) { await atDesk(db, number, label, text || `[${m.type}]`); return }
       await academyText(db, number, 'مقدرتش أحفظ الملف ده. جرّب PDF أو Word أو صورة أقل من 10 ميجا، أو ارفعه من قسم المواد في الأبلكيشن.\nI couldn’t save that file. Please resend a file under 10 MB or upload it under Assignments in the app.', 'ai')
       return
     }
   }
 
+  if (off) { await atDesk(db, number, label, text || `[${m.type}]`); return }
   if (human) return
   if (m.type !== 'text' && !text) {
     await academyText(db, number, 'Thank you — received ✅ Our team will check it and get back to you shortly.', 'ai')
