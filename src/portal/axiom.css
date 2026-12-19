@@ -164,5 +164,5 @@
 .time-banner small { display: block; color: #D6D6CF; }
 
 /* Time proposal card: long button labels wrap instead of running off a phone screen. */
-.coord .btn { max-width: 100%; height: auto; min-height: 44px; white-space: normal; text-align: center; margin-block: 8px 0; margin-inline-end: 8px; }
+.crm.student .coord .btn, .crm .coord .btn { max-width: 100%; height: auto; min-height: 44px; white-space: normal; line-height: 1.5; padding-block: 8px; text-align: center; margin-block: 8px 0; margin-inline-end: 8px; }
 .coord input[type='datetime-local'] { display: block; width: 100%; margin-top: 6px; }
