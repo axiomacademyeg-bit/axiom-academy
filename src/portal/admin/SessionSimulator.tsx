@@ -68,7 +68,7 @@ export default function SessionSimulator({ session, onChanged }: { session: Sess
       return
     }
     setSelectedTutors((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < 3 ? [...prev, id] : prev,
+      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < 6 ? [...prev, id] : prev,
     )
   }
 

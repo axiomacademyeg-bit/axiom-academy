@@ -14,13 +14,13 @@ function fixture(lang:'ar'|'en'='en'){
   const execute=()=>{const all=tables[table]??=[];if(insert)all.push(structuredClone(insert));const rows=all.filter(r=>fs.every(f=>f(r)));if(patch)rows.forEach(r=>Object.assign(r,structuredClone(patch)));return{data:single?structuredClone(rows[0]??null):structuredClone(rows),error:null}}
   const q:any={select:()=>q,eq:(k:string,v:any)=>{fs.push(r=>r[k]===v);return q},neq:(k:string,v:any)=>{fs.push(r=>r[k]!==v);return q},is:(k:string,v:any)=>{fs.push(r=>(r[k]??null)===v);return q},in:(k:string,v:any[])=>{fs.push(r=>v.includes(r[k]));return q},gt:(k:string,v:any)=>{fs.push(r=>r[k]>v);return q},order:()=>q,limit:()=>q,or:()=>q,insert:(v:any)=>{insert=v;return q},upsert:(v:any)=>{insert=v;return q},update:(v:any)=>{patch=v;return q},single:()=>{single=true;return Promise.resolve(execute())},maybeSingle:()=>{single=true;return Promise.resolve(execute())},then:(r:any)=>Promise.resolve(execute()).then(r)}
   return q
- },rpc:async(name:string,args:any)=>{calls.push({name,args});tables.session_coordination[0].revision++;return{data:{ok:true,action:'propose'},error:null}}} as unknown as SupabaseClient
+ },rpc:async(name:string,args:any)=>{calls.push({name,args});tables.session_coordination[0].revision++;return{data:{ok:true,action:'propose',other_tutors:(tables.sessions[0].candidate_tutor_ids??[]).filter((x:string)=>x!==args.p_actor)},error:null}}} as unknown as SupabaseClient
  const sender:Sender={windowPhone:async()=> 'phone-id',post:async(p)=>{sent.push(p);return{id:`wamid.${sent.length}`}},text:async(to,body)=>{sent.push({to,body});return{id:'text'}}}
- const io:PickerIO={sender,reply:async(body)=>{replies.push(body)},alert:async(_d,body)=>{alerts.push(body)},maintenance:async()=>{maintained++}}
+ const notified:any[]=[];const io:PickerIO={notifyOthers:async(sid,winner,others)=>{notified.push({sid,winner,others})},sender,reply:async(body)=>{replies.push(body)},alert:async(_d,body)=>{alerts.push(body)},maintenance:async()=>{maintained++}}
  const offer={id:'offerabcdef',session_id:'session',kind:'offer_tutor',party:'tutor',to_number:phone,ref:{revision:7,lang},wa_message_id:'offer-wa',expires_at:new Date(now+3600000).toISOString(),answered_at:null,answer:null} as Question
  const latest=()=>structuredClone(tables.wa_questions.at(-1)) as Question
  const click=async(q:Question,choice:string,from=phone)=>{const r=await claimPress(db,{qid:q.id,choice},from,(q)=>pickerValid(db,q,now),now);if(r.status==='ok')await advanceTimePicker(db,r.q,r.choice.id,io,now);return r.status}
- return{db,tables,calls,sent,replies,alerts,state,offer,io,latest,click,get maintained(){return maintained}}
+ return{db,tables,notified,calls,sent,replies,alerts,state,offer,io,latest,click,get maintained(){return maintained}}
 }
 Deno.test('AR/EN day, period, paged time and confirmation respect all Meta limits and 12h Cairo labels',()=>{
  for(const lang of ['ar','en'] as const){
@@ -91,4 +91,20 @@ Deno.test('picker interactive rejection gives a scoped typed fallback without ca
  await startTimePicker(f.db,f.offer,f.io,now)
  assert(f.sent.some(p=>p.body?.includes('Cairo time')&&p.body?.includes('Ssession / 7')),'typed fallback not sent')
  assert(f.calls.length===0,'fallback must never propose automatically')
+})
+
+Deno.test('several tutors hold one offer: a non-primary tutor can pick a time, wins the request, and the others are told',async()=>{
+ const f=fixture()
+ f.tables.profiles.push({id:'tutor2',role:'tutor',phone:'201000000002'})
+ f.tables.sessions[0].candidate_tutor_ids=['tutor','tutor2']
+ const offer2={...f.offer,to_number:'201000000002'} as Question
+ await startTimePicker(f.db,offer2,f.io,now)
+ const first=f.latest();assert(first.kind==='pick_day'&&first.ref.tutor_id==='tutor2','picker belongs to the tutor who pressed')
+ await f.click(first,'day_c','201000000002');await f.click(f.latest(),'afternoon','201000000002');await f.click(f.latest(),'time_a','201000000002')
+ await f.click(f.latest(),'yes','201000000002')
+ assert(f.calls.length===1&&f.calls[0].args.p_actor==='tutor2','second tutor submitted the proposal')
+ assert(f.notified.length===1&&f.notified[0].winner==='tutor2'&&f.notified[0].others.join()==='tutor','losing tutor is told')
+ // The first tutor's picker is not valid for a stranger's phone.
+ f.tables.sessions[0].candidate_tutor_ids=['tutor2']
+ assert(!(await pickerValid(f.db,{session_id:'session',ref:{...f.state,tutor_id:'tutor'},to_number:'201000000001'} as any,now)),'a tutor who lost the race has no valid picker')
 })

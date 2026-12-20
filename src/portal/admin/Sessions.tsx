@@ -397,7 +397,7 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
                 const on = raceTutorIds.includes(p.id)
                 return (
                   <button key={p.id} type="button" className={`btn sm ${on ? 'primary' : ''}`} aria-pressed={on}
-                    onClick={() => setRaceTutorIds((prev) => on ? prev.filter((x) => x !== p.id) : prev.length < 3 ? [...prev, p.id] : prev)}>
+                    onClick={() => setRaceTutorIds((prev) => on ? prev.filter((x) => x !== p.id) : prev.length < 6 ? [...prev, p.id] : prev)}>
                     {p.full_name || p.email}{availTag(p.id)}
                   </button>
                 )

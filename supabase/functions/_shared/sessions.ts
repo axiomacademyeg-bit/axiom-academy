@@ -26,8 +26,11 @@ function when(iso: string, tz: string, locale: string) {
   return new Intl.DateTimeFormat(locale, { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 }
 
+/** The most tutors one request can be offered to at once; the first to answer wins, the rest are told. */
+export const MAX_RACE_TUTORS = 6
+
 /**
- * Checkpoint 1: Assign 1 tutor OR 2–3 tutors simultaneously ("Urgent Race Mode") and start negotiation
+ * Checkpoint 1: Assign 1 tutor OR 2–6 tutors simultaneously ("Urgent Race Mode") and start negotiation
  * with Dynamic SLA Timer (`offer_expires_at`). Never creates Zoom or confirms the student.
  */
 export async function assignSessionTutor(
@@ -47,7 +50,7 @@ export async function assignSessionTutor(
   const nowMs = opts.nowMs ?? Date.now()
   if (Date.parse(s.starts_at) <= nowMs) return { ok: false, error: 'session_ended' }
   const rawList = (opts.tutorIds ?? []).filter(Boolean)
-  const candidateIds = [...new Set(rawList.length ? rawList.slice(0, 3) : [opts.tutorId || s.tutor_id].filter(Boolean) as string[])]
+  const candidateIds = [...new Set(rawList.length ? rawList.slice(0, MAX_RACE_TUTORS) : [opts.tutorId || s.tutor_id].filter(Boolean) as string[])]
   const tutorId = candidateIds[0]
   if (!tutorId) return { ok: false, error: 'tutor_required' }
   if (!['requested', 'scheduled'].includes(s.status)) return { ok: false, error: 'invalid_session' }

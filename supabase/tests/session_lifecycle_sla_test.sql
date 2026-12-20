@@ -13,6 +13,7 @@ declare
   v_s2      uuid := gen_random_uuid();
   v_s3      uuid := gen_random_uuid();
   v_s4      uuid := gen_random_uuid();
+  v_s5      uuid := gen_random_uuid();
 begin
   insert into auth.users (id) values (v_student), (v_tutor1), (v_tutor2), (v_tutor3), (v_admin);
   insert into public.profiles (id, role, full_name, phone) values
@@ -125,6 +126,21 @@ begin
   v_res := public.coordinate_session(v_s4, v_tutor2, 1, 'accept', null);
   if v_res->'other_tutors' is distinct from to_jsonb(array[v_tutor1]) then raise exception 'Losing tutor not reported, got %', v_res; end if;
   if (select candidate_tutor_ids from public.sessions where id = v_s4) is distinct from array[v_tutor2] then raise exception 'Race should be over'; end if;
+
+  -- G) Proposing another time (not accepting) from any candidate also wins the race and closes it for the others.
+  insert into public.sessions (id, student_id, tutor_id, starts_at, duration, status, schedule_state, lifecycle_state, candidate_tutor_ids, offer_expires_at)
+    values (v_s5, v_student, v_tutor1, now() + interval '30 hours', 60, 'requested', 'awaiting_tutor', 'TUTOR_OFFERED', array[v_tutor1, v_tutor2, v_tutor3], now() + interval '15 minutes');
+  insert into public.session_coordination (session_id, student_id, tutor_id, expected_party, proposed_at, revision, state, student_consented)
+    values (v_s5, v_student, v_tutor1, 'tutor', now() + interval '30 hours', 1, 'open', false);
+  v_res := public.coordinate_session(v_s5, v_tutor2, 1, 'propose', now() + interval '31 hours');
+  if v_res->>'ok' is distinct from 'true' then raise exception 'Candidate proposal should succeed, got %', v_res; end if;
+  if (select array_agg(x order by x) from jsonb_array_elements_text(v_res->'other_tutors') x) is distinct from (select array_agg(x::text order by x::text) from unnest(array[v_tutor1, v_tutor3]) x) then raise exception 'Both losers must be reported, got %', v_res; end if;
+  if (select candidate_tutor_ids from public.sessions where id = v_s5) is distinct from array[v_tutor2] then raise exception 'Proposal should end the race'; end if;
+  if (select tutor_id from public.session_coordination where session_id = v_s5) is distinct from v_tutor2 then raise exception 'Proposer should own the thread'; end if;
+  if (select expected_party from public.session_coordination where session_id = v_s5) is distinct from 'student' then raise exception 'Student should be next'; end if;
+  -- A losing tutor can no longer answer.
+  v_res := public.coordinate_session(v_s5, v_tutor3, 2, 'propose', now() + interval '32 hours');
+  if v_res->>'ok' = 'true' then raise exception 'Loser must not be able to propose, got %', v_res; end if;
 end $$;
 
 rollback;

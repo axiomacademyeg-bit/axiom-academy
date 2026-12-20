@@ -75,12 +75,12 @@ export async function pickerValid(db: SupabaseClient, q: Pick<Question,'session_
  const s=q.ref as unknown as PickerState
  const [{data:c,error:ce},{data:row,error:se},{data:tutor,error:te}]=await Promise.all([
   db.from('session_coordination').select('state, revision, tutor_id').eq('session_id',q.session_id).maybeSingle(),
-  db.from('sessions').select('status, schedule_state, lifecycle_state, offer_expires_at').eq('id',q.session_id).maybeSingle(),
+  db.from('sessions').select('status, schedule_state, lifecycle_state, offer_expires_at, candidate_tutor_ids').eq('id',q.session_id).maybeSingle(),
   db.from('profiles').select('role, phone').eq('id',s.tutor_id).maybeSingle(),
  ])
- return !ce&&!se&&!te&&Boolean(c&&row&&tutor?.role==='tutor'&&waNumber(tutor.phone)===waNumber(q.to_number)&&c.tutor_id===s.tutor_id&&c.revision===s.revision&&c.state==='open'&&['requested','scheduled'].includes(row.status)&&row.schedule_state!=='confirmed'&&row.lifecycle_state!=='OFFER_EXPIRED'&&(!row.offer_expires_at||Date.parse(row.offer_expires_at)>now))
+ return !ce&&!se&&!te&&Boolean(c&&row&&tutor?.role==='tutor'&&waNumber(tutor.phone)===waNumber(q.to_number)&&(c.tutor_id===s.tutor_id||(Array.isArray(row.candidate_tutor_ids)&&row.candidate_tutor_ids.includes(s.tutor_id)))&&c.revision===s.revision&&c.state==='open'&&['requested','scheduled'].includes(row.status)&&row.schedule_state!=='confirmed'&&row.lifecycle_state!=='OFFER_EXPIRED'&&(!row.offer_expires_at||Date.parse(row.offer_expires_at)>now))
 }
-export type PickerIO = { sender: Sender; reply:(body:string)=>Promise<unknown>; maintenance:(db:SupabaseClient)=>Promise<unknown>; alert:typeof notifyAdmin }
+export type PickerIO = { notifyOthers?:(sessionId:string,winner:string,others:string[])=>Promise<unknown>; sender: Sender; reply:(body:string)=>Promise<unknown>; maintenance:(db:SupabaseClient)=>Promise<unknown>; alert:typeof notifyAdmin }
 async function paused(db: SupabaseClient, to:string) {
  const [{data:mode,error},a,b,global]=await Promise.all([db.from('assistant_state').select('value').eq('key','scheduling_auto').maybeSingle(),isHuman(db,'academy',to),isHuman(db,'tutoring',to),whatsAppRepliesPaused(db)])
  return Boolean(error||mode?.value==='off'||a||b||global)
@@ -95,8 +95,13 @@ async function sendPage(db: SupabaseClient, to:string, sessionId:string, kind: t
 }
 export async function startTimePicker(db: SupabaseClient, q:Question, io:PickerIO, now=Date.now()) {
  const {data:c}=await db.from('session_coordination').select('tutor_id').eq('session_id',q.session_id).maybeSingle()
+ // Several tutors may hold the same offer: the picker belongs to whoever pressed the button.
+ const {data:cs}=await db.from('sessions').select('candidate_tutor_ids').eq('id',q.session_id).maybeSingle()
+ const ids=[...new Set([...(Array.isArray(cs?.candidate_tutor_ids)?cs.candidate_tutor_ids:[]),c?.tutor_id].filter(Boolean))] as string[]
+ const {data:cands}=ids.length?await db.from('profiles').select('id, phone').in('id',ids):{data:[]}
+ const mine=(cands??[]).find((p:{id:string;phone:string|null})=>waNumber(p.phone)===waNumber(q.to_number))
  const lang=await tutorLanguage(db,q.to_number,q.ref.lang==='en'?'en':'ar')
- const state:PickerState={revision:Number(q.ref.revision),tutor_id:c?.tutor_id??'',lang,dayPage:0,dayStart:cairoDay(now)}
+ const state:PickerState={revision:Number(q.ref.revision),tutor_id:mine?.id??c?.tutor_id??'',lang,dayPage:0,dayStart:cairoDay(now)}
  const bound={...q,ref:{...state}}
  if(!q.session_id||!await pickerValid(db,bound,now)){await io.reply(T[lang].stale);return}
  if(await paused(db,q.to_number)){await io.alert(db,`Tutor requested another time for ${q.session_id}; scheduling is paused.`);await io.reply(T[lang].paused);return}
@@ -125,6 +130,7 @@ export async function advanceTimePicker(db:SupabaseClient,q:Question,choice:stri
    const {data:r,error}=await db.rpc('coordinate_session',{p_session:q.session_id,p_actor:s.tutor_id,p_revision:s.revision,p_action:'propose',p_at:s.at})
    if(error||!r?.ok){await io.reply(t.error);return}
    await io.reply(r.action==='escalate'?t.paused:t.sent)
+   if(Array.isArray(r.other_tutors)&&r.other_tutors.length&&io.notifyOthers)await io.notifyOthers(q.session_id,s.tutor_id,r.other_tutors)
    await io.maintenance(db)
    return
   }else return

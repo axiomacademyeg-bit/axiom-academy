@@ -131,6 +131,7 @@ export async function handlePress(db: SupabaseClient, m: any, deps: { reply: (to
     const phone = typeof m._phoneId === 'string' ? m._phoneId : null
     return { sender: phone ? { ...sender, windowPhone: async () => phone } : sender,
       reply: (body: string) => phone ? sender.text(from, body, phone) : say(body), alert: notifyAdmin,
+      notifyOthers: async (sessionId: string, winner: string, others: string[]) => (await import('./session-coordination.ts')).notifyOtherRaceTutors(db, sessionId, winner, others),
       maintenance: async (client: SupabaseClient) => (await import('./session-coordination.ts')).coordinationMaintenance(client) }
   }
   if (q.kind.startsWith('pick_')) {
