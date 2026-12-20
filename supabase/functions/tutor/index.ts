@@ -5,6 +5,9 @@
 //   file           → stream one material of one of my sessions
 //   respond        → accept / propose / decline, through the same negotiation engine WhatsApp uses
 //   request_change → ask the admin to move a confirmed session (nothing reopens on its own)
+//   save_notes     → save structured post-session notes into sessions.notes (preserves WhatsApp notes)
+//   upload_start   → open a Google Drive resumable upload (PDF, images, Office; 20 MB) for a session
+//   upload_finish  → verify and record a tutor upload with from_tutor = true ("From Axiom")
 //   link           → admin only: a fresh sign-in link for a tutor
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { claimTutorSlot, coordinationMaintenance } from '../_shared/session-coordination.ts'
@@ -13,6 +16,7 @@ import { hasAdminApproval } from '../_shared/session-approval.ts'
 import { tutorJoinUrl } from '../_shared/zoom-links.ts'
 import { redeemTutorLink, tutorLink } from '../_shared/tutor-access.ts'
 import { overlaps, tutorState } from '../_shared/tutor-view.ts'
+import { mergeDashboardNotes, sanitizeUploadName, TUTOR_MAX_FILE_BYTES } from '../_shared/session-notes.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -23,7 +27,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const env = (k: string) => Deno.env.get(k) ?? ''
 const clean = (t: string | null | undefined) => hardFilter(String(t ?? '')).text.trim()
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const FILE = 'id, subject_id, student_id, session_id, original_name, storage_path, mime_type, size, uploaded_at'
+const FILE = 'id, subject_id, student_id, session_id, original_name, storage_path, mime_type, size, uploaded_at, from_tutor'
 
 // deno-lint-ignore no-explicit-any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -92,7 +96,7 @@ async function list(db: SupabaseClient, me: string) {
       join_url: live ? tutorJoinUrl(s) : null,
       notes: state === 'past' || state === 'confirmed' ? (clean(s.notes) || null) : null,
       has_notes: Boolean(String(s.notes ?? '').trim()),
-      files: (files.get(s.id) ?? []).map((f) => ({ id: f.id, name: clean(f.original_name) || 'Material', size: f.size, attached: f.attached })),
+      files: (files.get(s.id) ?? []).map((f) => ({ id: f.id, name: clean(f.original_name) || 'Material', size: f.size, attached: f.attached, from_tutor: Boolean(f.from_tutor) })),
     }
   })
 }
@@ -105,6 +109,91 @@ async function driveToken() {
   const d = await r.json()
   if (!d.access_token) throw new Error('drive_auth')
   return d.access_token as string
+}
+
+/** One Drive folder per student (named by id only — no names), inside an "Axiom Academy" root. */
+async function studentFolder(token: string, studentId: string) {
+  const find = async (q: string) => {
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id)&pageSize=1`, { headers: { Authorization: `Bearer ${token}` } })
+    return (await r.json()).files?.[0]?.id as string | undefined
+  }
+  const make = async (name: string, parent?: string) => {
+    const r = await fetch('https://www.googleapis.com/drive/v3/files?fields=id', {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder', ...(parent ? { parents: [parent] } : {}) }),
+    })
+    return (await r.json()).id as string
+  }
+  const folder = "mimeType = 'application/vnd.google-apps.folder' and trashed = false"
+  const root = (await find(`name = 'Axiom Academy' and 'root' in parents and ${folder}`)) ?? (await make('Axiom Academy'))
+  return (await find(`name = '${studentId}' and '${root}' in parents and ${folder}`)) ?? (await make(studentId, root))
+}
+
+async function saveNotes(db: SupabaseClient, me: string, body: Row) {
+  const session = (await mySessions(db, me)).find((x) => x.id === body.session_id && x.tutor_id === me)
+  if (!session) return json({ error: 'not_found' }, 404)
+  const covered = clean(String(body.covered ?? '').slice(0, 1500))
+  const practise = clean(String(body.practise ?? '').slice(0, 1500))
+  const next = clean(String(body.next ?? '').slice(0, 1500))
+  const merged = mergeDashboardNotes(session.notes, { covered, practise, next })
+  const update: Row = { notes: merged }
+  if (merged && !session.notes_received_at) update.notes_received_at = new Date().toISOString()
+  const { error } = await db.from('sessions').update(update).eq('id', session.id).eq('tutor_id', me)
+  if (error) return json({ error: 'save_failed' }, 500)
+  return json({ ok: true, notes: merged ? clean(merged) : null, has_notes: Boolean(merged) })
+}
+
+async function uploadStart(db: SupabaseClient, me: string, body: Row, origin: string | null) {
+  const session = (await mySessions(db, me)).find((x) => x.id === body.session_id && x.tutor_id === me)
+  if (!session) return json({ error: 'not_found' }, 404)
+  const safe = sanitizeUploadName(String(body.name ?? ''), clean)
+  if (!safe) return json({ error: 'unsupported_type' }, 400)
+  const size = Number(body.size)
+  if (!(size > 0 && size <= TUTOR_MAX_FILE_BYTES)) return json({ error: 'too_large' }, 400)
+  const token = await driveToken()
+  const parent = await studentFolder(token, session.student_id)
+  const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`, 'Content-Type': 'application/json; charset=UTF-8',
+      'X-Upload-Content-Type': safe.mime, 'X-Upload-Content-Length': String(size),
+      ...(origin ? { Origin: origin } : {}),
+    },
+    body: JSON.stringify({
+      name: safe.name,
+      parents: [parent],
+      appProperties: { student: session.student_id, session: session.id, ...(session.subject_id ? { subject: session.subject_id } : {}), by: me },
+    }),
+  })
+  const uploadUrl = r.headers.get('Location')
+  if (!uploadUrl) return json({ error: 'drive_start_failed' }, 502)
+  return json({ uploadUrl, mime: safe.mime, name: safe.name })
+}
+
+async function uploadFinish(db: SupabaseClient, me: string, body: Row) {
+  const session = (await mySessions(db, me)).find((x) => x.id === body.session_id && x.tutor_id === me)
+  if (!session) return json({ error: 'not_found' }, 404)
+  const driveId = String(body.drive_id ?? '')
+  if (!/^[A-Za-z0-9_-]{10,}$/.test(driveId)) return json({ error: 'bad_id' }, 400)
+  const token = await driveToken()
+  const meta = await (await fetch(`https://www.googleapis.com/drive/v3/files/${driveId}?fields=id,name,size,mimeType,appProperties`, { headers: { Authorization: `Bearer ${token}` } })).json()
+  if (meta.appProperties?.by !== me || meta.appProperties?.session !== session.id || meta.appProperties?.student !== session.student_id) {
+    return json({ error: 'not_your_upload' }, 403)
+  }
+  const safe = sanitizeUploadName(String(meta.name ?? ''), clean)
+  if (!safe) return json({ error: 'unsupported_type' }, 400)
+  const { data: row, error } = await db.from('files').insert({
+    subject_id: session.subject_id || null,
+    student_id: session.student_id,
+    session_id: session.id,
+    from_tutor: true,
+    original_name: safe.name,
+    storage_path: `drive:${driveId}`,
+    mime_type: safe.mime,
+    size: Number(meta.size),
+  }).select('id, original_name, size, from_tutor').single()
+  if (error || !row) return json({ error: 'save_failed' }, 500)
+  return json({ ok: true, file: { id: row.id, name: clean(row.original_name) || safe.name, size: row.size, attached: true, from_tutor: true } })
 }
 
 async function file(db: SupabaseClient, me: string, sessionId: string, fileId: string) {
@@ -178,6 +267,9 @@ Deno.serve(async (req) => {
     if (body.session_id && !UUID.test(String(body.session_id))) return json({ error: 'not_found' }, 404)
     if (body.action === 'file') return await file(db, user.id, body.session_id, body.file_id)
     if (body.action === 'respond') return await respond(db, user.id, body)
+    if (body.action === 'save_notes') return await saveNotes(db, user.id, body)
+    if (body.action === 'upload_start') return await uploadStart(db, user.id, body, req.headers.get('Origin'))
+    if (body.action === 'upload_finish') return await uploadFinish(db, user.id, body)
     if (body.action === 'request_change') {
       const s = (await mySessions(db, user.id)).find((x) => x.id === body.session_id && x.tutor_id === user.id && x.status === 'scheduled')
       const text = String(body.text ?? '').trim().slice(0, 300)

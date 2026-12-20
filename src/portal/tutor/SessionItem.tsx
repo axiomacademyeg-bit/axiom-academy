@@ -86,7 +86,7 @@ export default function SessionItem({ item: x, standalone = false, onDone }: Pro
                     <button onClick={() => { setFileError(false); downloadTutorFile(x.id, f).catch(() => setFileError(true)) }}>
                       <Paperclip size={14} aria-hidden />
                       <span className="truncate" dir="auto">{f.name}</span>
-                      {f.attached && <em className="tag-tutor">{s.forSession}</em>}
+                      {f.from_tutor ? <em className="tag-tutor">{s.fromTutorTag}</em> : f.attached ? <em className="tag-tutor">{s.forSession}</em> : null}
                     </button>
                   </li>
                 ))}

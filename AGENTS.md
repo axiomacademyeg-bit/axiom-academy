@@ -196,3 +196,7 @@ Phases 1 to 3 (copy, website, Egypt backend) are live. Phase 4 (native apps) has
 - Split `src/portal/tutor/TutorApp.tsx` into `api.ts`, `Enter.tsx`, `Home.tsx`, `Schedule.tsx`, `SessionItem.tsx`, `SessionPage.tsx`, `Students.tsx`, `Profile.tsx`, with real routes (`/tutor`, `/tutor/schedule`, `/tutor/sessions/:id`, `/tutor/students`, `/tutor/questions`, `/tutor/profile`).
 - Desktop sidebar + mobile bottom bar (`<= 820px`); existing `/tutor`, `/tutor/enter#…` and `?open=` alert jump preserved.
 - Home shows next confirmed session with countdown + Join, KPI cards (needs reply, unread questions, missing notes), reply list, and sessions missing notes. Schedule adds Week / List views (Saturday-first Cairo week). `tutor` function now returns `notes` (only for `past`/`confirmed`, filtered with `hardFilter`) and `has_notes`.
+
+### 2026-12-20 — Tutor dashboard Phase 2 (notes & files)
+- Added `parseDashboardNotes`, `mergeDashboardNotes`, `sanitizeUploadName`, `TUTOR_MAX_FILE_BYTES` (20 MB), and `TUTOR_UPLOAD_TYPES` (PDF, images, Office) in `_shared/session-notes.ts`. Dashboard notes live in a single `[Dashboard]` block inside `sessions.notes`, preserving all WhatsApp notes untouched and never duplicating on update.
+- `tutor` function added `save_notes`, `upload_start`, and `upload_finish` (uploads straight to Google Drive under `"Axiom Academy"/<student>/`, inserts `public.files` with `from_tutor = true` so they appear under "From Axiom"). Notes and filenames pass `hardFilter` before saving. Tests in `tutor_dashboard_test.ts` (5/5).

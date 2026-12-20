@@ -1,5 +1,7 @@
 import { overlaps, tutorState } from '../functions/_shared/tutor-view.ts'
 import { asksForDashboard } from '../functions/_shared/tutor-access.ts'
+import { mergeDashboardNotes, parseDashboardNotes, sanitizeUploadName, TUTOR_MAX_FILE_BYTES } from '../functions/_shared/session-notes.ts'
+import { hardFilter } from '../functions/_shared/relay.ts'
 const eq = (a: unknown, b: unknown, m: string) => { if (a !== b) throw new Error(`${m}: ${a} != ${b}`) }
 const now = Date.now(), soon = new Date(now + 86400000).toISOString(), ago = new Date(now - 86400000).toISOString()
 const s = (x = {}) => ({ status: 'requested', starts_at: soon, duration: 60, schedule_state: 'negotiating', ...x })
@@ -24,4 +26,30 @@ Deno.test('back-to-back sessions do not clash, overlapping ones do', () => {
 Deno.test('only a bare dashboard request sends a link', () => {
   for (const t of ['dashboard', 'Dashboard!', 'داشبورد', ' الداشبورد ']) eq(asksForDashboard(t), true, t)
   for (const t of ['the dashboard shows the wrong time', 'ok', '']) eq(asksForDashboard(t), false, t)
+})
+Deno.test('dashboard notes preserve WhatsApp notes and never duplicate on update', () => {
+  const wa = '[2026-12-19 18:00] Covered chapter 2 on WhatsApp'
+  const first = mergeDashboardNotes(wa, { covered: 'Derivatives', practise: 'Ex 1-5', next: 'Integrals' })
+  if (!first?.includes(wa)) throw new Error('WhatsApp note lost')
+  const updated = mergeDashboardNotes(first, { covered: 'Derivatives + Chain Rule', practise: 'Ex 1-8', next: 'Integrals' })
+  const count = (updated?.match(/\[Dashboard\]/g) ?? []).length
+  eq(count, 1, 'dashboard marker count')
+  if (!updated?.includes(wa)) throw new Error('WhatsApp note lost after update')
+  const parsed = parseDashboardNotes(updated)
+  eq(parsed.whatsapp, wa, 'parsed whatsapp')
+  eq(parsed.covered, 'Derivatives + Chain Rule', 'parsed covered')
+  eq(parsed.practise, 'Ex 1-8', 'parsed practise')
+  eq(parsed.next, 'Integrals', 'parsed next')
+  const cleared = mergeDashboardNotes(updated, { covered: '', practise: '', next: '' })
+  eq(cleared, wa, 'clearing dashboard notes keeps WhatsApp notes')
+})
+Deno.test('upload filename sanitizer strips contact details and enforces types', () => {
+  const clean = (t: string) => hardFilter(t).text
+  const ok = sanitizeUploadName('folder/Summary 01012345678 notes.pdf', clean)
+  if (!ok) throw new Error('valid pdf rejected')
+  if (ok.name.includes('01012345678')) throw new Error(`phone leaked in filename: ${ok.name}`)
+  eq(ok.ext, 'pdf', 'extension preserved')
+  eq(sanitizeUploadName('malware.exe', clean), null, 'exe rejected')
+  eq(sanitizeUploadName('noext', clean), null, 'no extension rejected')
+  eq(TUTOR_MAX_FILE_BYTES, 20 * 1024 * 1024, '20 MB limit')
 })
