@@ -2,6 +2,7 @@ import { availabilityStatus, firstNameOnly, hasTaught, isProblemKind, overlaps, 
 import { asksForDashboard } from '../functions/_shared/tutor-access.ts'
 import { cleanNotesText, mergeDashboardNotes, parseDashboardNotes, sanitizeUploadName, TUTOR_MAX_FILE_BYTES } from '../functions/_shared/session-notes.ts'
 import { hardFilter } from '../functions/_shared/relay.ts'
+import { ruleCheck } from '../functions/_shared/outbound-review.ts'
 const eq = (a: unknown, b: unknown, m: string) => { if (a !== b) throw new Error(`${m}: ${a} != ${b}`) }
 const now = Date.now(), soon = new Date(now + 86400000).toISOString(), ago = new Date(now - 86400000).toISOString()
 const s = (x = {}) => ({ status: 'requested', starts_at: soon, duration: 60, schedule_state: 'negotiating', ...x })
@@ -88,6 +89,13 @@ Deno.test('cleanNotesText keeps leading WhatsApp timestamps while filtering cont
   const both = cleanNotesText('[2026-12-17 18:00] Great session\n\n[Dashboard]\nCovered: Integrals 01012345678', clean)
   if (!both.includes('[2026-12-17 18:00] Great session')) throw new Error(`WA block lost: ${both}`)
   if (both.includes('01012345678')) throw new Error(`phone leaked in dashboard block: ${both}`)
+})
+Deno.test('outbound ruleCheck ignores safe URL tokens while still blocking real foreign prices to tutors', () => {
+  const facts = { role: 'tutor' as const, line: 'academy' as const, otherPhones: ['201272122235'], tutorCosts: [] }
+  const offerWithToken = 'Session request\nAccept: https://axiomacademyeg.com/tutor/enter#kE4-uG3BhDCF0tbXPDRz5R8chiY3_9p2Gnk05tTOgH0\nMaterials: https://drive.google.com/drive/folders/1KCdUpIFj1_wQ-FnQvWhaT2hA7Y_O_2Qs'
+  eq(ruleCheck(offerWithToken, facts), null, 'token containing 3BhD must not trigger foreign-money hold')
+  eq(ruleCheck('Price: 75 AED', facts), 'shows a non-EGP amount (student price) to a tutor', 'real AED price blocked')
+  eq(ruleCheck('BHD 12 for the session', facts), 'shows a non-EGP amount (student price) to a tutor', 'real BHD price blocked')
 })
 
 Deno.test('overnight availability slots are accepted and cover after-midnight starts', () => {

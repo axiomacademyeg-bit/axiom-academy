@@ -215,3 +215,8 @@ Phases 1 to 3 (copy, website, Egypt backend) are live. Phase 4 (native apps) has
 - `SessionItem.tsx` / `SessionPage.tsx`: merged the duplicate `Materials (n)` heading into one section with the Upload button inline.
 - `supabase/tests/lab/gw.ts`: stringifies arrays for `json`/`jsonb` columns so `save_availability` works in the local lab.
 - Re-tested in local lab: Profile UI overnight `22:00–02:00` + day off persisted across reload (EN & AR); student "From Axiom" shows `tutor-test.pdf`; admin had 0 real unlabelled buttons (all were inside closed `<Fold>` sections) and 0 failed network calls on coordinated sessions. Full results appended to `docs/tutor-live-test-report.md`.
+
+### 2026-12-20 — Fix: tutor WhatsApp offer held by outbound reviewer token false positive
+- **Root cause (`S-1014`, `assistant_log` `a14ee12f…`):** `supabase/functions/_shared/outbound-review.ts:14,25` ran `FOREIGN_MONEY` without word boundaries or safe-URL stripping, so the random base64url dashboard token `...uG3BhDCF...` matched `3BhD` (case-insensitive) and held the entire tutor request as "shows a non-EGP amount (student price) to a tutor".
+- **Fix:** `ruleCheck()` now strips `SAFE_URLS` (`zoom.us`, `drive.google.com`, `docs.google.com`, `axiomacademyeg.com`) before checking `FOREIGN_MONEY`/`EGP_AMOUNT`, and Latin currency codes use `\b` word boundaries while real prices (`75 AED`, `BHD 12`, Arabic currencies) stay blocked. Added regression test (`tutor_dashboard` 10/10).
+- Also verified during live `S-1013`/`S-1014`: `tutor_new_session_btn` EN is `APPROVED` (AR is `PENDING`, so closed-window sends fall back to EN); admins received WhatsApp alerts on both `S-1013` and `S-1014`.

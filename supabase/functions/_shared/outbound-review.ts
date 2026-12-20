@@ -10,22 +10,25 @@ export type Facts = { role: Role; line: Line; otherPhones: string[]; tutorCosts:
 
 /** What a tutor earns per hour of live session. Students must never see it. */
 export const TUTOR_SESSION_RATE_EGP = 600
-const FOREIGN = 'AED|SAR|QAR|KWD|OMR|BHD|USD|درهم|ريال|دينار|دولار'
-const FOREIGN_MONEY = new RegExp(`\\d\\s*(?:${FOREIGN})|(?:${FOREIGN})\\s*\\d`, 'i')
+const SAFE_URLS = /https?:\/\/(?:[\w-]+\.)?(?:zoom\.us|drive\.google\.com|docs\.google\.com|axiomacademyeg\.com)\S*/gi
+const FOREIGN_LATIN = 'AED|SAR|QAR|KWD|OMR|BHD|USD'
+const FOREIGN_AR = 'درهم|ريال|دينار|دولار'
+const FOREIGN_MONEY = new RegExp(`\\d\\s*(?:${FOREIGN_LATIN})\\b|\\b(?:${FOREIGN_LATIN})\\s*\\d|\\d\\s*(?:${FOREIGN_AR})|(?:${FOREIGN_AR})\\s*\\d`, 'i')
 const EGP_AMOUNT = /(\d[\d,.]*)\s*(?:EGP|جنيه|ج\.م)|(?:EGP|جنيه)\s*(\d[\d,.]*)/gi
 
 /** Exact, no-AI rules. Returns why the message must wait, or null. */
 export function ruleCheck(text: string, f: Facts): string | null {
   const t = normDigits(text)
+  const tNoSafeUrls = t.replace(SAFE_URLS, '')
   for (const run of t.match(/[\d\s().+\-]{8,}/g) ?? []) {
     const d = digits(run)
     if (f.otherPhones.some((p) => p.length >= 8 && d.includes(p))) return f.role === 'tutor' ? "contains a student's phone number" : "contains a tutor's phone number"
   }
   if (f.role === 'tutor') {
-    if (FOREIGN_MONEY.test(t)) return 'shows a non-EGP amount (student price) to a tutor'
+    if (FOREIGN_MONEY.test(tNoSafeUrls)) return 'shows a non-EGP amount (student price) to a tutor'
     return null
   }
-  for (const m of t.matchAll(EGP_AMOUNT)) {
+  for (const m of tNoSafeUrls.matchAll(EGP_AMOUNT)) {
     const amount = Number((m[1] ?? m[2]).replace(/,/g, ''))
     if (f.tutorCosts.includes(amount) || amount === TUTOR_SESSION_RATE_EGP) return "shows the tutor's cost to a student"
   }
@@ -34,7 +37,7 @@ export function ruleCheck(text: string, f: Facts): string | null {
 
 /** Used only when the AI is down: plain messages go, money and unfamiliar links or emails wait. */
 export function risky(text: string) {
-  const t = normDigits(text).replace(/https?:\/\/(?:[\w-]+\.)?(?:zoom\.us|drive\.google\.com|docs\.google\.com|axiomacademyeg\.com)\S*/gi, '')
+  const t = normDigits(text).replace(SAFE_URLS, '')
   return FOREIGN_MONEY.test(t) || /\d\s*(?:EGP|جنيه)|(?:EGP|جنيه)\s*\d/i.test(t) || /https?:\/\/|www\.|wa\.me|[\w.+-]+@[\w-]+\.\w/i.test(t)
 }
 
