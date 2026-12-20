@@ -60,14 +60,18 @@ const uuidPath = (u: string) => encodeURIComponent(encodeURIComponent(u))
 async function findRecordings(env: Env, zt: () => Promise<string>) {
   const db = sb(env)
   const now = Date.now()
-  const rows = await db.get(`sessions?select=id,zoom_meeting_id,starts_at,duration,recording_drive_id&starts_at=gte.${new Date(now - 48 * 3600e3).toISOString()}&starts_at=lte.${new Date(now).toISOString()}&limit=30`)
-  const ended = rows.filter((s) => Date.parse(s.starts_at) + s.duration * 60e3 + 10 * 60e3 < now)
-  if (!ended.length) return
-  const ids = ended.map((s) => s.id).join(',')
+  // A session is ready to look at once its scheduled end + 10 min has passed, OR a Zoom meeting of it ended 10+ min ago
+  // (a meeting that finished early must not wait for the booked hour to run out).
+  const rows = await db.get(`sessions?select=id,zoom_meeting_id,starts_at,duration,recording_drive_id&starts_at=gte.${new Date(now - 48 * 3600e3).toISOString()}&starts_at=lte.${new Date(now + 3 * 3600e3).toISOString()}&status=neq.cancelled&limit=40`)
+  if (!rows.length) return
+  const allIds0 = rows.map((s) => s.id).join(',')
   const [meetings, queued] = await Promise.all([
-    db.get(`session_meetings?select=session_id,meeting_id,part,recording_drive_id&session_id=in.(${ids})&order=part`),
-    db.get(`recording_transfers?select=session_id,meeting_id,zoom_file_id&session_id=in.(${ids})`),
+    db.get(`session_meetings?select=session_id,meeting_id,part,recording_drive_id,ended_at&session_id=in.(${allIds0})&order=part`),
+    db.get(`recording_transfers?select=session_id,meeting_id,zoom_file_id&session_id=in.(${allIds0})`),
   ])
+  const ended = rows.filter((s) => Date.parse(s.starts_at) + s.duration * 60e3 + 10 * 60e3 < now
+    || meetings.some((m) => m.session_id === s.id && m.ended_at && Date.parse(m.ended_at) + 10 * 60e3 < now))
+  if (!ended.length) return
   const queuedFiles = new Set(queued.map((x) => String(x.zoom_file_id)))
   const queuedMeetings = new Set(queued.filter((x) => x.meeting_id).map((x) => `${x.session_id}:${x.meeting_id}`))
 
@@ -78,7 +82,7 @@ async function findRecordings(env: Env, zt: () => Promise<string>) {
     for (const meetingId of allIds) {
       if (queuedMeetings.has(`${s.id}:${meetingId}`)) continue
       const r = await fetch(`https://api.zoom.us/v2/meetings/${meetingId}/recordings`, { headers: { Authorization: `Bearer ${await zt()}` } })
-      if (!r.ok) continue
+      if (!r.ok) { console.log('no recording yet', s.id, meetingId, r.status); continue }
       const m: Any = await r.json()
       const mp4s = (m.recording_files ?? []).filter((f: Any) => f.file_type === 'MP4' && f.status === 'completed')
       const best = mp4s.find((f: Any) => f.recording_type === 'shared_screen_with_speaker_view') ?? mp4s.sort((a: Any, b: Any) => b.file_size - a.file_size)[0]

@@ -381,6 +381,7 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
         </div>
       )}
       <Disruptions session={session} />
+      <TranscriptFlags sessionId={session.id} />
 
       {isRequest && (
         <Fold title={needsTutor ? s.tutorSelection : s.changeTutor} open={needsTutor} key={`tutor-${needsTutor}`}>
@@ -506,6 +507,38 @@ function Disruptions({ session }: { session: Session }) {
       {(session.replacement_links ?? 0) > 0 && <p>{s.replacementLinks}: {session.replacement_links}</p>}
       {session.makeup_flag && <p>⚠️ {s.makeupFlag}</p>}
       {rows.incidents.length > 0 && <><b>{s.disruptions}</b>{rows.incidents.map((x) => <small key={x.id} className="file">{fmtDate(x.created_at)} · {x.kind.replace('_', ' ')} → {x.status === 'open' ? x.step : x.resolution?.replace('_', ' ')}</small>)}</>}
+    </div>
+  )
+}
+
+type Flag = { id: string; kind: string; severity: string; speaker: string | null; at_second: number | null; quote: string; via: string; reviewed_at: string | null }
+
+/** Contact details or "let's talk outside" moments found in the Zoom transcript. Admin only (RLS). */
+function TranscriptFlags({ sessionId }: { sessionId: string }) {
+  const { s } = useS()
+  const [rows, setRows] = useState<{ flags: Flag[]; text: string | null } | null>(null)
+  const [open, setOpen] = useState(false)
+  const load = () => Promise.all([
+    supabase.from('transcript_flags').select('id, kind, severity, speaker, at_second, quote, via, reviewed_at').eq('session_id', sessionId).order('at_second'),
+    supabase.from('session_transcripts').select('text').eq('session_id', sessionId).order('created_at').limit(1),
+  ]).then(([f, t]) => setRows({ flags: (f.data ?? []) as Flag[], text: (t.data?.[0]?.text as string | undefined) ?? null }))
+  useEffect(() => { void load() }, [sessionId]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!rows || (!rows.flags.length && !rows.text)) return null
+  const at = (sec: number | null) => sec == null ? '' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
+  const review = async (id: string) => { await supabase.from('transcript_flags').update({ reviewed_at: new Date().toISOString() }).eq('id', id); await load() }
+  return (
+    <div className="request-box">
+      <b>🔎 {s.transcriptFlags}</b>
+      {!rows.flags.length && <p>{s.transcriptClean}</p>}
+      {rows.flags.map((x) => (
+        <p key={x.id} style={{ opacity: x.reviewed_at ? 0.55 : 1 }}>
+          <b>{x.severity === 'high' ? '🔴' : x.severity === 'medium' ? '🟠' : '🟡'} {x.kind.replace(/_/g, ' ')}</b> · {at(x.at_second)} · {x.speaker ?? '—'}<br />
+          “{x.quote}” <small>({x.via === 'ai' ? 'AI' : s.transcriptRule})</small>
+          {!x.reviewed_at && <> <button type="button" className="btn sm" onClick={() => void review(x.id)}>{s.transcriptReviewed}</button></>}
+        </p>
+      ))}
+      {rows.text && <><button type="button" className="btn sm" onClick={() => setOpen(!open)}>{open ? s.transcriptHide : s.transcriptShow}</button>
+        {open && <pre dir="auto" style={{ whiteSpace: 'pre-wrap', maxHeight: 280, overflow: 'auto', fontSize: 12 }}>{rows.text.replace(/^WEBVTT\s*/i, '').replace(/\r/g, '')}</pre>}</>}
     </div>
   )
 }
