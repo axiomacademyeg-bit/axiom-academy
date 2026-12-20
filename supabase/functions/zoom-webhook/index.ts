@@ -1,16 +1,10 @@
-// Zoom → us. Handles Zoom's endpoint check and "recording.completed":
-// saves the share link (passcode included) on the session, marks it completed, emails the student.
+// Zoom → us. Handles Zoom's endpoint check and live session participant events.
+// Recordings are transferred Zoom → Drive by the axiom-media worker (no competing raw Zoom links here).
 // Every call is verified with the app's Secret Token (x-zm-signature); anything else is refused.
-import { emailShell } from '../_shared/email-shell.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { sendSessionUpdate } from '../_shared/session-messaging.ts'
-import { waNumber, notifyAdmin } from '../_shared/relay.ts'
-import { deliverRecordings, ingestZoom } from '../_shared/session-disruption.ts'
-import { zoomToken } from '../_shared/sessions.ts'
-import { allowRecordingDownload } from '../_shared/zoom-links.ts'
+import { ingestZoom } from '../_shared/session-disruption.ts'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 async function hmac(message: string) {
@@ -43,67 +37,7 @@ Deno.serve(async (req) => {
     return json({ ok: true })
   }
   if (evt.event !== 'recording.completed') return json({ ok: true, ignored: evt.event })
-
-  const obj = evt.payload?.object ?? {}
-  // A booking can have several meetings (replacement links): find it through any of them.
-  const { data: part } = await db.from('session_meetings').select('session_id').eq('meeting_id', String(obj.id)).maybeSingle()
-  const { data: s } = part
-    ? await db.from('sessions').select('*').eq('id', part.session_id).maybeSingle()
-    : await db.from('sessions').select('*').eq('zoom_meeting_id', String(obj.id)).maybeSingle()
-  if (!s || !obj.share_url) return json({ ok: true, matched: false })
-  if (obj.uuid) {
-    const token = await zoomToken().catch(() => null)
-    if (token) await allowRecordingDownload(token, String(obj.uuid))
-  }
-
-  const pass = obj.recording_play_passcode as string | undefined
-  const link = pass ? `${obj.share_url}${obj.share_url.includes('?') ? '&' : '?'}pwd=${encodeURIComponent(pass)}` : obj.share_url
-  if (part) await db.from('session_meetings').update({ recording_url: link }).eq('meeting_id', String(obj.id))
-  // Several meetings: all recordings go out together, as part 1, part 2 … (also retried every minute).
-  if ((s.replacement_links ?? 0) > 0) {
-    await db.from('sessions').update({ recording_url: link, recording_ready_at: s.recording_ready_at ?? new Date().toISOString() }).eq('id', s.id)
-    await deliverRecordings(db, s.id)
-    return json({ ok: true, matched: true, parts: true })
-  }
-  const first = !s.recording_url
-  const readyAt = s.recording_ready_at ?? new Date().toISOString()
-  await db.from('sessions').update({ recording_url: link, recording_ready_at: readyAt, ...(s.status === 'scheduled' ? { status: 'completed' } : {}) }).eq('id', s.id)
-  // Zoom deletes recordings after 2 days (account setting).
-  const until = new Intl.DateTimeFormat('en-GB', { timeZone: s.student_timezone ?? 'Asia/Qatar', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(Date.parse(readyAt) + 48 * 3600e3))
-
-  // Email once (Zoom can resend the event).
-  if (first && env('RESEND_API_KEY')) {
-    const [{ data: student }, { data: subject }] = await Promise.all([
-      db.from('profiles').select('full_name, email').eq('id', s.student_id).maybeSingle(),
-      s.subject_id ? db.from('subjects').select('title').eq('id', s.subject_id).maybeSingle() : Promise.resolve({ data: null }),
-    ])
-    if (student?.email) {
-      const title = subject?.title ?? 'your session'
-      const name = esc((student.full_name ?? '').split(' ')[0] || 'there')
-      const html = emailShell({ cmd: 'recording --ready', kicker: 'Recording ready', title: esc(title),
-        body: `Hi ${name}, the recording of your session is ready. It stays available for <b style="color:#C6F432">48 hours</b>, until <b>${esc(until)}</b> (your time). Watch it online or download a copy.`,
-        cta: { href: esc(link), label: 'Watch recording' },
-        ar: 'تسجيل جلستك جاهز ومتاح لمدة 48 ساعة فقط.', foot: 'also in the app under My sessions → Past.' })
-      await fetch('https://api.resend.com/emails', {
-        method: 'POST', headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: 'Axiom Academy <customerservice@axiomacademyeg.com>', to: [student.email], subject: `Recording ready: ${title}`, html }),
-      })
-    }
-  }
-  // WhatsApp once, claimed first so a resent event can't double-send.
-  const { data: claimed } = await db.from('sessions').update({ recording_wa_sent_at: new Date().toISOString() }).eq('id', s.id).is('recording_wa_sent_at', null).select('id')
-  if (claimed?.length) {
-    const [{ data: student }, { data: subject }] = await Promise.all([
-      db.from('profiles').select('phone').eq('id', s.student_id).maybeSingle(),
-      s.subject_id ? db.from('subjects').select('title').eq('id', s.subject_id).maybeSingle() : Promise.resolve({ data: null }),
-    ])
-    const to = waNumber(student?.phone)
-    if (to) {
-      const title = subject?.title ?? 'your'
-      const sent = await sendSessionUpdate(db, to, 'student', `📹 تسجيل حصة ${title} جاهز، ومتاح لمدة 48 ساعة (حتى ${until}).\n${link}`,
-        [{ name: 'session_recording_ready', params: [title, until, link] }])
-      if (!sent.id) await notifyAdmin(db, `⚠️ Recording ready but WhatsApp to the student failed (email sent): ${s.id}\n${sent.error ?? ''}`)
-    }
-  }
-  return json({ ok: true, matched: true })
+  // Recordings are moved Zoom → Drive by the axiom-media worker and watched securely on axiomacademyeg.com.
+  // Never send a competing raw Zoom link or expire/trash a recording from this legacy webhook path.
+  return json({ ok: true, skipped: 'drive_managed' })
 })

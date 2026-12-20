@@ -1,6 +1,7 @@
 import { runWhatsAppPurchases } from '../_shared/whatsapp-conversions.ts'
 import { coordinationMaintenance, checkTutorOfferSla } from '../_shared/session-coordination.ts'
 import { checkSessionPayments } from '../_shared/session-payment.ts'
+import { checkRecordingTransfers, finalizeEndedSessions, notifyReadyRecordings } from '../_shared/recording-notifications.ts'
 // Runs every minute (pg_cron). For confirmed sessions starting within 5 minutes:
 // WhatsApp the tutor and the student (from the neutral "Tutoring" number) and email the student, each with the Zoom link.
 // Called only by the scheduler, which sends the shared x-cron-secret.
@@ -45,6 +46,9 @@ Deno.serve(async (req) => {
   await coordinationMaintenance(db)
   try { await checkTutorOfferSla(db) } catch (e) { console.error('[reminders] offer sla', e) }
   try { await checkSessionPayments(db) } catch (e) { console.error('[reminders] payments', e) }
+  try { await notifyReadyRecordings(db) } catch (e) { console.error('[reminders] recording notify', e) }
+  try { await checkRecordingTransfers(db) } catch (e) { console.error('[reminders] recording transfers', e) }
+  try { await finalizeEndedSessions(db) } catch (e) { console.error('[reminders] finalize ended', e) }
   try { await processZoomRevocations(db) } catch (e) { console.error('[reminders] zoom revocations', e) }
   // Admin-only button self-test, requested by setting assistant_state.button_test_request (sends only to admin numbers).
   const { data: btReq } = await db.from('assistant_state').select('value').eq('key', 'button_test_request').maybeSingle()
@@ -86,7 +90,7 @@ Deno.serve(async (req) => {
   // Recordings: remind 12 hours before Zoom deletes them (48 h after ready), then clear dead links.
   const h = (n: number) => new Date(now - n * 3600e3).toISOString()
   const { data: expiring } = await db.from('sessions').select('id, student_id, subject_id, recording_url, recording_ready_at, student_timezone')
-    .not('recording_url', 'is', null).is('recording_reminder_sent_at', null).lte('recording_ready_at', h(36)).gt('recording_ready_at', h(48))
+    .not('recording_url', 'is', null).is('recording_drive_id', null).is('recording_reminder_sent_at', null).lte('recording_ready_at', h(36)).gt('recording_ready_at', h(48))
   for (const s of expiring ?? []) {
     const { data: claimed } = await db.from('sessions').update({ recording_reminder_sent_at: new Date().toISOString() }).eq('id', s.id).is('recording_reminder_sent_at', null).select('id')
     if (!claimed?.length || !env('RESEND_API_KEY')) continue
