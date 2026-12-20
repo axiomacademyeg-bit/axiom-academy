@@ -49,7 +49,8 @@ export async function prepareSessionRequest(db: SupabaseClient, sessionId: strin
 "summary": what the student needs from this live session, in English, max 40 words.
 "topics": the specific topics covered (max 6). "level": e.g. "Year 2 undergraduate" or null if unclear.
 "files": one entry per file read: its exact name, a category (${Object.keys(CATEGORY).join(', ')}) and its topics in a few words.
-"looks_like_assignment": true only if the student mainly wants a graded piece of work done or written (not taught live).`,
+"looks_like_assignment": true only if the student mainly wants a graded piece of work done or written (not taught live).
+Be plain and faithful: never invent topics. If the note and files say nothing specific, summary = "No details given." and topics = [].`,
     [{ text: `Subject: ${subject?.title ?? 'not set'}${subject?.course_code ? ` (${subject.course_code})` : ''}\nDuration: ${s.duration} min\nStudent's note: ${s.request_note ?? '(none)'}\nFiles attached: ${files.length} (${photos.length} photos, not shown)` }, ...parts],
     { type: 'object', required: ['summary', 'topics', 'files', 'looks_like_assignment'], properties: {
       summary: { type: 'string' }, topics: { type: 'array', items: { type: 'string' } }, level: { type: 'string', nullable: true }, looks_like_assignment: { type: 'boolean' },

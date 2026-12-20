@@ -97,11 +97,12 @@ Facts: "due" the deadline exactly as written (or null), "word_count", "referenci
 
 // ───────────── 2. Tutor suggestions ─────────────
 export async function suggestTutors(db: SupabaseClient, a: { id: string; title: string; details: string | null; ai_summary: string | null; subject_id: string | null; due_at: string | null }) {
-  const [{ data: tutors }, { data: tasks }, { data: sessions }, { data: subjects }] = await Promise.all([
-    db.from('profiles').select('id, full_name, timezone, phone').eq('role', 'tutor'),
+  const [{ data: tutors }, { data: tasks }, { data: sessions }, { data: subjects }, { data: memories }] = await Promise.all([
+    db.from('profiles').select('id, full_name, timezone, phone, major, university').eq('role', 'tutor'),
     db.from('assignments').select('tutor_id, title, status').not('tutor_id', 'is', null),
     db.from('sessions').select('tutor_id, subject_id, status').not('tutor_id', 'is', null).in('status', ['scheduled', 'completed']),
     db.from('subjects').select('id, title, course_code'),
+    db.from('tutor_memory').select('tutor_id, approved'),
   ])
   if (!tutors?.length) return []
   const subj = new Map((subjects ?? []).map((x) => [x.id, `${x.title}${x.course_code ? ` (${x.course_code})` : ''}`]))
@@ -110,15 +111,18 @@ export async function suggestTutors(db: SupabaseClient, a: { id: string; title: 
     const taught = [...new Set((sessions ?? []).filter((x) => x.tutor_id === t.id).map((x) => subj.get(x.subject_id) ?? '').filter(Boolean))]
     return {
       id: t.id, name: t.full_name ?? 'Tutor', has_whatsapp: Boolean(t.phone),
+      field_of_study: t.major ?? null, university: t.university ?? null,
+      owner_notes_about_tutor: String((memories ?? []).find((m) => m.tutor_id === t.id)?.approved ?? '').slice(0, 600) || null,
       open_assignments: mine.filter((x) => ['assigned', 'in_progress'].includes(x.status)).length,
       delivered: mine.filter((x) => x.status === 'delivered').length,
       past_assignment_titles: mine.slice(0, 15).map((x) => x.title), subjects_taught: taught.slice(0, 15),
     }
   })
   const out = await askJson<{ picks: { tutor_id: string; reason: string }[] }>(
-    `You help an agency pick the best freelance tutor for an assignment. Prefer tutors whose past subjects and assignments match the topic,
-then those with fewer open assignments (capacity) and more deliveries (reliability). Tutors without WhatsApp cannot be reached.
-Return up to 3 picks, best first, with a one-sentence reason each. Only use ids from the list.`,
+    `You help an agency pick the best tutor for a request. Recommend a tutor ONLY if there is real evidence they can teach this subject:
+their field of study, the owner's notes about them, or subjects they already taught. Never pick someone because of availability or a vague link;
+a mechanical-engineering topic such as heat transfer needs an engineering or related background. Tutors without WhatsApp cannot be reached.
+Return up to 3 picks, best first, each with a short reason that states the evidence. If nobody clearly matches, return an empty list. Only use ids from the list.`,
     [{ text: `Assignment: ${a.title}\nSubject: ${subj.get(a.subject_id ?? '') ?? 'unknown'}\nDeadline: ${a.due_at ?? 'not set'}\nBrief: ${a.ai_summary ?? a.details ?? ''}\n\nTutors (JSON):\n${JSON.stringify(profiles)}` }],
     { type: 'object', required: ['picks'], properties: { picks: { type: 'array', items: { type: 'object', required: ['tutor_id', 'reason'], properties: { tutor_id: { type: 'string' }, reason: { type: 'string' } } } } } },
   )

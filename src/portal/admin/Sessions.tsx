@@ -3,6 +3,8 @@ import { agreementOf, liveThread } from './agreement'
 import { usePoll } from '../support/api'
 import SessionJourney from '../SessionJourney'
 import SessionSimulator from './SessionSimulator'
+import Roadmap from './Roadmap'
+import { WatchRecording } from '../student/RecordingPlayer'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Download, FileText, FlaskConical, List, MessageCircle, Plus, RefreshCw, Send, Video } from 'lucide-react'
 import { supabase, filesOfSession, downloadMaterial } from '../../lib/supabase'
@@ -348,12 +350,15 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
   return (
     <Drawer open title={`${session.ref ? `S-${session.ref} · ` : ''}${nameOf(session.student_id)}`} subtitle={`${subject?.title ?? '—'} · ${session.duration}′ · ${nameOf(session.tutor_id)}`} onClose={onClose}>
       {session.status === 'needs_review' && <ReviewChoice session={session} />}
+      {!['completed', 'cancelled', 'no_show'].includes(session.status) && <Roadmap session={session} />}
       {thread
         ? <SessionAgreement session={session} thread={thread} now={now} studentTz={studentTz} onChanged={reload} />
         : <><TimePair iso={session.starts_at} studentTz={studentTz} /><div><Pill value={session.status} /></div></>}
       {notice && <p className="agree-error" role="alert">{notice}</p>}
       <div className="contact-row">
         {session.zoom_link && <a className="btn" href={session.zoom_link} target="_blank" rel="noreferrer"><Video size={15} /> {s.join}</a>}
+        {session.recording_drive_id && <WatchRecording sessionId={session.id} label={s.recording} />}
+        {!session.recording_drive_id && session.recording_url && <a className="btn" href={session.recording_url} target="_blank" rel="noreferrer"><Video size={15} /> {s.recording}</a>}
         <button type="button" className="btn" disabled={!student?.phone} title={student?.phone ? undefined : s.noPhone} onClick={openWhatsApp}><MessageCircle size={15} /> {s.messageStudent}</button>
       </div>
 
@@ -457,6 +462,9 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
             <button className="btn primary">{s.save}</button>
           </div>
         </form>
+      </Fold>
+      <Fold title={s.testTools}>
+        <p className="hint">{s.testToolsHint}</p>
         {session.is_test ? <SessionSimulator session={session} onChanged={reload} />
           : <button type="button" className="btn sm" disabled={waBusy} onClick={() => void enableSimulator()}><FlaskConical size={14} /> {s.enableTestMode}</button>}
       </Fold>

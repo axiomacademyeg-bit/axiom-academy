@@ -293,7 +293,7 @@
 /* Drawer */
 .drawer-wrap { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.35); display: flex; justify-content: flex-end; animation: crm-fade 0.15s ease; }
 .drawer {
-  width: min(100%, 520px); height: 100%; display: flex; flex-direction: column; background: var(--panel);
+  width: min(100%, 760px); height: 100%; display: flex; flex-direction: column; background: var(--panel);
   box-shadow: -12px 0 40px rgba(0,0,0,.35); animation: crm-slide 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .crm[dir='rtl'] .drawer { animation-name: crm-slide-rtl; box-shadow: 12px 0 40px rgba(0,0,0,.35); }
@@ -787,3 +787,23 @@
 .crm .nav-group > small { padding: 0 12px 2px; color: #8F8F88; font-size: var(--fs-xs); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .crm .fold > summary svg { transition: none; } }
 .crm .requests .grow > .tag { margin-top: 6px; }
+
+/* ── Booking roadmap (session drawer) ── */
+.roadmap { padding: 18px 20px; border: 1px solid var(--line-2); border-radius: 4px; background: var(--panel); }
+.roadmap h3 { margin: 0 0 14px; font-size: var(--fs-md); }
+.roadmap ol { list-style: none; margin: 0; padding: 0; position: relative; }
+.roadmap li { position: relative; padding-inline-start: 38px; padding-bottom: 14px; }
+.roadmap li:not(:last-child)::before { content: ''; position: absolute; inset-inline-start: 12px; top: 26px; bottom: -2px; width: 2px; background: var(--line-2); }
+.roadmap li.rm-done:not(:last-child)::before { background: #C6F432; }
+.rm-dot { position: absolute; inset-inline-start: 2px; top: 2px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-2); display: grid; place-items: center; background: var(--panel); color: #1C1C1C; }
+.rm-done .rm-dot { background: #C6F432; border-color: #C6F432; }
+.rm-now .rm-dot { border-color: #C6F432; box-shadow: 0 0 0 4px #C6F43233; animation: rm-pulse 1.8s ease-in-out infinite; }
+@keyframes rm-pulse { 50% { box-shadow: 0 0 0 8px #C6F43211; } }
+.rm-head { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; cursor: pointer; padding: 2px 0; }
+.rm-head:disabled { cursor: default; }
+.rm-head b { font-weight: 600; }
+.rm-todo .rm-head b { opacity: .5; }
+.rm-head small { margin-inline-start: auto; color: var(--muted); font-size: var(--fs-xs); }
+.rm-head svg { transition: transform .15s; }
+.rm-head svg.up { transform: rotate(180deg); }
+.rm-detail { margin: 8px 0 0; padding: 10px 12px; list-style: none; background: var(--bg, #1C1C1C); border-radius: 3px; display: grid; gap: 6px; font-size: var(--fs-sm); }

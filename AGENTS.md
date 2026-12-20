@@ -305,3 +305,8 @@ Phases 1 to 3 (copy, website, Egypt backend) are live. Phase 4 (native apps) has
 - **Student → My sessions:** tabs are bigger boxes in the order Past · Requests · Upcoming; the open tab is the first one with content. A finished session (`PastSessionCard`) no longer shows the agreement/payment steps: header, "What you covered" (AI recap), three tiles (Notes from your tutor · Lecture notes · Recording as a video card), and a big lime "Ask your tutor" button. Upcoming/requests keep the old card.
 - **Migration 098** `sessions.study_summary jsonb {summary, topics}`; `summarizeSessions()` (in `transcript-scan.ts`, run each minute from `session-reminders`) writes it from the scanned Zoom transcript (academic content only, no names/contacts; empty object when nothing was taught).
 - **Admin → Overview:** Revenue KPI is hidden by default with an eye toggle (remembered in `localStorage ax_show_revenue`).
+
+### 2026-12-20 — Dashboard round 2 (admin session drawer)
+- **Roadmap** (`admin/Roadmap.tsx`) on top of every open booking: Request → Tutor chosen → Time discussion (who proposed/accepted, expandable) → Time agreed → Payment (+state, amount) → Confirmed → Session day, with the next step highlighted. Reads `session_coordination_events` (admin RLS). The drawer is wider (760 px).
+- Completed bookings get a Recording button (`WatchRecording`, admin allowed by the media worker). "Enable Test Simulator" now sits in its own collapsed "Test tools (for development only)" fold with an explanation.
+- `suggestTutors` (ai.ts) now sees each tutor's major/university and the owner-approved tutor memory and is told to pick only with real evidence (empty list if nobody clearly matches); the booking reader is told never to invent topics.
