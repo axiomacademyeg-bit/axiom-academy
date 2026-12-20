@@ -47,6 +47,9 @@
 .tutor-mini .grow { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .tutor-mini small { color: #A3A39C; }
 .tutor-mini:hover b { color: #C6F432; }
+.tutor-student-session { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid #2A2A28; }
+.tutor-student-session:first-child { border-top: 0; padding-top: 0; }
+.tutor-student-session:last-child { padding-bottom: 0; }
 
 /* Schedule week view */
 .tutor-view-switch { display: inline-flex; border: 1px solid #333331; }
@@ -95,6 +98,19 @@
 .tutor-kv div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #2A2A28; }
 .tutor-kv div:last-child { border-bottom: 0; }
 .tutor-kv span { color: #A3A39C; }
+.tutor-avail-form { display: grid; gap: 16px; }
+.tutor-avail-days { display: grid; gap: 8px; }
+.tutor-avail-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid #2A2A28; flex-wrap: wrap; }
+.tutor-avail-row.on { border-color: rgba(198, 244, 50, 0.45); background: rgba(198, 244, 50, 0.04); }
+.tutor-avail-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; min-width: 96px; }
+.tutor-avail-times { display: inline-flex; align-items: center; gap: 6px; }
+.tutor-avail-times input[type="time"] { background: #141413; color: #F2F2EC; border: 1px solid #333331; padding: 5px 8px; font: inherit; font-size: var(--fs-sm); }
+.tutor-dayoff-add { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.tutor-dayoff-add input[type="date"] { background: #141413; color: #F2F2EC; border: 1px solid #333331; padding: 6px 10px; font: inherit; font-size: var(--fs-sm); }
+.tutor-dayoff-list { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.tutor-dayoff-list li { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #333331; padding: 4px 8px; font-size: var(--fs-sm); background: rgba(255, 255, 255, 0.03); }
+.tutor-dayoff-list button { background: transparent; border: 0; color: #A3A39C; cursor: pointer; display: inline-flex; padding: 0; }
+.tutor-dayoff-list button:hover { color: #F0C062; }
 
 /* Enter */
 .tutor-enter { min-height: 100dvh; display: grid; justify-items: center; align-content: center; gap: 16px; padding: 24px; text-align: center; max-width: 440px; margin: 0 auto; }

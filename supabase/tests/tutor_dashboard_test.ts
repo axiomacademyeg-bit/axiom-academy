@@ -1,4 +1,4 @@
-import { overlaps, tutorState } from '../functions/_shared/tutor-view.ts'
+import { availabilityStatus, firstNameOnly, hasTaught, isProblemKind, overlaps, sanitizeAvailability, tutorState } from '../functions/_shared/tutor-view.ts'
 import { asksForDashboard } from '../functions/_shared/tutor-access.ts'
 import { mergeDashboardNotes, parseDashboardNotes, sanitizeUploadName, TUTOR_MAX_FILE_BYTES } from '../functions/_shared/session-notes.ts'
 import { hardFilter } from '../functions/_shared/relay.ts'
@@ -52,4 +52,27 @@ Deno.test('upload filename sanitizer strips contact details and enforces types',
   eq(sanitizeUploadName('malware.exe', clean), null, 'exe rejected')
   eq(sanitizeUploadName('noext', clean), null, 'no extension rejected')
   eq(TUTOR_MAX_FILE_BYTES, 20 * 1024 * 1024, '20 MB limit')
+})
+Deno.test('availability hints report free, busy, or not_set accurately', () => {
+  eq(availabilityStatus(null, '2026-12-21T12:00:00Z', 60), 'not_set', 'null availability')
+  // 2026-12-21 is Monday (day 1), 12:00Z = 14:00 Africa/Cairo (UTC+2)
+  const avail = sanitizeAvailability({ timezone: 'Africa/Cairo', weekly: [{ day: 1, start: '13:00', end: '18:00' }], days_off: ['2026-12-28'] })
+  if (!avail) throw new Error('valid availability rejected')
+  eq(availabilityStatus(avail, '2026-12-21T12:00:00Z', 60), 'free', 'inside Monday window')
+  eq(availabilityStatus(avail, '2026-12-21T15:30:00Z', 60), 'busy', 'runs past end of window')
+  eq(availabilityStatus(avail, '2026-12-28T12:00:00Z', 60), 'busy', 'day off overrides weekly')
+  eq(availabilityStatus(avail, '2026-12-22T12:00:00Z', 60), 'busy', 'Tuesday not set in weekly')
+  eq(sanitizeAvailability({ weekly: [{ day: 1, start: '18:00', end: '12:00' }] }), null, 'start >= end rejected')
+})
+Deno.test('taught students check, first-name filter, and problem kinds', () => {
+  eq(hasTaught({ tutor_id: 't1', status: 'completed', starts_at: ago, duration: 60 }, 't1', now), true, 'completed by tutor')
+  eq(hasTaught({ tutor_id: 't2', status: 'completed', starts_at: ago, duration: 60 }, 't1', now), false, 'another tutor')
+  eq(hasTaught({ tutor_id: 't1', status: 'requested', starts_at: soon, duration: 60 }, 't1', now), false, 'not yet taught')
+  eq(hasTaught({ tutor_id: 't1', status: 'cancelled', starts_at: ago, duration: 60 }, 't1', now), false, 'cancelled')
+  const clean = (t: string) => hardFilter(t).text
+  eq(firstNameOnly('Omar El-Sayed 01012345678', clean), 'Omar', 'surname and phone never returned')
+  eq(isProblemKind('student_absent'), true, 'student_absent')
+  eq(isProblemKind('connection'), true, 'connection')
+  eq(isProblemKind('other'), true, 'other')
+  eq(isProblemKind('delete_session'), false, 'unknown problem rejected')
 })

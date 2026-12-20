@@ -25,6 +25,8 @@ function parseRoute(path: string): { route: Route; id: string | null } {
   if (path === '/tutor/schedule') return { route: 'schedule', id: null }
   const sm = path.match(/^\/tutor\/sessions\/([0-9a-f-]{36})$/i)
   if (sm) return { route: 'session', id: sm[1] }
+  const stm = path.match(/^\/tutor\/students\/([0-9a-f-]{36})$/i)
+  if (stm) return { route: 'students', id: stm[1] }
   if (path === '/tutor/students') return { route: 'students', id: null }
   if (path === '/tutor/questions') return { route: 'questions', id: null }
   if (path === '/tutor/profile') return { route: 'profile', id: null }
@@ -158,7 +160,7 @@ function Dashboard({ path }: { path: string }) {
 
           {route !== 'questions' && (
             route === 'profile' ? <Profile />
-              : route === 'students' ? <Students />
+              : route === 'students' ? <Students studentId={id} />
                 : items === null ? (!failed && <p className="tutor-empty">{s.loading}</p>)
                   : route === 'home' ? <Home items={items} unread={unread} />
                     : route === 'schedule' ? <Schedule items={items} onDone={onDone} />

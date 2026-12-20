@@ -274,6 +274,21 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
 
   // Sends the booking to the chosen tutor(s). Approving an agreed time is a separate step (SessionAgreement).
   const [notice, setNotice] = useState<string | null>(null)
+  const [availHints, setAvailHints] = useState<Record<string, 'free' | 'busy' | 'not_set'>>({})
+  useEffect(() => {
+    if (!isRequest) return
+    let active = true
+    void supabase.functions.invoke<{ hints?: Record<string, 'free' | 'busy' | 'not_set'> }>('tutor', {
+      body: { action: 'availability_hints', at: session.starts_at, duration: session.duration },
+    }).then(({ data }) => { if (active && data?.hints) setAvailHints(data.hints) })
+    return () => { active = false }
+  }, [isRequest, session.starts_at, session.duration])
+  const availTag = (id: string) => {
+    const st = availHints[id] ?? 'not_set'
+    if (st === 'free') return lang === 'ar' ? ' · متاح' : ' · Free'
+    if (st === 'busy') return lang === 'ar' ? ' · مشغول' : ' · Busy'
+    return lang === 'ar' ? ' · غير محدد' : ' · Not set'
+  }
   const confirm = async () => {
     setWaBusy(true); setNotice(null)
     const { data: res, error } = await supabase.functions.invoke<{ ok: boolean; tutor_notification?: { ok: boolean; error?: string } }>('zoom-confirm', {
@@ -373,7 +388,7 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
           {!raceMode && (
             <select value={f.tutor_id} onChange={(e) => { setF({ ...f, tutor_id: e.target.value }); setSent(false) }} aria-label={s.tutor}>
               <option value="">{s.tutor} —</option>
-              {tutors.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}{p.phone ? '' : ' ⚠'}</option>)}
+              {tutors.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}{p.phone ? '' : ' ⚠'}{availTag(p.id)}</option>)}
             </select>
           )}
           {raceMode && (
@@ -383,7 +398,7 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
                 return (
                   <button key={p.id} type="button" className={`btn sm ${on ? 'primary' : ''}`} aria-pressed={on}
                     onClick={() => setRaceTutorIds((prev) => on ? prev.filter((x) => x !== p.id) : prev.length < 3 ? [...prev, p.id] : prev)}>
-                    {p.full_name || p.email}
+                    {p.full_name || p.email}{availTag(p.id)}
                   </button>
                 )
               })}

@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, Upload } from 'lucide-react'
+import { ArrowLeft, Flag, Upload } from 'lucide-react'
 import { Link } from '../../lib/router'
 import SessionItem from './SessionItem'
 import { call, parseNotes, TUTOR_ACCEPT, uploadTutorFile, useT, type Item, type Notice } from './api'
@@ -34,7 +34,24 @@ function SessionDetail({ item, onDone }: { item: Item; onDone: (n: Notice) => Pr
   const [next, setNext] = useState(parsed.next)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [problemOpen, setProblemOpen] = useState(false)
+  const [problemKind, setProblemKind] = useState<'student_absent' | 'connection' | 'other'>('student_absent')
+  const [problemDetails, setProblemDetails] = useState('')
+  const [problemBusy, setProblemBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+
+  const reportProblem = async (e: FormEvent) => {
+    e.preventDefault()
+    setProblemBusy(true)
+    const { error } = await call({ action: 'report_problem', session_id: item.id, kind: problemKind, details: problemDetails })
+    setProblemBusy(false)
+    if (!error) {
+      setProblemOpen(false)
+      setProblemDetails('')
+    }
+    const known = s.err as Record<string, string>
+    await onDone(error ? { ok: false, text: known[error] ?? s.err.generic } : { ok: true, text: s.problemSent })
+  }
 
   const saveNotes = async (e: FormEvent) => {
     e.preventDefault()
@@ -109,6 +126,43 @@ function SessionDetail({ item, onDone }: { item: Item; onDone: (n: Notice) => Pr
             <button className="btn primary" disabled={saving}>{saving ? s.notesSaving : s.notesSave}</button>
           </div>
         </form>
+      </section>
+
+      <section className="tutor-card" style={{ marginTop: 18 }}>
+        <div className="tutor-card-head">
+          <h2>{s.problemTitle}</h2>
+          {!problemOpen && (
+            <button type="button" className="btn sm" onClick={() => setProblemOpen(true)}>
+              <Flag size={14} aria-hidden /> {s.problemBtn}
+            </button>
+          )}
+        </div>
+        <p className="hint">{s.problemHint}</p>
+        {problemOpen && (
+          <form className="tutor-form" onSubmit={reportProblem}>
+            <div className="tutor-actions">
+              {(['student_absent', 'connection', 'other'] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`btn sm${problemKind === k ? ' primary' : ''}`}
+                  aria-pressed={problemKind === k}
+                  onClick={() => setProblemKind(k)}
+                >
+                  {s.problemKinds[k]}
+                </button>
+              ))}
+            </div>
+            <label className="f">
+              <span>{s.problemDetails}</span>
+              <textarea rows={2} dir="auto" maxLength={300} value={problemDetails} onChange={(e) => setProblemDetails(e.target.value)} />
+            </label>
+            <div className="tutor-actions">
+              <button className="btn primary" disabled={problemBusy}>{problemBusy ? s.problemSending : s.problemSend}</button>
+              <button type="button" className="ink-link" onClick={() => setProblemOpen(false)}>{s.back}</button>
+            </div>
+          </form>
+        )}
       </section>
     </div>
   )

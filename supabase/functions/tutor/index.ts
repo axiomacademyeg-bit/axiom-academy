@@ -8,6 +8,10 @@
 //   save_notes     → save structured post-session notes into sessions.notes (preserves WhatsApp notes)
 //   upload_start   → open a Google Drive resumable upload (PDF, images, Office; 20 MB) for a session
 //   upload_finish  → verify and record a tutor upload with from_tutor = true ("From Axiom")
+//   get_availability / save_availability → tutor's own weekly free hours & days off
+//   availability_hints → admin only: free / busy / not_set hint per tutor for a slot
+//   students       → students this tutor has actually taught (first name only, sessions, notes, files, chat link)
+//   report_problem → alert admin about a session problem (student absent, connection, other); changes no session
 //   link           → admin only: a fresh sign-in link for a tutor
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { claimTutorSlot, coordinationMaintenance } from '../_shared/session-coordination.ts'
@@ -15,7 +19,7 @@ import { hardFilter, notifyAdmin } from '../_shared/relay.ts'
 import { hasAdminApproval } from '../_shared/session-approval.ts'
 import { tutorJoinUrl } from '../_shared/zoom-links.ts'
 import { redeemTutorLink, tutorLink } from '../_shared/tutor-access.ts'
-import { overlaps, tutorState } from '../_shared/tutor-view.ts'
+import { availabilityStatus, firstNameOnly, hasTaught, isProblemKind, overlaps, sanitizeAvailability, tutorState, type AvailabilityHint } from '../_shared/tutor-view.ts'
 import { mergeDashboardNotes, sanitizeUploadName, TUTOR_MAX_FILE_BYTES } from '../_shared/session-notes.ts'
 
 const CORS = {
@@ -63,6 +67,64 @@ async function materials(db: SupabaseClient, sessions: Row[]) {
     for (const f of rest) if (!all.has(f.id)) all.set(f.id, { ...f, attached: false })
     return [s.id, [...all.values()]]
   }))
+}
+
+async function listStudents(db: SupabaseClient, me: string) {
+  const { data: rows, error } = await db.from('sessions').select('*').eq('tutor_id', me).eq('is_test', false).order('starts_at', { ascending: false }).limit(500)
+  if (error) throw new Error(error.message)
+  const now = Date.now()
+  const taught = ((rows ?? []) as Row[]).filter((s) => hasTaught(s, me, now))
+  if (!taught.length) return []
+  const studentIds = [...new Set(taught.map((s) => s.student_id))]
+  const subjectIds = [...new Set(taught.map((s) => s.subject_id).filter(Boolean))]
+  const [profiles, subjects, threads, files] = await Promise.all([
+    db.from('profiles').select('id, full_name').in('id', studentIds),
+    subjectIds.length ? db.from('subjects').select('id, title, course_code').in('id', subjectIds) : Promise.resolve({ data: [] }),
+    db.from('support_threads').select('id, student_id').eq('tutor_id', me).in('student_id', studentIds),
+    materials(db, taught),
+  ])
+  const subMap = new Map(((subjects.data ?? []) as Row[]).map((x) => [x.id, x]))
+  const nameMap = new Map(((profiles.data ?? []) as Row[]).map((p) => [p.id, firstNameOnly(p.full_name, clean)]))
+  const threadMap = new Map(((threads.data ?? []) as Row[]).map((t) => [t.student_id, t.id as string]))
+
+  return studentIds.map((sid) => {
+    const mine = taught.filter((s) => s.student_id === sid)
+    const subs = new Map<string, { id: string; title: string; course_code: string | null }>()
+    for (const s of mine) {
+      if (s.subject_id && subMap.has(s.subject_id)) {
+        const sub = subMap.get(s.subject_id)!
+        subs.set(sub.id, { id: sub.id, title: clean(sub.title) || '—', course_code: sub.course_code ?? null })
+      }
+    }
+    return {
+      id: sid,
+      name: nameMap.get(sid) ?? 'Student',
+      subjects: [...subs.values()],
+      session_count: mine.length,
+      last_at: mine[0]?.starts_at ?? null,
+      chat_thread_id: threadMap.get(sid) ?? null,
+      sessions: mine.map((s) => ({
+        id: s.id,
+        code: s.ref ? `S-${s.ref}` : null,
+        subject: s.subject_id ? (clean(subMap.get(s.subject_id)?.title) || null) : null,
+        at: s.starts_at,
+        duration: s.duration,
+        notes: clean(s.notes) || null,
+        files: (files.get(s.id) ?? []).map((f) => ({ id: f.id, name: clean(f.original_name) || 'Material', size: f.size, attached: f.attached, from_tutor: Boolean(f.from_tutor) })),
+      })),
+    }
+  }).sort((a, b) => Date.parse(b.last_at ?? '') - Date.parse(a.last_at ?? ''))
+}
+
+async function reportProblem(db: SupabaseClient, me: string, tutorName: string | null | undefined, body: Row) {
+  const session = (await mySessions(db, me)).find((x) => x.id === body.session_id && x.tutor_id === me)
+  if (!session) return json({ error: 'not_found' }, 404)
+  if (!isProblemKind(body.kind)) return json({ error: 'invalid_problem' }, 400)
+  const details = String(body.details ?? '').trim().slice(0, 300)
+  const label = body.kind === 'student_absent' ? 'الطالب محضرش' : body.kind === 'connection' ? 'مشكلة اتصال' : 'مشكلة تانية'
+  const extra = details ? `\n"${details}"` : ''
+  await notifyAdmin(db, `⚠️ *S-${session.ref}* · ${tutorName ?? 'المدرّس'} بلّغ عن مشكلة في الحصة (${label})${extra}\nالحصة ما اتغيرتش تلقائي:\nhttps://axiomacademyeg.com/admin/sessions?open=${session.id}`)
+  return json({ ok: true })
 }
 
 async function list(db: SupabaseClient, me: string) {
@@ -262,8 +324,36 @@ Deno.serve(async (req) => {
       const { data: t } = UUID.test(String(body.tutor_id)) ? await db.from('profiles').select('id').eq('id', body.tutor_id).eq('role', 'tutor').maybeSingle() : { data: null }
       return t ? json({ url: await tutorLink(db, t.id) }) : json({ error: 'not_found' }, 404)
     }
+    if (body.action === 'availability_hints') {
+      if (me?.role !== 'admin') return json({ error: 'forbidden' }, 403)
+      const at = String(body.at ?? '')
+      const duration = Number(body.duration) || 60
+      const { data: rows } = await db.from('tutor_availability').select('tutor_id, timezone, weekly, days_off')
+      const hints: Record<string, AvailabilityHint> = {}
+      for (const r of rows ?? []) hints[r.tutor_id] = availabilityStatus(r, at, duration)
+      return json({ hints })
+    }
     if (me?.role !== 'tutor') return json({ error: 'forbidden' }, 403)
     if (body.action === 'list') return json({ sessions: await list(db, user.id) })
+    if (body.action === 'students') return json({ students: await listStudents(db, user.id) })
+    if (body.action === 'report_problem') return await reportProblem(db, user.id, me.full_name, body)
+    if (body.action === 'get_availability') {
+      const { data } = await db.from('tutor_availability').select('timezone, weekly, days_off').eq('tutor_id', user.id).maybeSingle()
+      return json({ availability: data ?? { timezone: 'Africa/Cairo', weekly: [], days_off: [] } })
+    }
+    if (body.action === 'save_availability') {
+      const cleanAvail = sanitizeAvailability(body)
+      if (!cleanAvail) return json({ error: 'invalid_availability' }, 400)
+      const { error } = await db.from('tutor_availability').upsert({
+        tutor_id: user.id,
+        timezone: cleanAvail.timezone,
+        weekly: cleanAvail.weekly,
+        days_off: cleanAvail.days_off,
+        updated_at: new Date().toISOString(),
+      })
+      if (error) return json({ error: 'save_failed' }, 500)
+      return json({ ok: true, availability: cleanAvail })
+    }
     if (body.session_id && !UUID.test(String(body.session_id))) return json({ error: 'not_found' }, 404)
     if (body.action === 'file') return await file(db, user.id, body.session_id, body.file_id)
     if (body.action === 'respond') return await respond(db, user.id, body)

@@ -1,5 +1,5 @@
 # Full tutor dashboard: build plan
-_Written 2026-12-20. Status: phases 1–2 live (2026-12-20); building phases 3–4. Update the status here as phases ship._
+_Written 2026-12-20. Status: phases 1–4 live (2026-12-20); phases 5–6 waiting for owner answers. Update the status here as phases ship._
 
 Goal: a tutor runs all their work with the academy from `/tutor`, without needing WhatsApp except for alerts.
 
