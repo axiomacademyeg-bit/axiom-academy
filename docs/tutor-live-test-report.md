@@ -70,3 +70,19 @@ All responses from `POST /functions/v1/tutor` were inspected directly in the lab
 - **File:** `src/portal/tutor/tutor.css` / `src/portal/axiom.css`
 - **What happens:** On 390px Arabic (`a3-tutor-ar-phone-schedule-list.png`), the `حصصي` heading is slightly clipped at the bottom/top due to tight line-height, and `.tag-tutor` uses dark text on a dark chip background (low contrast in both EN and AR).
 - **Suggested fix:** Give `.tutor .page-head h1` `line-height: 1.4` for Arabic, and set explicit light/lime text + readable border on `.crm.tutor .tag-tutor`.
+
+## Re-test results after fixes (2026-12-20)
+
+Fixed items #1–#4 (`src/portal/tutor/Students.tsx`, `supabase/functions/_shared/session-notes.ts`, `supabase/functions/tutor/index.ts`, `src/portal/tutor/SessionItem.tsx`, `src/portal/tutor/SessionPage.tsx`, `supabase/tests/lab/gw.ts`, plus Deno test in `supabase/tests/tutor_dashboard_test.ts`):
+
+| Check | Result | Evidence |
+|---|---|---|
+| `/tutor/students/<id>` hides `[Dashboard]` via `showNotes()` | **PASS** (`hasDashboardMarker = false`) | `retest-student-detail-en.png` |
+| WhatsApp note `[2026-12-17 18:00]` kept intact while phone/email/link filtered | **PASS** (`hasTimestamp = true`, `hasRemovedCorrupt = false`, `tutor_dashboard` 9/9) | `retest-session-en.png`, `retest-student-detail-en.png` |
+| Single `Materials (n)` heading on `/tutor/sessions/<id>` | **PASS** (`materialsHeadingCount = 1`, Upload button inline) | `retest-session-en.png` |
+| Profile UI save & reload overnight `22:00–02:00` + day off `2026-12-25` (EN & AR) | **PASS** (`Availability saved.`, persisted after full reload) | `retest-profile-en.png`, `retest-profile-ar.png` |
+| Student `/dashboard/materials` → `From Axiom 1` shows `tutor-test.pdf` | **PASS** (`hasTab = true`, `hasPdf = true`) | `retest-student-from-axiom.png` |
+| Admin `2 × 404` to `session-coordination` | **PASS / Lab-only** (0 failed requests on `retest.ts` with coordinated request `a0000000-…-0001`) | `retest_result.json` |
+| Admin 8 "unlabelled" buttons | **PASS / False positive** (all buttons were inside closed `<Fold>` sections where `innerText` returns empty; their text labels are `Confirm this time`, `Requested`, `Completed`, `Ended – needs review`, `Cancelled`, `No-show`, `Delete`, `Save`) | `retest_result.json` |
+| Build, lint, Deno, SQL RLS, brand-guard | **PASS** (`brand-guard: clean`, `tsc -b` + `vite build`, ESLint clean, `tutor_dashboard` 9/9, `rls ok`) | CLI output |
+

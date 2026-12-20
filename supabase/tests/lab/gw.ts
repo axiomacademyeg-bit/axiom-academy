@@ -42,12 +42,13 @@ async function rest(req: Request, u: URL, service: boolean, uid: string | null) 
       r = await cl.query(`select ${cols} from ${id(table)}${where}${ord ? ' order by ' + ord : ''}${u.searchParams.get('limit') ? ' limit ' + Number(u.searchParams.get('limit')) : ''}`, v)
     } else {
       const ret = prefer.includes('return=representation') ? ` returning ${cols}` : ''
-      const val = (x: unknown) => Array.isArray(x) && x.every((y) => typeof y === 'string') ? x : x && typeof x === 'object' ? JSON.stringify(x) : x
+      const jsonCols = new Set((await cl.query(`select column_name from information_schema.columns where table_schema='public' and table_name=$1 and data_type in ('json','jsonb')`, [table])).rows.map((x: any) => x.column_name))
+      const val = (x: unknown, col?: string) => (col && jsonCols.has(col) && x !== null && typeof x === 'object') ? JSON.stringify(x) : Array.isArray(x) && x.every((y) => typeof y === 'string') ? x : x && typeof x === 'object' ? JSON.stringify(x) : x
       if (req.method === 'DELETE') r = await cl.query(`delete from ${id(table)}${where}${ret}`, v)
-      else if (req.method === 'PATCH') { const b = await req.json(); const set = Object.keys(b).map((k) => { v.push(val(b[k])); return `${id(k)}=$${v.length}` }).join(','); r = await cl.query(`update ${id(table)} set ${set}${where}${ret}`, v) }
+      else if (req.method === 'PATCH') { const b = await req.json(); const set = Object.keys(b).map((k) => { v.push(val(b[k], k)); return `${id(k)}=$${v.length}` }).join(','); r = await cl.query(`update ${id(table)} set ${set}${where}${ret}`, v) }
       else {
         const b = [(await req.json())].flat(); const ks = [...new Set(b.flatMap((x: any) => Object.keys(x)))] as string[]; const vv: unknown[] = []
-        const rows = b.map((x: any) => '(' + ks.map((k) => { if (!(k in x)) return 'default'; vv.push(val(x[k])); return '$' + vv.length }).join(',') + ')').join(',')
+        const rows = b.map((x: any) => '(' + ks.map((k) => { if (!(k in x)) return 'default'; vv.push(val(x[k], k)); return '$' + vv.length }).join(',') + ')').join(',')
         let oc = ''
         if (prefer.includes('resolution=')) {
           let keys = u.searchParams.get('on_conflict')?.split(',')

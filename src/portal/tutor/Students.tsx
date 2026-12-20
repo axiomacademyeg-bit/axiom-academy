@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, ChevronRight, MessageSquare, Paperclip } from 'lucide-react'
 import { downloadTutorFile } from '../../lib/supabase'
 import { Link } from '../../lib/router'
+import { showNotes } from '../notes'
 import { call, useT, type Material } from './api'
 
 type StudentSession = {
@@ -95,7 +96,7 @@ export default function Students({ studentId }: { studentId?: string | null }) {
                   </Link>
                   <small className="hint">{fmtDate(x.at)} · {x.duration} {s.min}</small>
                 </div>
-                {x.notes && <p dir="auto" className="tutor-text">{x.notes}</p>}
+                {showNotes(x.notes) && <p dir="auto" className="tutor-text">{showNotes(x.notes)}</p>}
                 {x.files.length > 0 && (
                   <ul className="paper-tags">
                     {x.files.map((f) => (

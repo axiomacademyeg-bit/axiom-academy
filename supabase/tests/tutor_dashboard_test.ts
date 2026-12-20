@@ -1,6 +1,6 @@
 import { availabilityStatus, firstNameOnly, hasTaught, isProblemKind, overlaps, sanitizeAvailability, tutorState } from '../functions/_shared/tutor-view.ts'
 import { asksForDashboard } from '../functions/_shared/tutor-access.ts'
-import { mergeDashboardNotes, parseDashboardNotes, sanitizeUploadName, TUTOR_MAX_FILE_BYTES } from '../functions/_shared/session-notes.ts'
+import { cleanNotesText, mergeDashboardNotes, parseDashboardNotes, sanitizeUploadName, TUTOR_MAX_FILE_BYTES } from '../functions/_shared/session-notes.ts'
 import { hardFilter } from '../functions/_shared/relay.ts'
 const eq = (a: unknown, b: unknown, m: string) => { if (a !== b) throw new Error(`${m}: ${a} != ${b}`) }
 const now = Date.now(), soon = new Date(now + 86400000).toISOString(), ago = new Date(now - 86400000).toISOString()
@@ -75,6 +75,19 @@ Deno.test('taught students check, first-name filter, and problem kinds', () => {
   eq(isProblemKind('connection'), true, 'connection')
   eq(isProblemKind('other'), true, 'other')
   eq(isProblemKind('delete_session'), false, 'unknown problem rejected')
+})
+Deno.test('cleanNotesText keeps leading WhatsApp timestamps while filtering contact details', () => {
+  const clean = (t: string) => hardFilter(t).text
+  const kept = cleanNotesText('[2026-12-17 18:00] Covered Chapter 1 on WhatsApp', clean)
+  eq(kept, '[2026-12-17 18:00] Covered Chapter 1 on WhatsApp', 'leading timestamp preserved')
+  const filtered = cleanNotesText('[2026-12-17 18:00] Call 01012345678 or test@example.com https://t.me/group', clean)
+  if (!filtered.startsWith('[2026-12-17 18:00] ')) throw new Error(`timestamp corrupted: ${filtered}`)
+  if (filtered.includes('01012345678')) throw new Error(`phone leaked: ${filtered}`)
+  if (filtered.includes('test@example.com')) throw new Error(`email leaked: ${filtered}`)
+  if (filtered.includes('t.me/group')) throw new Error(`link leaked: ${filtered}`)
+  const both = cleanNotesText('[2026-12-17 18:00] Great session\n\n[Dashboard]\nCovered: Integrals 01012345678', clean)
+  if (!both.includes('[2026-12-17 18:00] Great session')) throw new Error(`WA block lost: ${both}`)
+  if (both.includes('01012345678')) throw new Error(`phone leaked in dashboard block: ${both}`)
 })
 
 Deno.test('overnight availability slots are accepted and cover after-midnight starts', () => {

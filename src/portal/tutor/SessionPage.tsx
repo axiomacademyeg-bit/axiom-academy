@@ -77,11 +77,12 @@ function SessionDetail({ item, onDone }: { item: Item; onDone: (n: Notice) => Pr
       <Link href="/tutor/schedule" className="tutor-back">
         <ArrowLeft size={16} className="flip" aria-hidden /> {s.backToSchedule}
       </Link>
-      <SessionItem key={`${item.id}:${item.revision}:${item.state}`} item={item} standalone onDone={onDone} />
-
-      <section className="tutor-card" style={{ marginTop: 18 }}>
-        <div className="tutor-card-head">
-          <h2>{s.materials} ({item.files.length})</h2>
+      <SessionItem
+        key={`${item.id}:${item.revision}:${item.state}`}
+        item={item}
+        standalone
+        materialsHint={s.uploadHint}
+        materialsAction={
           <div>
             <input
               ref={fileRef}
@@ -94,9 +95,9 @@ function SessionDetail({ item, onDone }: { item: Item; onDone: (n: Notice) => Pr
               <Upload size={14} aria-hidden /> {uploading ? s.uploading : s.uploadBtn}
             </button>
           </div>
-        </div>
-        <p className="hint">{s.uploadHint}</p>
-      </section>
+        }
+        onDone={onDone}
+      />
 
       <section className="tutor-card" style={{ marginTop: 18 }}>
         <div className="tutor-card-head">

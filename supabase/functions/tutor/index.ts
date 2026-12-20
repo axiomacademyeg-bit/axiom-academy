@@ -20,7 +20,7 @@ import { hasAdminApproval } from '../_shared/session-approval.ts'
 import { tutorJoinUrl } from '../_shared/zoom-links.ts'
 import { redeemTutorLink, tutorLink } from '../_shared/tutor-access.ts'
 import { availabilityStatus, firstNameOnly, hasTaught, isProblemKind, overlaps, sanitizeAvailability, tutorState, type AvailabilityHint } from '../_shared/tutor-view.ts'
-import { mergeDashboardNotes, sanitizeUploadName, TUTOR_MAX_FILE_BYTES } from '../_shared/session-notes.ts'
+import { cleanNotesText, mergeDashboardNotes, sanitizeUploadName, TUTOR_MAX_FILE_BYTES } from '../_shared/session-notes.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -109,7 +109,7 @@ async function listStudents(db: SupabaseClient, me: string) {
         subject: s.subject_id ? (clean(subMap.get(s.subject_id)?.title) || null) : null,
         at: s.starts_at,
         duration: s.duration,
-        notes: clean(s.notes) || null,
+        notes: cleanNotesText(s.notes, clean) || null,
         files: (files.get(s.id) ?? []).map((f) => ({ id: f.id, name: clean(f.original_name) || 'Material', size: f.size, attached: f.attached, from_tutor: Boolean(f.from_tutor) })),
       })),
     }
@@ -156,7 +156,7 @@ async function list(db: SupabaseClient, me: string) {
       by_student: last?.kind === 'propose' && last.actor === s.student_id,
       can_suggest: c?.tutor_id === me,
       join_url: live ? tutorJoinUrl(s) : null,
-      notes: state === 'past' || state === 'confirmed' ? (clean(s.notes) || null) : null,
+      notes: state === 'past' || state === 'confirmed' ? (cleanNotesText(s.notes, clean) || null) : null,
       has_notes: Boolean(String(s.notes ?? '').trim()),
       files: (files.get(s.id) ?? []).map((f) => ({ id: f.id, name: clean(f.original_name) || 'Material', size: f.size, attached: f.attached, from_tutor: Boolean(f.from_tutor) })),
     }
@@ -202,7 +202,7 @@ async function saveNotes(db: SupabaseClient, me: string, body: Row) {
   if (merged && !session.notes_received_at) update.notes_received_at = new Date().toISOString()
   const { error } = await db.from('sessions').update(update).eq('id', session.id).eq('tutor_id', me)
   if (error) return json({ error: 'save_failed' }, 500)
-  return json({ ok: true, notes: merged ? clean(merged) : null, has_notes: Boolean(merged) })
+  return json({ ok: true, notes: merged ? cleanNotesText(merged, clean) : null, has_notes: Boolean(merged) })
 }
 
 async function uploadStart(db: SupabaseClient, me: string, body: Row, origin: string | null) {

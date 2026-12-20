@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CalendarClock, Check, Clock, Paperclip, Video } from 'lucide-react'
 import { downloadTutorFile } from '../../lib/supabase'
 import { Link } from '../../lib/router'
@@ -8,10 +8,12 @@ import { call, localDay, pad, useT, type Item, type Notice } from './api'
 type Props = {
   item: Item
   standalone?: boolean
+  materialsAction?: ReactNode
+  materialsHint?: string
   onDone: (n: Notice) => Promise<void>
 }
 
-export default function SessionItem({ item: x, standalone = false, onDone }: Props) {
+export default function SessionItem({ item: x, standalone = false, materialsAction, materialsHint, onDone }: Props) {
   const { s, locale } = useT()
   const start = new Date(x.at), end = new Date(start.getTime() + x.duration * 60000)
   const [mode, setMode] = useState<'idle' | 'suggest' | 'decline' | 'change'>(x.state === 'suggest' ? 'suggest' : 'idle')
@@ -78,7 +80,11 @@ export default function SessionItem({ item: x, standalone = false, onDone }: Pro
         {x.note && <div className="tutor-section"><h3>{s.asks}</h3><p dir="auto" className="tutor-text">{x.note}</p></div>}
         {(!['past', 'cancelled', 'expired'].includes(x.state) || standalone) && (
           <div className="tutor-section">
-            <h3>{s.materials} ({x.files.length})</h3>
+            <div className="tutor-card-head">
+              <h3>{s.materials} ({x.files.length})</h3>
+              {materialsAction}
+            </div>
+            {materialsHint && <p className="hint">{materialsHint}</p>}
             {x.files.length === 0 ? <p className="hint">{s.noMaterials}</p> : (
               <ul className="paper-tags">
                 {files.map((f) => (

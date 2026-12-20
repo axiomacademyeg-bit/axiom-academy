@@ -44,6 +44,22 @@ export function mergeDashboardNotes(existing: string | null | undefined, entry: 
 }
 
 export const TUTOR_MAX_FILE_BYTES = 20 * 1024 * 1024
+
+/** Run a contact-detail filter on session notes while keeping leading [YYYY-MM-DD HH:MM] WhatsApp timestamps intact. */
+export function cleanNotesText(raw: string | null | undefined, filterFn: (t: string) => string): string {
+  return String(raw ?? '')
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter(Boolean)
+    .map((block) => {
+      const m = block.match(/^(\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}\]\s*)([\s\S]*)$/)
+      if (!m) return filterFn(block).trim()
+      const body = filterFn(m[2]).trim()
+      return body ? `${m[1]}${body}` : m[1].trim()
+    })
+    .filter(Boolean)
+    .join('\n\n')
+}
 export const TUTOR_UPLOAD_TYPES: Record<string, string> = {
   pdf: 'application/pdf',
   doc: 'application/msword',
