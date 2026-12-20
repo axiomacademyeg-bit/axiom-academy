@@ -1,13 +1,15 @@
-import SessionCoordination from '../SessionCoordination'
+import SessionAgreement, { Fold } from './SessionAgreement'
+import { agreementOf, liveThread } from './agreement'
+import { usePoll } from '../support/api'
 import SessionJourney from '../SessionJourney'
 import SessionSimulator from './SessionSimulator'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Download, FileText, FlaskConical, List, MessageCircle, Plus, RefreshCw, ShieldAlert, Video } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Download, FileText, FlaskConical, List, MessageCircle, Plus, RefreshCw, Send, Video } from 'lucide-react'
 import { supabase, filesOfSession, downloadMaterial } from '../../lib/supabase'
 import type { Session, SessionStatus } from '../../lib/database.types'
 import { DAY, toLocalInput, useCrm, useS } from './data'
 import { deviceTimeZone, fmtIn, zoneCity } from '../../lib/time'
-import { openLater, studentMessage, waLink } from '../../lib/whatsapp'
+import { studentMessage, waLink } from '../../lib/whatsapp'
 import { Drawer, Empty, Field, PageHeader, Pill } from './ui'
 
 const STATUSES: SessionStatus[] = ['requested', 'scheduled', 'completed', 'needs_review', 'cancelled', 'no_show']
@@ -21,7 +23,21 @@ function startOfWeek(t: number) {
 
 export default function Sessions() {
   const { s, lang, fmtDate } = useS()
-  const { data, nameOf } = useCrm()
+  const { data, nameOf, reload } = useCrm()
+  // Answers arrive from phones: look every 20 s and refresh the page only when a session changed.
+  const seen = useRef('')
+  const watch = useCallback(async () => {
+    const [a, b] = await Promise.all([
+      supabase.from('sessions').select('updated_at').order('updated_at', { ascending: false }).limit(1),
+      supabase.from('session_coordination').select('updated_at').order('updated_at', { ascending: false }).limit(1),
+    ])
+    if (a.error || b.error) return
+    const last = (rows: unknown) => (rows as { updated_at: string }[] | null)?.[0]?.updated_at ?? ''
+    const mark = `${last(a.data)}|${last(b.data)}`
+    if (seen.current && seen.current !== mark) await reload()
+    seen.current = mark
+  }, [reload])
+  usePoll(watch, 20000)
   const locale = lang === 'ar' ? 'ar' : 'en-GB'
   const [now] = useState(() => Date.now())
   const [weekStart, setWeekStart] = useState(() => startOfWeek(Date.now()))
@@ -30,16 +46,23 @@ export default function Sessions() {
   const [booking, setBooking] = useState<string | null>(null) // prefilled datetime-local
 
   const days = Array.from({ length: 7 }, (_, i) => weekStart + i * DAY)
+  // A request sits at the time being agreed, not the one first asked for.
+  const slots = useMemo(() => data.sessions.map((x) => ({ ...x, starts_at: liveThread(x, data.agreements)?.proposed_at ?? x.starts_at })).sort((x, y) => x.starts_at.localeCompare(y.starts_at)), [data.sessions, data.agreements])
   const inWeek = useMemo(
-    () => data.sessions.filter((x) => { const t = new Date(x.starts_at).getTime(); return t >= weekStart && t < weekStart + 7 * DAY }),
-    [data.sessions, weekStart],
+    () => slots.filter((x) => { const t = new Date(x.starts_at).getTime(); return t >= weekStart && t < weekStart + 7 * DAY }),
+    [slots, weekStart],
   )
-  const upcoming = data.sessions.filter((x) => new Date(x.starts_at).getTime() >= now - DAY)
+  const upcoming = slots.filter((x) => new Date(x.starts_at).getTime() >= now - DAY)
   const subjectOf = (id: string | null) => data.subjects.find((x) => x.id === id)?.title ?? '—'
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   const today = startOfDay(now)
   const open = data.sessions.find((x) => x.id === openId) ?? null
-  const requests = data.sessions.filter((x) => x.status === 'requested' && new Date(x.starts_at).getTime() > now)
+  const timeOf = (x: Session) => liveThread(x, data.agreements)?.proposed_at ?? x.starts_at
+  const stageOf = (x: Session) => { const c = liveThread(x, data.agreements); return c ? agreementOf(x, c, now).stage : 'new' }
+  const ORDER = ['ready', 'blocked', 'expired', 'new', 'applying', 'tutor', 'student']
+  const requests = data.sessions
+    .filter((x) => (x.status === 'requested' || liveThread(x, data.agreements)) && new Date(timeOf(x)).getTime() > now - (stageOf(x) === 'blocked' ? DAY : 0))
+    .sort((x, y) => ORDER.indexOf(stageOf(x)) - ORDER.indexOf(stageOf(y)) || timeOf(x).localeCompare(timeOf(y)))
 
   const rangeLabel = `${new Date(weekStart).toLocaleDateString(locale, { day: 'numeric', month: 'short' })} – ${new Date(weekStart + 6 * DAY).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })}`
 
@@ -52,20 +75,23 @@ export default function Sessions() {
         <section className="panel flush requests">
           <header><h2>{s.requestsTitle} <span className="count">{requests.length}</span></h2></header>
           <ul className="rows tasks">
-            {requests.map((x) => (
-              <li key={x.id} onClick={() => setOpenId(x.id)} className="clickable">
-                <div className="date-chip amber-chip">
-                  <b>{new Date(x.starts_at).toLocaleDateString(locale, { day: 'numeric' })}</b>
-                  <small>{new Date(x.starts_at).toLocaleDateString(locale, { month: 'short' })}</small>
-                </div>
-                <div className="grow">
-                  <b>{x.ref && <small className="muted">S-{x.ref} · </small>}<bdi>{nameOf(x.student_id)}</bdi> · <bdi>{subjectOf(x.subject_id)}</bdi></b>
-                  <small>{fmtDate(x.starts_at)} · {x.duration}′{x.student_timezone && x.student_timezone !== deviceTimeZone() && <> · <b className="their-time">{zoneCity(x.student_timezone)} {fmtIn(x.starts_at, x.student_timezone, locale, false)}</b></>}{x.request_note && <> · <span dir="auto">{x.request_note.slice(0, 80)}</span></>}</small>
-                </div>
-                <span className="tag">{filesOfSession(data.files, data.links, x.id).length} 📎</span>
-                <button className="btn sm primary" onClick={(e) => { e.stopPropagation(); setOpenId(x.id) }}>{s.confirmReq}</button>
-              </li>
-            ))}
+            {requests.map((x) => {
+              const at = timeOf(x), stage = stageOf(x)
+              return (
+                <li key={x.id} onClick={() => setOpenId(x.id)} className="clickable">
+                  <div className="date-chip amber-chip">
+                    <b>{new Date(at).toLocaleDateString(locale, { day: 'numeric' })}</b>
+                    <small>{new Date(at).toLocaleDateString(locale, { month: 'short' })}</small>
+                  </div>
+                  <div className="grow">
+                    <b><bdi>{nameOf(x.student_id)}</bdi> · <bdi>{subjectOf(x.subject_id)}</bdi></b>
+                    <small>{fmtDate(at)} · {x.duration}′{x.student_timezone && x.student_timezone !== deviceTimeZone() && <> · <b className="their-time">{zoneCity(x.student_timezone)} {fmtIn(at, x.student_timezone, locale, false)}</b></>}</small>
+                    <span className={`tag stage-${stage}`}>{s.stages[stage]}</span>
+                  </div>
+                  <button className={`btn sm ${['ready', 'blocked', 'expired', 'new'].includes(stage) ? 'primary' : ''}`} onClick={(e) => { e.stopPropagation(); setOpenId(x.id) }}>{stage === 'ready' ? s.reviewApprove : s.openSession}</button>
+                </li>
+              )
+            })}
           </ul>
         </section>
       )}
@@ -193,7 +219,7 @@ function BookSession({ at, onClose }: { at: string; onClose: () => void }) {
 }
 
 function EditSession({ session, onClose }: { session: Session; onClose: () => void }) {
-  const { s, status, fmtDate, lang } = useS()
+  const { s, status, lang } = useS()
   const { data, run, nameOf, reload } = useCrm()
   const [sent, setSent] = useState(false)
   const [waBusy, setWaBusy] = useState(false)
@@ -209,10 +235,17 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
   const tutors = data.profiles.filter((p) => p.role === 'tutor' || p.role === 'admin')
   const files = filesOfSession(data.files, data.links, session.id)
   const isRequest = session.status === 'requested'
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(id) }, [])
+  const thread = liveThread(session, data.agreements)
+  const shownAt = thread?.proposed_at ?? session.starts_at
+  const needsTutor = !thread || session.lifecycle_state === 'OFFER_EXPIRED'
+  const [payOpen, setPayOpen] = useState(() => ['link_sent', 'proof_submitted', 'rejected'].includes(session.payment_state ?? 'none'))
 
   const student = data.profiles.find((p) => p.id === session.student_id)
   const tutor = data.profiles.find((p) => p.id === f.tutor_id)
   const subject = data.subjects.find((x) => x.id === session.subject_id)
+  const studentTz = session.student_timezone ?? student?.timezone ?? null
 
   // Step 1: the server copies the materials into a neutral Google Drive folder and WhatsApps the tutor
   // from the "Tutoring" number — nothing opens on this device and nothing names the academy.
@@ -239,38 +272,20 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
     setSent(false)
   }
 
-  // Step 2: confirm on the server — it creates the Zoom meeting, saves the link and emails the student.
-  // A link typed here is used as-is. WhatsApp then opens to the student with their own local time.
+  // Sends the booking to the chosen tutor(s). Approving an agreed time is a separate step (SessionAgreement).
   const [notice, setNotice] = useState<string | null>(null)
-  const confirm = async (whatsapp: boolean) => {
-    const tab = whatsapp && student?.phone ? openLater() : null
+  const confirm = async () => {
     setWaBusy(true); setNotice(null)
-    const { data: res, error } = await supabase.functions.invoke<{ zoom_link: string | null; emailed: boolean; awaiting_tutor?: boolean; zoom_error: string | null; tutor_notification?: { ok: boolean; error?: string; already_sent?: boolean } }>('zoom-confirm', {
-      body: {
-        session_id: session.id,
-        tutor_id: f.tutor_id || null,
-        tutor_ids: raceMode && raceTutorIds.length ? raceTutorIds : undefined,
-        sla_override: slaOverride || undefined,
-        notes: f.notes,
-        zoom_link: f.zoom_link.trim() || null,
-        lang,
-      },
+    const { data: res, error } = await supabase.functions.invoke<{ ok: boolean; tutor_notification?: { ok: boolean; error?: string } }>('zoom-confirm', {
+      body: { session_id: session.id, tutor_id: f.tutor_id || null, tutor_ids: raceMode && raceTutorIds.length ? raceTutorIds : undefined, sla_override: slaOverride || undefined, notes: f.notes, lang },
     })
-    setWaBusy(false)
-    if (error || !res) { tab?.close(); setNotice(s.confirmFailed); return }
-    setSent(Boolean(res.tutor_notification?.ok))
-    setF(current => ({ ...current, status: session.status, zoom_link: res.zoom_link ?? current.zoom_link }))
+    const failure = error ? (await (error as { context?: Response }).context?.json?.().catch(() => null))?.error : null
     await reload()
-    if (tab && student?.phone) {
-      tab.go(waLink(student.phone, studentMessage({
-        lang, studentName: student.full_name, studentTz: session.student_timezone ?? student.timezone, subject: subject?.title ?? 'Session',
-        startsAt: session.starts_at, duration: session.duration, zoom: res.zoom_link, pending: res.awaiting_tutor,
-      })))
-    }
-    if (res.zoom_error || (!res.emailed && !res.awaiting_tutor) || !res.tutor_notification?.ok) {
-      setNotice([res.zoom_error && s.zoomFailed, !res.emailed && !res.awaiting_tutor && s.emailFailed, !res.tutor_notification?.ok && (res.tutor_notification?.error === 'session_ended' ? s.tutorNotifyEnded : res.tutor_notification?.error === 'notification_in_progress' ? s.tutorNotifyPending : res.tutor_notification?.error === 'delivery_uncertain' ? s.tutorNotifyUncertain : s.tutorNotifyFailed)].filter(Boolean).join(' ')); return
-    }
-    onClose()
+    setWaBusy(false)
+    if (error || !res) { setNotice(failure === 'session_ended' ? s.tutorNotifyEnded : s.confirmFailed); return }
+    const told = res.tutor_notification
+    setSent(Boolean(told?.ok))
+    if (!told?.ok) setNotice(told?.error === 'session_ended' ? s.tutorNotifyEnded : told?.error === 'notification_in_progress' ? s.tutorNotifyPending : told?.error === 'delivery_uncertain' ? s.tutorNotifyUncertain : s.tutorNotifyFailed)
   }
 
   const submit = async (e: FormEvent) => {
@@ -282,6 +297,7 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
       status: f.status, tutor_id: f.tutor_id || null, zoom_link: f.zoom_link.trim() || null, recording_url: f.recording_url.trim() || null, notes: f.notes.trim() || null,
     }).eq('id', session.id))
     if (ok) onClose()
+    else setNotice(s.saveFailed)
   }
 
   const runEmergencyReassign = async () => {
@@ -306,58 +322,27 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
     await reload()
   }
 
+  const openWhatsApp = () => {
+    if (!student?.phone) return
+    window.open(waLink(student.phone, studentMessage({
+      lang, studentName: student.full_name, studentTz, subject: subject?.title ?? 'Session',
+      startsAt: shownAt, duration: session.duration, zoom: session.zoom_link, pending: session.schedule_state !== 'confirmed',
+    })), '_blank', 'noopener')
+  }
+
   return (
-    <Drawer open title={`${session.ref ? `S-${session.ref} · ` : ''}${nameOf(session.student_id)}`} subtitle={`${fmtDate(session.starts_at)} · ${session.duration}′ · ${data.subjects.find((x) => x.id === session.subject_id)?.title ?? '—'} · ${nameOf(session.tutor_id)}`} onClose={onClose}>
-      <div className="contact-row" style={{ flexWrap: 'wrap', gap: 8 }}>
-        {session.lifecycle_state && <span className="tag"><b>{s.lifecycleState}:</b> {session.lifecycle_state}</span>}
-        {session.offer_sla_label && <span className="tag"><b>SLA:</b> {session.offer_sla_label}</span>}
-        {session.offer_expires_at && session.lifecycle_state === 'TUTOR_OFFERED' && (
-          <span className="tag">⏳ {s.offerExpiresAt}: {fmtDate(session.offer_expires_at)}</span>
-        )}
-        {session.zoom_link && <a className="btn" href={session.zoom_link} target="_blank" rel="noreferrer"><Video size={15} /> {s.join}</a>}
-        {!session.is_test && (
-          <button type="button" className="btn sm" disabled={waBusy} onClick={() => void enableSimulator()}>
-            <FlaskConical size={14} /> {s.enableTestMode}
-          </button>
-        )}
-      </div>
-      {session.lifecycle_state === 'OFFER_EXPIRED' && (
-        <div className="request-box" style={{ borderColor: '#F0C062', background: '#FEF2F2' }}>
-          <b style={{ color: '#991B1B' }}>🚨 {s.offerExpiredAlert}</b>
-        </div>
-      )}
-      {(session.watchdog_alerted_at || session.status === 'scheduled') && (
-        <div className="request-box">
-          <b><ShieldAlert size={15} style={{ verticalAlign: 'middle' }} /> {s.emergencyReassign}</b>
-          {session.watchdog_alerted_at && <p className="hint red">{s.noShowWatchdogAlert}</p>}
-          <div className="wa-row" style={{ marginTop: 6 }}>
-            <select value={emergencyTutorId} onChange={(e) => setEmergencyTutorId(e.target.value)} aria-label={s.emergencyReassign}>
-              <option value="">{s.tutor} —</option>
-              {tutors.filter((t) => t.id !== session.tutor_id).map((p) => (
-                <option key={p.id} value={p.id}>{p.full_name || p.email}</option>
-              ))}
-            </select>
-            <button type="button" className="btn primary sm" disabled={!emergencyTutorId || waBusy} onClick={() => void runEmergencyReassign()}>
-              <RefreshCw size={14} /> [{s.emergencyReassignBtn}]
-            </button>
-          </div>
-          {emergencyDone && <p className="hint">{s.emergencyReassignDone}</p>}
-        </div>
-      )}
-      {session.is_test && <SessionSimulator session={session} onChanged={reload} />}
-      <TimePair iso={session.starts_at} studentTz={session.student_timezone ?? data.profiles.find((p) => p.id === session.student_id)?.timezone ?? null} />
+    <Drawer open title={`${session.ref ? `S-${session.ref} · ` : ''}${nameOf(session.student_id)}`} subtitle={`${subject?.title ?? '—'} · ${session.duration}′ · ${nameOf(session.tutor_id)}`} onClose={onClose}>
       {session.status === 'needs_review' && <ReviewChoice session={session} />}
-      <Disruptions session={session} />
-      {session.ai_brief && (
-        <div className="request-box">
-          <b>{s.requestBrief}</b>
-          {session.ai_brief.summary && <p>{session.ai_brief.summary}{session.ai_brief.level ? ` (${session.ai_brief.level})` : ''}</p>}
-          {session.ai_brief.looks_like_assignment && <p>⚠️ {s.looksLikeAssignment}</p>}
-          {session.ai_brief.files.map((f) => <small key={f.name} className="file" dir="auto">{f.name} — {f.category.replace('_', ' ')} · {f.topics}</small>)}
-          {session.ai_brief.picks.length > 0 && <p>{s.suggestedTutors}: {session.ai_brief.picks.map((p, i) => `${i + 1}. ${p.name} — ${p.reason}`).join(' · ')}</p>}
-        </div>
-      )}
-      {(session.request_note || files.length > 0) && (
+      {thread
+        ? <SessionAgreement session={session} thread={thread} now={now} studentTz={studentTz} onChanged={reload} onPayFirst={() => setPayOpen(true)} />
+        : <><TimePair iso={session.starts_at} studentTz={studentTz} /><div><Pill value={session.status} /></div></>}
+      {notice && <p className="agree-error" role="alert">{notice}</p>}
+      <div className="contact-row">
+        {session.zoom_link && <a className="btn" href={session.zoom_link} target="_blank" rel="noreferrer"><Video size={15} /> {s.join}</a>}
+        <button type="button" className="btn" disabled={!student?.phone} title={student?.phone ? undefined : s.noPhone} onClick={openWhatsApp}><MessageCircle size={15} /> {s.messageStudent}</button>
+      </div>
+
+      {(session.request_note || files.length > 0 || session.ai_brief) && (
         <div className="request-box">
           {session.request_note && <><b>{s.studentNote}</b><p dir="auto">{session.request_note}</p></>}
           {files.length > 0 && (
@@ -371,92 +356,100 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
               ))}
             </>
           )}
+          {session.ai_brief && <>
+            <b>{s.requestBrief}</b>
+            {session.ai_brief.summary && <p>{session.ai_brief.summary}{session.ai_brief.level ? ` (${session.ai_brief.level})` : ''}</p>}
+            {session.ai_brief.looks_like_assignment && <p>⚠️ {s.looksLikeAssignment}</p>}
+            {session.ai_brief.files.map((f) => <small key={f.name} className="file" dir="auto">{f.name} — {f.category.replace('_', ' ')} · {f.topics}</small>)}
+            {session.ai_brief.picks.length > 0 && <p>{s.suggestedTutors}: {session.ai_brief.picks.map((p, i) => `${i + 1}. ${p.name} — ${p.reason}`).join(' · ')}</p>}
+          </>}
         </div>
       )}
-      <section className="wa-flow">
-        <h3>{s.tutorSelection}</h3>
-        <p className="hint">{s.tutorConfirmHint}</p>
-        <div className="wa-row" style={{ marginBottom: 8 }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
-            <input type="checkbox" checked={raceMode} onChange={(e) => setRaceMode(e.target.checked)} />
-            <span>{s.raceMode}</span>
-          </label>
-          <select value={slaOverride} onChange={(e) => setSlaOverride(e.target.value as '' | '15m' | '30m' | '2h')} aria-label={s.slaTimer}>
-            <option value="">{s.slaAuto}</option>
-            <option value="15m">{s.sla15m}</option>
-            <option value="30m">{s.sla30m}</option>
-            <option value="2h">{s.sla2h}</option>
-          </select>
-        </div>
-        {raceMode && (
-          <div style={{ marginBottom: 8 }}>
-            <p className="hint">{s.raceModeHint}</p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+      <Disruptions session={session} />
+
+      {isRequest && (
+        <Fold title={needsTutor ? s.tutorSelection : s.changeTutor} open={needsTutor} key={`tutor-${needsTutor}`}>
+          <p className="hint">{needsTutor ? s.tutorConfirmHint : s.changeTutorHint}</p>
+          {!raceMode && (
+            <select value={f.tutor_id} onChange={(e) => { setF({ ...f, tutor_id: e.target.value }); setSent(false) }} aria-label={s.tutor}>
+              <option value="">{s.tutor} —</option>
+              {tutors.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}{p.phone ? '' : ' ⚠'}</option>)}
+            </select>
+          )}
+          {raceMode && (
+            <div className="contact-row">
               {tutors.map((p) => {
                 const on = raceTutorIds.includes(p.id)
                 return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className={`btn sm ${on ? 'primary' : ''}`}
-                    onClick={() => setRaceTutorIds((prev) => on ? prev.filter((x) => x !== p.id) : prev.length < 3 ? [...prev, p.id] : prev)}
-                  >
+                  <button key={p.id} type="button" className={`btn sm ${on ? 'primary' : ''}`} aria-pressed={on}
+                    onClick={() => setRaceTutorIds((prev) => on ? prev.filter((x) => x !== p.id) : prev.length < 3 ? [...prev, p.id] : prev)}>
                     {p.full_name || p.email}
                   </button>
                 )
               })}
             </div>
+          )}
+          {!raceMode && tutor && !tutor.phone && <p className="hint red">{s.noPhone}</p>}
+          <div className="contact-row">
+            <button type="button" className={`btn ${needsTutor ? 'primary' : ''}`} disabled={waBusy || (raceMode ? raceTutorIds.length < 2 : !f.tutor_id)} onClick={() => confirm()}>
+              <Send size={15} /> {waBusy ? s.sessionWorking : s.sendRequest}
+            </button>
+            {!needsTutor && <button type="button" className="btn" disabled={!tutor?.phone || waBusy} onClick={sendToTutor}>{sent ? <Check size={15} /> : <FileText size={15} />} {sent ? s.sent : s.resendBrief}</button>}
           </div>
-        )}
-        <div className="wa-row">
-          <select value={f.tutor_id} onChange={(e) => { setF({ ...f, tutor_id: e.target.value }); setSent(false) }} aria-label={s.tutor}>
-            <option value="">{s.tutor} —</option>
-            {tutors.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}{p.phone ? '' : ' ⚠'}</option>)}
-          </select>
-          <button type="button" className="btn wa" disabled={!tutor?.phone || waBusy} onClick={sendToTutor}>
-            {sent ? <Check size={15} /> : <MessageCircle size={15} />} {sent ? s.sent : s.sendTutor}
-          </button>
-        </div>
-        {!f.tutor_id && <p className="hint">{s.pickTutor}</p>}
-        {tutor && !tutor.phone && <p className="hint red">{s.noPhone}</p>}
+          <Fold title={s.moreOptions}>
+            <label className="agree-check"><input type="checkbox" checked={raceMode} onChange={(e) => setRaceMode(e.target.checked)} /> <span>{s.raceMode}</span></label>
+            <label className="f"><span>{s.slaTimer}</span>
+              <select value={slaOverride} onChange={(e) => setSlaOverride(e.target.value as '' | '15m' | '30m' | '2h')}>
+                <option value="">{s.slaAuto}</option><option value="15m">{s.sla15m}</option><option value="30m">{s.sla30m}</option><option value="2h">{s.sla2h}</option>
+              </select>
+            </label>
+          </Fold>
+        </Fold>
+      )}
 
-        <h3>{s.step2}</h3>
-        <div className="wa-row">
-          <input type="url" dir="ltr" placeholder={s.zoomAuto} value={f.zoom_link} onChange={(e) => setF({ ...f, zoom_link: e.target.value })} />
-          <button type="button" className="btn wa primary" disabled={!f.tutor_id || waBusy} onClick={() => confirm(true)}>
-            <MessageCircle size={15} /> {isRequest ? s.confirmStudent : s.messageStudent}
-          </button>
-        </div>
-        {!student?.phone && <p className="hint red">{s.noPhone}</p>}
-        {waBusy && <p className="hint" role="status">{s.sessionWorking}</p>}
-        {notice && <p className="hint red" role="alert">{notice}</p>}
-      </section>
-
-      <SessionCoordination id={session.id} state={session.schedule_state} admin onChanged={reload} />
-      <SessionJourney session={session} admin onChanged={reload} />
-      <form onSubmit={submit} className="form-grid">
-        <Field label={s.status} full>
-          <div className="stage">
-            {STATUSES.map((st) => <button type="button" key={st} className={f.status === st ? 'on' : ''} onClick={() => setF({ ...f, status: st })}>{status(st)}</button>)}
+      {session.status === 'scheduled' && (
+        <Fold title={s.emergencyReassign} open={Boolean(session.watchdog_alerted_at)}>
+          {session.watchdog_alerted_at && <p className="hint red">{s.noShowWatchdogAlert}</p>}
+          <div className="wa-row">
+            <select value={emergencyTutorId} onChange={(e) => setEmergencyTutorId(e.target.value)} aria-label={s.emergencyReassign}>
+              <option value="">{s.tutor} —</option>
+              {tutors.filter((t) => t.id !== session.tutor_id).map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}
+            </select>
+            <button type="button" className="btn" disabled={!emergencyTutorId || waBusy} onClick={() => void runEmergencyReassign()}><RefreshCw size={14} /> {s.emergencyReassignBtn}</button>
           </div>
-        </Field>
-        <Field label={s.recording} full><input type="url" dir="ltr" value={f.recording_url} onChange={(e) => setF({ ...f, recording_url: e.target.value })} /></Field>
-        <Field label={s.notes} full><textarea rows={4} dir="auto" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
-        <div className="form-actions full">
-          <button type="button" className="btn danger" onClick={async () => { if (await run(() => supabase.from('sessions').delete().eq('id', session.id))) onClose() }}>{s.delete}</button>
-          <span className="grow" />
-          <button type="button" className="btn" onClick={onClose}>{s.cancel}</button>
-          {isRequest
-            ? <>
-                <button type="button" className="btn" onClick={async () => {
-                  if (session.zoom_meeting_id) await supabase.functions.invoke('admin-assistant', { body: { action: 'revoke_session_zoom', session_id: session.id, reason: 'CANCELLED' } })
-                  if (await run(() => supabase.from('sessions').update({ status: 'cancelled' }).eq('id', session.id))) onClose()
-                }}>{s.decline}</button>
-                <button type="button" className="btn primary" disabled={waBusy} onClick={() => confirm(false)}>{s.confirmNotifyTutor}</button>
-              </>
-            : <button className="btn primary">{s.save}</button>}
-        </div>
-      </form>
+          {emergencyDone && <p className="hint">{s.emergencyReassignDone}</p>}
+        </Fold>
+      )}
+
+      <Fold title={s.payHistory} open={payOpen} key={`pay-${payOpen}`}>
+        <SessionJourney session={session} admin onChanged={reload} />
+      </Fold>
+
+      <Fold title={s.editDetails}>
+        <form onSubmit={submit} className="form-grid">
+          <Field label={s.status} full>
+            <div className="stage">
+              {STATUSES.filter((st) => st !== 'scheduled' || session.admin_approval_status === 'APPROVED').map((st) => <button type="button" key={st} className={f.status === st ? 'on' : ''} onClick={() => setF({ ...f, status: st })}>{status(st)}</button>)}
+            </div>
+          </Field>
+          {!isRequest && <Field label={s.zoom} full><input type="url" dir="ltr" value={f.zoom_link} onChange={(e) => setF({ ...f, zoom_link: e.target.value })} /></Field>}
+          {!isRequest && <Field label={s.recording} full><input type="url" dir="ltr" value={f.recording_url} onChange={(e) => setF({ ...f, recording_url: e.target.value })} /></Field>}
+          <Field label={s.notes} full><textarea rows={4} dir="auto" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
+          <div className="form-actions full">
+            <button type="button" className="btn danger" onClick={async () => { if (window.confirm(s.deleteSessionConfirm) && await run(() => supabase.from('sessions').delete().eq('id', session.id))) onClose() }}>{s.delete}</button>
+            <span className="grow" />
+            <button className="btn primary">{s.save}</button>
+          </div>
+        </form>
+        {session.is_test ? <SessionSimulator session={session} onChanged={reload} />
+          : <button type="button" className="btn sm" disabled={waBusy} onClick={() => void enableSimulator()}><FlaskConical size={14} /> {s.enableTestMode}</button>}
+      </Fold>
+
+      {isRequest && <button type="button" className="btn danger agree-decline" disabled={waBusy} onClick={async () => {
+        if (!window.confirm(s.declineConfirm)) return
+        if (session.zoom_meeting_id) await supabase.functions.invoke('admin-assistant', { body: { action: 'revoke_session_zoom', session_id: session.id, reason: 'CANCELLED' } })
+        if (await run(() => supabase.from('sessions').update({ status: 'cancelled' }).eq('id', session.id))) onClose()
+      }}>{s.declineRequest}</button>}
     </Drawer>
   )
 }

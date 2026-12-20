@@ -1,5 +1,5 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-19_
+_Last updated: 2026-12-20_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
 
@@ -144,3 +144,10 @@ Axiom is a fully independent business. The code, data, accounts, assets and copy
 ### 2026-12-19 — Test accounts (live)
 - One student (the store-review login, signs in with a fixed code) and one tutor, both named "(Test)"; their support chat was opened with `granted = true`, without a session. Sign-in details are only in `~/.config/axiom/test-accounts.txt`, never in the repo.
 - The test tutor has no phone, so no WhatsApp alerts until one is added. New sign-in link: CRM → Team → link icon. Never assign the test tutor to a real student.
+
+### 2026-12-20 — The admin sees and approves every agreement
+- **Bug fixed (migration 087):** accepting a time less than 10 minutes away was logged only as "sent to admin", and the admin's approval hit the same rule and silently did nothing. Now any future time both sides accept becomes `agreed`. `session_coordination.agreed_at` = both agreed to `proposed_at`; `review_reason` = `time_passed | clash | too_many_rounds | finish_failed`. Trigger `session_agreement_marks` clears both when the time or revision changes, but keeps the agreement when only the Zoom step failed.
+- Admin `resolve` returns `time_passed` or `clash` as errors instead of a false success. The `session-coordination` function takes `pay_later` and returns the final `state`.
+- **Session drawer:** `SessionAgreement.tsx` on top (who agreed, the time on the table, one approve button, "ask for payment first", set the time yourself); tutor choice, payment and history, and editing are folded. `agreement.ts` decides the stage. Sending the request to the tutor again restarts the agreement, so it is separate from approving.
+- Sessions page: requests show their stage and the time being agreed (also in the calendar), those needing the admin first; it checks for changes every 20 s. Side menu is grouped.
+- Checked on a local copy with WhatsApp and Zoom faked: late acceptance, approval, Zoom failure and retry, clash, phone width. Test: `visible_agreement_test.sql`.

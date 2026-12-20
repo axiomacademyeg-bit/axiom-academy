@@ -17,19 +17,26 @@ export type Data = {
   assignmentFiles: AssignmentFile[]; paymentProofs: AssignmentPaymentProof[]; tutorPayouts: TutorPayout[]
   financialEvents: AssignmentFinancialEvent[]; assignmentAlerts: AssignmentAlert[]; assignmentAuditLogs: AssignmentAuditLog[]
   exams: Exam[]
+  /** Time negotiations: the time on the table and who agreed to it. */
+  agreements: Agreement[]
+}
+
+export type Agreement = {
+  session_id: string; tutor_id: string; proposed_at: string; expected_party: 'student' | 'tutor'; revision: number; state: 'open' | 'agreed' | 'needs_admin' | 'applying' | 'done'
+  student_consented: boolean; agreed_at: string | null; review_reason: 'time_passed' | 'clash' | 'too_many_rounds' | 'finish_failed' | null
 }
 
 const EMPTY: Data = {
   leads: [], profiles: [], subjects: [], files: [], sessions: [], payments: [], followUps: [],
   assignments: [], invites: [], links: [], tasks: [], messages: [], reviews: [],
   assignmentFiles: [], paymentProofs: [], tutorPayouts: [], financialEvents: [], assignmentAlerts: [], assignmentAuditLogs: [],
-  exams: [],
+  exams: [], agreements: [],
 }
 
 async function fetchAll(): Promise<Data> {
   const [
     leads, profiles, subjects, files, sessions, payments, followUps, assignments, invites, links,
-    reviews, tutorPayouts, exams,
+    reviews, tutorPayouts, exams, agreements,
   ] = await Promise.all([
     supabase.from('leads').select('*').order('created_at', { ascending: false }),
     supabase.from('profiles').select('*').order('created_at', { ascending: false }),
@@ -44,6 +51,7 @@ async function fetchAll(): Promise<Data> {
     supabase.from('message_reviews').select('*'),
     supabase.from('tutor_payouts').select('*').order('created_at', { ascending: false }),
     supabase.from('exams').select('*').order('exam_date'),
+    supabase.from('session_coordination').select('session_id, tutor_id, proposed_at, expected_party, revision, state, student_consented, agreed_at, review_reason').neq('state', 'done'),
   ])
   return {
     leads: leads.data ?? [], profiles: profiles.data ?? [], subjects: subjects.data ?? [], files: files.data ?? [],
@@ -55,6 +63,7 @@ async function fetchAll(): Promise<Data> {
     tutorPayouts: tutorPayouts.data ?? [], financialEvents: [],
     assignmentAlerts: [], assignmentAuditLogs: [],
     exams: exams.data ?? [],
+    agreements: (agreements.data ?? []) as Agreement[],
   }
 }
 

@@ -11,7 +11,7 @@ import { confirmSession } from './sessions.ts'
 import { proposeToAdmin } from './agent.ts'
 import { isQuietHours, logSessionAudit } from './session-sla.ts'
 
-type Thread = { session_id: string; tutor_id: string; student_id: string; expected_party: string; proposed_at: string; revision: number; state: string; updated_at: string }
+type Thread = { session_id: string; tutor_id: string; student_id: string; expected_party: string; proposed_at: string; revision: number; state: string; updated_at: string; agreed_at?: string | null; review_reason?: string | null }
 const ZONES: Record<string, string> = { 'Africa/Cairo': 'القاهرة', 'Asia/Qatar': 'قطر', 'Asia/Riyadh': 'السعودية', 'Asia/Dubai': 'الإمارات', 'Asia/Kuwait': 'الكويت', 'Asia/Bahrain': 'البحرين', 'Asia/Muscat': 'عُمان', 'Europe/London': 'لندن' }
 const zoneName = (zone: string) => ZONES[zone] || zone
 const stamp = (iso: string, zone: string) => new Intl.DateTimeFormat('ar', { timeZone: zone, dateStyle: 'full', timeStyle: 'short' }).format(new Date(iso)) + ` (بتوقيت ${zoneName(zone)})`
@@ -80,7 +80,11 @@ export async function coordinationMaintenance(db: SupabaseClient) {
             { tool: 'approve_session_agreement', args: { session_id: c.session_id, revision: c.revision, at: c.proposed_at }, summary: `Book ${nm(c.student_id)} with ${nm(c.tutor_id)} on ${at} (Cairo), update Zoom and notify both` })
         }
       } else if (job.kind === 'admin') {
-        await notifyAdmin(db, `⚠️ تنسيق موعد الحصة يحتاج تدخلك: ${c.session_id}\nhttps://axiomacademyeg.com/admin/sessions?open=${c.session_id}`)
+        const { data: code } = await db.from('sessions').select('ref').eq('id', c.session_id).single()
+        const at = stamp(c.proposed_at, 'Africa/Cairo')
+        const why: Record<string, string> = { time_passed: `الطالب والمدرّس اتفقوا على ${at}، بس الميعاد عدى قبل ما يتثبت. حدد ميعاد جديد.`, clash: `الطالب والمدرّس اتفقوا على ${at}، بس فيه حصة تانية في نفس الوقت.`,
+          too_many_rounds: 'الطالب والمدرّس اقترحوا كذا ميعاد وما اتفقوش. حدد الميعاد بنفسك.', finish_failed: `الميعاد متفق عليه (${at})، بس التثبيت ما كملش. جرّب تاني.` }
+        await notifyAdmin(db, `⚠️ *S-${code?.ref}*: ${why[c.review_reason ?? ''] ?? `ميعاد ${at} قرب أو واقف من غير رد. راجع الحصة.`}\nhttps://axiomacademyeg.com/admin/sessions?open=${c.session_id}`)
       } else if (job.kind === 'finish') {
         const result = await confirmSession(db, c.session_id, { coordinationFinal: true, coordinationRevision: c.revision })
         if (!result.ok || result.zoom_error) throw new Error('تعذر تحديث Zoom؛ يلزم مراجعة الموعد')

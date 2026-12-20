@@ -95,10 +95,10 @@ export async function sendSessionPaymentLink(db: SupabaseClient, sessionId: stri
 
 /** ✅ Records the admin's approval of the agreed time, then the scheduler confirms it (Zoom, notices). */
 export async function approveAgreedSession(db: SupabaseClient, sessionId: string, admin: string, prefix = '') {
-  const { data: c } = await db.from('session_coordination').select('state, revision, proposed_at').eq('session_id', sessionId).maybeSingle()
+  const { data: c } = await db.from('session_coordination').select('state, revision, proposed_at, agreed_at').eq('session_id', sessionId).maybeSingle()
   const { data: s } = await db.from('sessions').select('ref, schedule_state').eq('id', sessionId).single()
   if (s?.schedule_state === 'confirmed') return `${prefix} ✅ ${code(s)} is confirmed.`.trim()
-  if (!c || c.state !== 'agreed') return `${prefix} ⚠️ ${code(s ?? {})}: the agreed time changed or isn't final yet — check CRM → Sessions.`.trim()
+  if (!c || !(c.state === 'agreed' || (c.state === 'needs_admin' && c.agreed_at))) return `${prefix} ⚠️ ${code(s ?? {})}: the agreed time changed or isn't final yet — check CRM → Sessions.`.trim()
   const { data: r, error } = await db.rpc('coordinate_session', { p_session: sessionId, p_actor: admin, p_revision: c.revision, p_action: 'resolve', p_at: c.proposed_at })
   if (error || !r?.ok || r.action !== 'accept') return `${prefix} ❌ ${code(s ?? {})} could not be confirmed (${r?.error ?? error?.message ?? 'clash'}). Check CRM → Sessions.`.trim()
   await (await import('./session-coordination.ts')).coordinationMaintenance(db)

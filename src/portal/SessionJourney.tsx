@@ -14,17 +14,17 @@ const T = {
     agreeing: 'Agreeing a time', agreed: 'Time agreed', link: 'Payment link sent', paid: 'Payment confirmed', confirmed: 'Session confirmed',
     payLater: 'Pay later', free: 'Free trial', proof: 'Receipt received — checking', rejected: 'Receipt not accepted',
     pay: 'Pay now', payHint: 'After paying, send the receipt screenshot to us on WhatsApp.',
-    sendLink: 'Send payment link', later: 'Confirm, pay later', verify: 'Verify payment', markPaid: 'Mark session paid', reject: 'Reject receipt', amount: 'Amount (AED)',
-    history: 'Scheduling and payment history', by: { student: 'Student', tutor: 'Tutor', admin: 'Admin', system: 'System' } as Record<string, string>,
-    kinds: { started: 'offered a time', propose: 'proposed another time', reply: 'replied', accept: 'accepted', agreed: 'both agreed', reject: 'declined the time', escalate: 'sent to admin', manual_agreement: 'set the time', resolve: 'approved', timer_recovery: 'timer recovered',
+    sendLink: 'Send payment link', verify: 'Verify payment', markPaid: 'Mark session paid', reject: 'Reject receipt', amount: 'Amount (AED)',
+    empty: 'Nothing here yet.', history: 'Scheduling and payment history', by: { student: 'Student', tutor: 'Tutor', admin: 'Admin', system: 'System' } as Record<string, string>,
+    kinds: { started: 'offered a time', propose: 'proposed another time', reply: 'replied', accept: 'accepted', agreed: 'both agreed', reject: 'declined the time', escalate: 'the time went to the admin', manual_agreement: 'set the time', resolve: 'approved', timer_recovery: 'timer recovered',
       payment_link_sent: 'sent the payment link', payment_proof_received: 'sent the receipt', payment_verified: 'verified the payment', payment_rejected: 'rejected the receipt', payment_pay_later: 'confirmed, pay later', payment_free: 'marked as free trial' } as Record<string, string>,
   },
   ar: {
     agreeing: 'جاري الاتفاق على الميعاد', agreed: 'اتفقنا على الميعاد', link: 'اتبعت لينك الدفع', paid: 'اتأكد الدفع', confirmed: 'اتثبت الموعد',
     payLater: 'الدفع لاحقًا', free: 'حصة تجريبية مجانية', proof: 'وصل الإيصال — جاري المراجعة', rejected: 'الإيصال غير مقبول',
     pay: 'ادفع دلوقتي', payHint: 'بعد الدفع ابعتلنا صورة الإيصال على الواتساب.',
-    sendLink: 'ابعت لينك الدفع', later: 'ثبّت والدفع بعدين', verify: 'تأكيد الدفع', markPaid: 'تسجيل الحصة مدفوعة', reject: 'رفض الإيصال', amount: 'المبلغ (AED)',
-    history: 'سجل الاتفاق والدفع', by: { student: 'الطالب', tutor: 'المدرس', admin: 'الأدمن', system: 'السيستم' } as Record<string, string>,
+    sendLink: 'ابعت لينك الدفع', verify: 'تأكيد الدفع', markPaid: 'تسجيل الحصة مدفوعة', reject: 'رفض الإيصال', amount: 'المبلغ (AED)',
+    empty: 'لسه مفيش حاجة هنا.', history: 'سجل الاتفاق والدفع', by: { student: 'الطالب', tutor: 'المدرس', admin: 'الأدمن', system: 'السيستم' } as Record<string, string>,
     kinds: { started: 'عرض ميعاد', propose: 'اقترح ميعاد تاني', reply: 'رد', accept: 'وافق', agreed: 'الطرفين اتفقوا', reject: 'رفض الميعاد', escalate: 'اتحول للأدمن', manual_agreement: 'حدد الميعاد', resolve: 'وافق', timer_recovery: 'استعادة المؤقت',
       payment_link_sent: 'بعت لينك الدفع', payment_proof_received: 'بعت الإيصال', payment_verified: 'أكد الدفع', payment_rejected: 'رفض الإيصال', payment_pay_later: 'ثبّت والدفع بعدين', payment_free: 'حصة تجريبية مجانية' } as Record<string, string>,
   },
@@ -61,7 +61,7 @@ export default function SessionJourney({ session, admin = false, onChanged }: { 
 
   const agreed = AGREED.includes(session.schedule_state) || pay !== 'none'
   const confirmed = session.schedule_state === 'confirmed'
-  if (!agreed && !(admin && events.length)) return null
+  if (!agreed && !(admin && events.length)) return admin ? <p className="hint">{t.empty}</p> : null
   // Sessions confirmed before payments were tracked: nothing to show the student.
   if (!admin && confirmed && pay === 'none') return null
 
@@ -77,7 +77,7 @@ export default function SessionJourney({ session, admin = false, onChanged }: { 
   if (confirmed && pay === 'none') steps.splice(1, 2)
   const current = steps.findIndex((s) => !s.done)
 
-  const act = async (step: 'link' | 'later' | 'verify' | 'reject' | 'mark') => {
+  const act = async (step: 'link' | 'verify' | 'reject' | 'mark') => {
     setBusy(true); setMsg('')
     const { data, error } = await supabase.functions.invoke('admin-assistant', { body: { action: 'session_payment', step, session_id: session.id, ...((step === 'link' || step === 'mark') && Number(amount) > 0 ? { amount: Number(amount) } : {}) } })
     setMsg(error ? 'Error' : data?.message ?? '')
@@ -86,7 +86,7 @@ export default function SessionJourney({ session, admin = false, onChanged }: { 
   }
 
   return (
-    <section className="panel journey" style={{ padding: 16, marginBlock: 12 }} aria-label={t.history}>
+    <section className={admin ? 'journey' : 'panel journey'} style={admin ? undefined : { padding: 16, marginBlock: 12 }} aria-label={t.history}>
       <ol className="journey-steps">
         {steps.map((s, i) => {
           const Icon = s.done ? Check : s.icon
@@ -114,7 +114,6 @@ export default function SessionJourney({ session, admin = false, onChanged }: { 
           {['none', 'rejected', 'link_sent', 'pay_later'].includes(pay) && <>
             <input type="number" min={1} inputMode="numeric" placeholder={t.amount} value={amount} onChange={(e) => setAmount(e.target.value)} style={{ width: 120 }} disabled={busy} />
             {!confirmed && <button type="button" className="btn sm primary" disabled={busy} onClick={() => act('link')}><CreditCard size={14} /> {t.sendLink}</button>}
-            {!confirmed && <button type="button" className="btn sm" disabled={busy} onClick={() => act('later')}><Check size={14} /> {t.later}</button>}
             <button type="button" className="btn sm primary" disabled={busy} onClick={() => act('mark')}><Receipt size={14} /> {t.markPaid}</button>
           </>}
           {['proof_submitted', 'link_sent', 'rejected'].includes(pay) && <button type="button" className="btn sm primary" disabled={busy} onClick={() => act('verify')}><Receipt size={14} /> {t.verify}</button>}

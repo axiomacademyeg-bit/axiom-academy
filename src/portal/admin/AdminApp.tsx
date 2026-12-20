@@ -26,21 +26,30 @@ import { isNative } from '../../lib/native'
 import './crm.css'
 import '../axiom.css'
 
-const NAV = [
-  { href: '/admin', key: 'overview', icon: LayoutDashboard, Page: Overview },
-  { href: '/admin/leads', key: 'leads', icon: Target, Page: Leads },
-  { href: '/admin/form-leads', key: 'formLeadsNav', icon: Megaphone, Page: FormLeads },
-  { href: '/admin/students', key: 'students', icon: Users, Page: Students },
-  { href: '/admin/sessions', key: 'sessions', icon: CalendarDays, Page: Sessions },
-  { href: '/admin/payments', key: 'payments', icon: CreditCard, Page: Payments },
-  { href: '/admin/follow-ups', key: 'followUps', icon: ListChecks, Page: FollowUps },
-  { href: '/admin/inbox', key: 'inbox', icon: InboxIcon, Page: Inbox },
-  { href: '/admin/support', key: 'supportNav', icon: MessagesSquare, Page: Support },
-  { href: '/admin/chats', key: 'chats', icon: BrainCircuit, Page: Chats },
-  { href: '/admin/posting', key: 'postingNav', icon: Send, Page: Posting },
-  { href: '/admin/growth', key: 'growthNav', icon: BarChart3, Page: Growth },
-  { href: '/admin/team', key: 'team', icon: UserCog, Page: Team },
+const GROUPS = [
+  { title: null, items: [
+    { href: '/admin', key: 'overview', icon: LayoutDashboard, Page: Overview },
+  ] },
+  { title: 'navTeach', items: [
+    { href: '/admin/sessions', key: 'sessions', icon: CalendarDays, Page: Sessions },
+    { href: '/admin/students', key: 'students', icon: Users, Page: Students },
+    { href: '/admin/support', key: 'supportNav', icon: MessagesSquare, Page: Support },
+    { href: '/admin/inbox', key: 'inbox', icon: InboxIcon, Page: Inbox },
+  ] },
+  { title: 'navSales', items: [
+    { href: '/admin/leads', key: 'leads', icon: Target, Page: Leads },
+    { href: '/admin/form-leads', key: 'formLeadsNav', icon: Megaphone, Page: FormLeads },
+    { href: '/admin/follow-ups', key: 'followUps', icon: ListChecks, Page: FollowUps },
+  ] },
+  { title: 'navManage', items: [
+    { href: '/admin/payments', key: 'payments', icon: CreditCard, Page: Payments },
+    { href: '/admin/team', key: 'team', icon: UserCog, Page: Team },
+    { href: '/admin/posting', key: 'postingNav', icon: Send, Page: Posting },
+    { href: '/admin/growth', key: 'growthNav', icon: BarChart3, Page: Growth },
+    { href: '/admin/chats', key: 'chats', icon: BrainCircuit, Page: Chats },
+  ] },
 ] as const
+const NAV = GROUPS.flatMap((g) => [...g.items])
 
 export default function AdminApp() {
   const { lang } = useS()
@@ -88,13 +97,18 @@ function Layout() {
           <span><b>Axiom</b><small>CRM</small></span>
         </Link>
         <nav>
-          {NAV.map(({ href, key, icon: Icon }) => (
-            <Link key={href} href={href} className={current.href === href ? 'active' : ''} onClick={() => setMenuOpen(false)}
-              aria-current={current.href === href ? 'page' : undefined}>
-              <Icon size={18} aria-hidden />
-              <span>{s[key]}</span>
-              {!!badges[key] && <em className={key === 'followUps' ? 'warn' : ''}>{badges[key]}</em>}
-            </Link>
+          {GROUPS.map((g) => (
+            <div key={g.title ?? 'top'} className="nav-group" role={g.title ? 'group' : undefined} aria-label={g.title ? s[g.title] : undefined}>
+              {g.title && <small aria-hidden>{s[g.title]}</small>}
+              {g.items.map(({ href, key, icon: Icon }) => (
+                <Link key={href} href={href} className={current.href === href ? 'active' : ''} onClick={() => setMenuOpen(false)}
+                  aria-current={current.href === href ? 'page' : undefined}>
+                  <Icon size={18} aria-hidden />
+                  <span>{s[key]}</span>
+                  {!!badges[key] && <em className={key === 'followUps' ? 'warn' : ''}>{badges[key]}</em>}
+                </Link>
+              ))}
+            </div>
           ))}
         </nav>
         <div className="sidebar-foot">

@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { coordinationMaintenance } from '../_shared/session-coordination.ts'
+import { logSessionAudit } from '../_shared/session-sla.ts'
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,apikey,content-type,x-client-info', 'Content-Type': 'application/json' }
 const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers })
 Deno.serve(async req => {
@@ -9,7 +10,7 @@ Deno.serve(async req => {
  const { data: { user: identity } } = await user.auth.getUser()
  if (!identity) return reply({ error: 'unauthorized' }, 401)
  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
- const { session_id, revision, action, at } = await req.json().catch(() => ({}))
+ const { session_id, revision, action, at, pay_later } = await req.json().catch(() => ({}))
  if (action === 'mine') {
   const { data: open } = await db.from('session_coordination').select('session_id, proposed_at, revision').eq('student_id', identity.id).eq('state', 'open').eq('expected_party', 'student')
   return reply({ waiting: open ?? [] })
@@ -34,6 +35,11 @@ Deno.serve(async req => {
  if (!((c.student_id === identity.id && ['accept', 'propose', 'reject'].includes(action)) || (profile?.role === 'admin' && action === 'resolve'))) return reply({ error: 'forbidden' }, 403)
  const { data, error } = await db.rpc('coordinate_session', { p_session: session_id, p_actor: identity.id, p_revision: revision, p_action: action, p_at: ['propose','resolve'].includes(action) ? at : null })
  if (error || !data?.ok) return reply({ error: data?.error || 'unavailable' }, 409)
+ if (action === 'resolve' && pay_later === true) {
+  await db.from('sessions').update({ payment_state: 'pay_later' }).eq('id', session_id).in('payment_state', ['none', 'link_sent', 'rejected'])
+  await logSessionAudit(db, { sessionId: session_id, eventType: 'payment_pay_later', actorRole: 'admin', metadata: { by: identity.id } })
+ }
  await coordinationMaintenance(db)
- return reply({ ok: true })
+ const { data: after } = await db.from('sessions').select('schedule_state').eq('id', session_id).single()
+ return reply({ ok: true, state: after?.schedule_state ?? null })
 })
