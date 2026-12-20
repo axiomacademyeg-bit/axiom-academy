@@ -60,18 +60,34 @@ const uuidPath = (u: string) => encodeURIComponent(encodeURIComponent(u))
 async function findRecordings(env: Env, zt: () => Promise<string>) {
   const db = sb(env)
   const now = Date.now()
-  const rows = await db.get(`sessions?select=id,zoom_meeting_id,starts_at,duration&zoom_meeting_id=not.is.null&recording_drive_id=is.null&starts_at=gte.${new Date(now - 48 * 3600e3).toISOString()}&starts_at=lte.${new Date(now).toISOString()}&limit=20`)
+  const rows = await db.get(`sessions?select=id,zoom_meeting_id,starts_at,duration,recording_drive_id&starts_at=gte.${new Date(now - 48 * 3600e3).toISOString()}&starts_at=lte.${new Date(now).toISOString()}&limit=30`)
   const ended = rows.filter((s) => Date.parse(s.starts_at) + s.duration * 60e3 + 10 * 60e3 < now)
   if (!ended.length) return
-  const queued = await db.get(`recording_transfers?select=session_id&session_id=in.(${ended.map((s) => s.id).join(',')})`)
-  const have = new Set(queued.map((x) => x.session_id))
-  for (const s of ended.filter((x) => !have.has(x.id))) {
-    const r = await fetch(`https://api.zoom.us/v2/meetings/${s.zoom_meeting_id}/recordings`, { headers: { Authorization: `Bearer ${await zt()}` } })
-    if (!r.ok) continue
-    const m: Any = await r.json()
-    const mp4s = (m.recording_files ?? []).filter((f: Any) => f.file_type === 'MP4' && f.status === 'completed')
-    const best = mp4s.find((f: Any) => f.recording_type === 'shared_screen_with_speaker_view') ?? mp4s.sort((a: Any, b: Any) => b.file_size - a.file_size)[0]
-    if (best) await db.insert('recording_transfers', { session_id: s.id, meeting_uuid: m.uuid, zoom_file_id: best.id, size: best.file_size, updated_at: new Date(0).toISOString() })
+  const ids = ended.map((s) => s.id).join(',')
+  const [meetings, queued] = await Promise.all([
+    db.get(`session_meetings?select=session_id,meeting_id,part,recording_drive_id&session_id=in.(${ids})&order=part`),
+    db.get(`recording_transfers?select=session_id,meeting_id,zoom_file_id&session_id=in.(${ids})`),
+  ])
+  const queuedFiles = new Set(queued.map((x) => String(x.zoom_file_id)))
+  const queuedMeetings = new Set(queued.filter((x) => x.meeting_id).map((x) => `${x.session_id}:${x.meeting_id}`))
+
+  for (const s of ended) {
+    // Collect EVERY meeting id for this session (original + all replacement Zoom links).
+    const parts = meetings.filter((m) => m.session_id === s.id && !m.recording_drive_id).map((m) => String(m.meeting_id))
+    const allIds = [...new Set([...parts, ...(s.zoom_meeting_id && !meetings.some((m) => m.session_id === s.id && String(m.meeting_id) === String(s.zoom_meeting_id)) ? [String(s.zoom_meeting_id)] : [])])]
+    for (const meetingId of allIds) {
+      if (queuedMeetings.has(`${s.id}:${meetingId}`)) continue
+      const r = await fetch(`https://api.zoom.us/v2/meetings/${meetingId}/recordings`, { headers: { Authorization: `Bearer ${await zt()}` } })
+      if (!r.ok) continue
+      const m: Any = await r.json()
+      const mp4s = (m.recording_files ?? []).filter((f: Any) => f.file_type === 'MP4' && f.status === 'completed')
+      const best = mp4s.find((f: Any) => f.recording_type === 'shared_screen_with_speaker_view') ?? mp4s.sort((a: Any, b: Any) => b.file_size - a.file_size)[0]
+      if (best && !queuedFiles.has(String(best.id))) {
+        await db.insert('recording_transfers', { session_id: s.id, meeting_id: meetingId, meeting_uuid: m.uuid, zoom_file_id: best.id, size: best.file_size, updated_at: new Date(0).toISOString() })
+        queuedFiles.add(String(best.id))
+        queuedMeetings.add(`${s.id}:${meetingId}`)
+      }
+    }
   }
 }
 
@@ -86,7 +102,7 @@ async function pumpTransfers(env: Env, zt: () => Promise<string>) {
     const got = await db.patch(`recording_transfers?id=eq.${x.id}&status=eq.pending&updated_at=lt.${new Date(Date.now() - 150_000).toISOString()}`, { updated_at: new Date().toISOString() }, true)
     if (!got.length) continue
     try {
-      const [s] = await db.get(`sessions?select=id,student_id,starts_at,subject_id&id=eq.${x.session_id}`)
+      const [s] = await db.get(`sessions?select=id,student_id,starts_at,subject_id,recording_drive_id&id=eq.${x.session_id}`)
       let upload: string | null = x.upload_url
       if (!upload) {
         const parent = await driveFolder(dt, s.student_id)
@@ -122,7 +138,9 @@ async function pumpTransfers(env: Env, zt: () => Promise<string>) {
       }
       if (driveId) {
         await db.patch(`recording_transfers?id=eq.${x.id}`, { status: 'done', drive_id: driveId, updated_at: new Date().toISOString() })
-        await db.patch(`sessions?id=eq.${s.id}`, { recording_drive_id: driveId, recording_url: null, recording_ready_at: new Date().toISOString() })
+        if (x.meeting_id) await db.patch(`session_meetings?session_id=eq.${s.id}&meeting_id=eq.${encodeURIComponent(String(x.meeting_id))}`, { recording_drive_id: driveId })
+        // Keep sessions.recording_drive_id pointing to the first available part for backward compatibility.
+        if (!s.recording_drive_id) await db.patch(`sessions?id=eq.${s.id}`, { recording_drive_id: driveId, recording_url: null, recording_ready_at: new Date().toISOString() })
         await fetch(`https://api.zoom.us/v2/meetings/${uuidPath(x.meeting_uuid)}/recordings?action=trash`, { method: 'DELETE', headers: { Authorization: `Bearer ${await zt()}` } })
       }
     } catch (e) {
@@ -138,37 +156,56 @@ function cors(env: Env, extra: Record<string, string> = {}) {
   return { 'Access-Control-Allow-Origin': env.SITE_ORIGIN, 'Access-Control-Allow-Headers': 'authorization, content-type', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', Vary: 'Origin', ...extra }
 }
 
-/** POST /token {session_id} with the student's Supabase JWT → a short-lived play URL for that session only. */
+/** POST /token {session_id, part?} with the student's Supabase JWT → a short-lived play URL + parts list. */
 async function issueToken(req: Request, env: Env) {
   const jwt = req.headers.get('Authorization') ?? ''
   const u = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: jwt } })
   if (!u.ok) return Response.json({ error: 'unauthorized' }, { status: 401, headers: cors(env) })
   const user: Any = await u.json()
-  const { session_id } = (await req.json().catch(() => ({}))) as Any
+  const { session_id, part } = (await req.json().catch(() => ({}))) as Any
   if (!/^[0-9a-f-]{36}$/.test(String(session_id))) return Response.json({ error: 'bad_session' }, { status: 400, headers: cors(env) })
   const db = sb(env)
-  const [s] = await db.get(`sessions?select=id,student_id,recording_drive_id&id=eq.${session_id}`)
-  const [p] = await db.get(`profiles?select=role&id=eq.${user.id}`)
-  if (!s?.recording_drive_id || (s.student_id !== user.id && p?.role !== 'admin')) return Response.json({ error: 'not_found' }, { status: 404, headers: cors(env) })
+  const [[s], [p], meetings] = await Promise.all([
+    db.get(`sessions?select=id,student_id,recording_drive_id&id=eq.${session_id}`),
+    db.get(`profiles?select=role&id=eq.${user.id}`),
+    db.get(`session_meetings?select=part,recording_drive_id&session_id=eq.${session_id}&recording_drive_id=not.is.null&order=part`),
+  ])
+  const parts = meetings.map((m) => Number(m.part))
+  const chosenPart = Number.isInteger(Number(part)) && parts.includes(Number(part)) ? Number(part) : (parts[0] ?? null)
+  const hasAny = Boolean(s?.recording_drive_id || parts.length)
+  if (!s || !hasAny || (s.student_id !== user.id && p?.role !== 'admin')) return Response.json({ error: 'not_found' }, { status: 404, headers: cors(env) })
   const exp = Math.floor(Date.now() / 1000) + TOKEN_TTL
-  const body = `${s.id}.${user.id}.${exp}`
-  const url = `${new URL(req.url).origin}/v/${body}.${await hmac(env, body)}`
-  return Response.json({ url, exp }, { headers: cors(env, { 'Cache-Control': 'no-store' }) })
+  const body = chosenPart ? `${s.id}.${user.id}.${exp}.${chosenPart}` : `${s.id}.${user.id}.${exp}`
+  const sig = await hmac(env, body)
+  const url = chosenPart
+    ? `${new URL(req.url).origin}/v/${s.id}.${user.id}.${exp}.${sig}.${chosenPart}`
+    : `${new URL(req.url).origin}/v/${s.id}.${user.id}.${exp}.${sig}`
+  return Response.json({ url, exp, parts, part: chosenPart }, { headers: cors(env, { 'Cache-Control': 'no-store' }) })
 }
 
-/** GET /v/<session>.<user>.<exp>.<sig> → the video, Range-aware, streamed from Drive. No download headers, no caching. */
+/** GET /v/<session>.<user>.<exp>.<sig>[.<part>] → the video, Range-aware, streamed from Drive. */
 async function stream(req: Request, env: Env, tok: string) {
   const parts = tok.split('.')
-  if (parts.length !== 4) return new Response('not allowed', { status: 403 })
-  const [sid, uid, exp, sig] = parts
-  if (Number(exp) < Date.now() / 1000 || (await hmac(env, `${sid}.${uid}.${exp}`)) !== sig) return new Response('not allowed', { status: 403 })
+  if (parts.length !== 4 && parts.length !== 5) return new Response('not allowed', { status: 403 })
+  const [sid, uid, exp, sig, partStr] = parts
+  const payload = partStr ? `${sid}.${uid}.${exp}.${partStr}` : `${sid}.${uid}.${exp}`
+  if (Number(exp) < Date.now() / 1000 || (await hmac(env, payload)) !== sig) return new Response('not allowed', { status: 403 })
   const ref = req.headers.get('Referer') ?? ''
   if (ref && !ref.startsWith(env.SITE_ORIGIN) && !ref.startsWith('capacitor://') && !ref.startsWith('https://localhost')) return new Response('not allowed', { status: 403 })
-  const [s] = await sb(env).get(`sessions?select=recording_drive_id&id=eq.${sid}`)
-  if (!s?.recording_drive_id) return new Response('not found', { status: 404 })
+  const db = sb(env)
+  let driveId: string | null = null
+  if (partStr && /^\d+$/.test(partStr)) {
+    const [m] = await db.get(`session_meetings?select=recording_drive_id&session_id=eq.${sid}&part=eq.${partStr}`)
+    driveId = m?.recording_drive_id ?? null
+  }
+  if (!driveId) {
+    const [s] = await db.get(`sessions?select=recording_drive_id&id=eq.${sid}`)
+    driveId = s?.recording_drive_id ?? null
+  }
+  if (!driveId) return new Response('not found', { status: 404 })
   const dt = await driveToken(env)
   const range = req.headers.get('Range')
-  const r = await fetch(`https://www.googleapis.com/drive/v3/files/${s.recording_drive_id}?alt=media`, { headers: { Authorization: `Bearer ${dt}`, ...(range ? { Range: range } : {}) } })
+  const r = await fetch(`https://www.googleapis.com/drive/v3/files/${driveId}?alt=media`, { headers: { Authorization: `Bearer ${dt}`, ...(range ? { Range: range } : {}) } })
   if (!r.ok && r.status !== 206) return new Response('unavailable', { status: 502 })
   const h = new Headers({ 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
     'Cross-Origin-Resource-Policy': 'same-site', 'Content-Disposition': 'inline' })

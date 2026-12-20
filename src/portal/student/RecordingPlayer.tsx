@@ -18,19 +18,49 @@ export function WatchRecording({ sessionId, label }: { sessionId: string; label:
 function Player({ sessionId, onClose }: { sessionId: string; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const [src, setSrc] = useState<string | null>(null)
+  const [parts, setParts] = useState<number[]>([])
+  const [part, setPart] = useState<number | null>(null)
   const [err, setErr] = useState(false)
   const expRef = useRef(0)
 
-  const fetchUrl = useCallback(async () => {
+  const fetchUrl = useCallback(async (wantedPart: number | null = part) => {
     const { data: { session } } = await supabase.auth.getSession()
-    const r = await fetch(`${MEDIA}/token`, { method: 'POST', headers: { Authorization: `Bearer ${session?.access_token ?? ''}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: sessionId }) })
+    const r = await fetch(`${MEDIA}/token`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session?.access_token ?? ''}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: sessionId, ...(wantedPart ? { part: wantedPart } : {}) }),
+    })
     if (!r.ok) throw new Error('denied')
-    const d = await r.json() as { url: string; exp: number }
+    const d = await r.json() as { url: string; exp: number; parts?: number[]; part?: number | null }
     expRef.current = d.exp
+    if (Array.isArray(d.parts)) setParts(d.parts)
+    if (d.part != null) setPart(d.part)
     return d.url
-  }, [sessionId])
+  }, [sessionId, part])
 
-  useEffect(() => { fetchUrl().then(setSrc).catch(() => setErr(true)) }, [fetchUrl])
+  useEffect(() => {
+    let live = true
+    void (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession()
+        const r = await fetch(`${MEDIA}/token`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${session?.access_token ?? ''}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: sessionId }),
+        })
+        if (!r.ok) throw new Error('denied')
+        const d = await r.json() as { url: string; exp: number; parts?: number[]; part?: number | null }
+        if (!live) return
+        expRef.current = d.exp
+        if (Array.isArray(d.parts)) setParts(d.parts)
+        if (d.part != null) setPart(d.part)
+        setSrc(d.url)
+      } catch {
+        if (live) setErr(true)
+      }
+    })()
+    return () => { live = false }
+  }, [sessionId])
 
   // Renew a minute before expiry, keeping the position and play state.
   useEffect(() => {
@@ -39,13 +69,13 @@ function Player({ sessionId, onClose }: { sessionId: string; onClose: () => void
       const v = video.current; if (!v) return
       const at = v.currentTime, playing = !v.paused
       try {
-        const next = await fetchUrl()
+        const next = await fetchUrl(part)
         setSrc(next)
         requestAnimationFrame(() => { const w = video.current; if (!w) return; w.currentTime = at; if (playing) void w.play() })
       } catch { /* keep playing what is buffered */ }
     }, 20_000)
     return () => clearInterval(t)
-  }, [src, fetchUrl])
+  }, [src, part, fetchUrl])
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -56,10 +86,24 @@ function Player({ sessionId, onClose }: { sessionId: string; onClose: () => void
     <div className="ax-player" role="dialog" aria-modal="true" onClick={onClose}>
       <div className="ax-player-box" onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
         <button type="button" className="ax-player-x" aria-label="Close" onClick={onClose}><X size={18} /></button>
+        {parts.length > 1 && (
+          <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
+            {parts.map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={`ink-btn${n === part ? ' on' : ''}`}
+                onClick={() => { setSrc(null); setErr(false); fetchUrl(n).then(setSrc).catch(() => setErr(true)) }}
+              >
+                Part {n}
+              </button>
+            ))}
+          </div>
+        )}
         {err ? <p className="ax-player-msg">Recording unavailable.</p> : !src ? <p className="ax-player-msg">…</p> : (
           <video ref={video} src={src} controls autoPlay playsInline preload="metadata"
             controlsList="nodownload noremoteplayback" disablePictureInPicture disableRemotePlayback
-            onError={async () => { try { const v = video.current; const at = v?.currentTime ?? 0; setSrc(await fetchUrl()); requestAnimationFrame(() => { if (video.current) video.current.currentTime = at }) } catch { setErr(true) } }} />
+            onError={async () => { try { const v = video.current; const at = v?.currentTime ?? 0; setSrc(await fetchUrl(part)); requestAnimationFrame(() => { if (video.current) video.current.currentTime = at }) } catch { setErr(true) } }} />
         )}
         <img className="ax-player-mark" src="/favicon.svg" alt="" aria-hidden draggable={false} />
       </div>

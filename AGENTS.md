@@ -241,3 +241,8 @@ Phases 1 to 3 (copy, website, Egypt backend) are live. Phase 4 (native apps) has
 - `session_recording_ready` fallback uses `"further notice in your Axiom Academy portal"` (matches `"It stays available until {{2}}"`).
 - `finalizeEndedSessions` skips cancelled, `no_show`, open incidents, active replacement meetings, and zero-activity sessions (alerts admins once instead of auto-completing); uses real `max(session_meetings.ended_at)` when known.
 - `checkRecordingTransfers` detects stuck transfers from `updated_at` (epoch placeholder falls back to `created_at`). Tests: `recording_notifications` **5/5**, `rls ok`.
+
+### 2026-12-20 — Multi-part recordings for replaced Zoom links (Migration 092)
+- Added `session_meetings.recording_drive_id` and `recording_transfers.meeting_id`.
+- `workers/media/src/index.ts`: `findRecordings()` now queues every meeting from `session_meetings` (plus `sessions.zoom_meeting_id` fallback), `pumpTransfers()` writes `session_meetings.recording_drive_id` per part (keeping `sessions.recording_drive_id` pointing to the first available part) and trashes each Zoom meeting only after its own part uploads. `POST /token` returns `{ url, exp, parts, part }` and accepts optional `part`; `GET /v/...` streams the requested part.
+- `src/portal/student/RecordingPlayer.tsx`: displays `Part 1` / `Part 2` switcher buttons when `parts.length > 1`.
