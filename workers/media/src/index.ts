@@ -91,6 +91,37 @@ async function findRecordings(env: Env, zt: () => Promise<string>) {
   }
 }
 
+/** After the video is safe in Drive: keep Zoom's transcript (text) for the contact-sharing check, then trash the Zoom copy.
+ *  Zoom writes the transcript some minutes after the video, so the Zoom copy waits for it, up to TRANSCRIPT_WAIT_MS. */
+const TRANSCRIPT_WAIT_MS = 3 * 3600e3
+async function settleZoom(env: Env, zt: () => Promise<string>, x: Any) {
+  const db = sb(env)
+  const r = await fetch(`https://api.zoom.us/v2/meetings/${uuidPath(x.meeting_uuid)}/recordings`, { headers: { Authorization: `Bearer ${await zt()}` } })
+  if (r.status === 404) { await db.patch(`recording_transfers?id=eq.${x.id}`, { trashed_at: new Date().toISOString() }); return }
+  const meta: Any = await r.json()
+  const tr = (meta.recording_files ?? []).find((f: Any) => f.file_type === 'TRANSCRIPT' && f.status === 'completed' && f.download_url)
+  let saved = false
+  if (tr) {
+    const dl = await fetch(tr.download_url, { headers: { Authorization: `Bearer ${await zt()}` } })
+    const text = dl.ok ? (await dl.text()).slice(0, 400_000) : ''
+    if (text.trim()) {
+      const h = { apikey: env.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' }
+      const put = await fetch(`${env.SUPABASE_URL}/rest/v1/session_transcripts?on_conflict=session_id,meeting_id`, { method: 'POST', headers: h, body: JSON.stringify({ session_id: x.session_id, meeting_id: String(x.meeting_id ?? x.meeting_uuid), text }) })
+      saved = put.ok
+    }
+  }
+  const waited = Date.now() - Date.parse(x.updated_at ?? x.created_at) > TRANSCRIPT_WAIT_MS
+  if (!saved && !waited) return                       // try again on the next run
+  await fetch(`https://api.zoom.us/v2/meetings/${uuidPath(x.meeting_uuid)}/recordings?action=trash`, { method: 'DELETE', headers: { Authorization: `Bearer ${await zt()}` } })
+  await db.patch(`recording_transfers?id=eq.${x.id}`, { trashed_at: new Date().toISOString() })
+}
+
+/** Transfers already done whose Zoom copy is still waiting for its transcript. */
+async function settlePending(env: Env, zt: () => Promise<string>) {
+  const rows = await sb(env).get('recording_transfers?select=*&status=eq.done&trashed_at=is.null&order=updated_at&limit=5')
+  for (const x of rows) await settleZoom(env, zt, x).catch((e) => console.error('settle', e))
+}
+
 async function pumpTransfers(env: Env, zt: () => Promise<string>) {
   const db = sb(env)
   const t0 = Date.now()
@@ -141,7 +172,7 @@ async function pumpTransfers(env: Env, zt: () => Promise<string>) {
         if (x.meeting_id) await db.patch(`session_meetings?session_id=eq.${s.id}&meeting_id=eq.${encodeURIComponent(String(x.meeting_id))}`, { recording_drive_id: driveId })
         // Keep sessions.recording_drive_id pointing to the first available part for backward compatibility.
         if (!s.recording_drive_id) await db.patch(`sessions?id=eq.${s.id}`, { recording_drive_id: driveId, recording_url: null, recording_ready_at: new Date().toISOString() })
-        await fetch(`https://api.zoom.us/v2/meetings/${uuidPath(x.meeting_uuid)}/recordings?action=trash`, { method: 'DELETE', headers: { Authorization: `Bearer ${await zt()}` } })
+        await settleZoom(env, zt, { ...x, status: 'done' }).catch((e) => console.error('settle', e))
       }
     } catch (e) {
       const attempts = x.attempts + 1
@@ -255,6 +286,7 @@ export default {
     ctx.waitUntil((async () => {
       try { await findRecordings(env, zt) } catch (e) { console.error('find', e) }
       try { await pumpTransfers(env, zt) } catch (e) { console.error('pump', e) }
+      try { await settlePending(env, zt) } catch (e) { console.error('settle', e) }
     })())
   },
 }
