@@ -1,6 +1,7 @@
 // Academic support chat: a student asks their tutor any time after their first session, in the app.
 // Every message between them is checked before it is delivered: contact details are removed, anything doubtful waits for an admin.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
+import { adminCard } from './admin-card.ts'
 import { claudeJson, digits, env, fileParts, first, hardFilter, MIME_EXT, MODELS, notifyAdmin, oneLine, waDownload, waNumber } from './relay.ts'
 import { pushUser } from './push.ts'
 import { sendSessionUpdate } from './session-messaging.ts'
@@ -132,7 +133,7 @@ export async function processMessage(db: SupabaseClient, id: string) {
     const { data: held } = await db.from('support_messages').update({ status: 'held', reason: d.hold, body: d.text?.slice(0, 4000) ?? (m.kind === 'text' ? m.body : null), needs_reply: d.needsReply }).eq('id', id).eq('status', 'checking').select('id')
     if (held?.length) {
       const p = await around(db, t)
-      await notifyAdmin(db, `🎓 *رسالة مستنية مراجعتك* في شات ${p.student?.full_name ?? 'طالب'} و${p.tutor?.full_name ?? 'المدرّس'}\nمن ${m.sender === 'tutor' ? 'المدرّس' : 'الطالب'} · السبب: ${d.hold}\n"${preview({ ...m, body: text }).slice(0, 400)}"\n${ADMIN_URL}?open=${t.id}`)
+      await notifyAdmin(db, adminCard({ icon: '🎓', title: 'رسالة مستنية مراجعتك', rows: [['الطالب', p.student?.full_name], ['المدرّس', p.tutor?.full_name], ['من', m.sender === 'tutor' ? 'المدرّس' : 'الطالب'], ['السبب', d.hold], ['الرسالة', `"${preview({ ...m, body: text }).slice(0, 400)}"`]], ask: 'راجعها وقرر', link: `${ADMIN_URL}?open=${t.id}` }))
     }
     return
   }
@@ -156,7 +157,7 @@ async function announce(db: SupabaseClient, id: string) {
   const said = preview(m)
   const title = p.subject ?? 'tutoring'
   if (!t.tutor_id && m.sender === 'student') {
-    await notifyAdmin(db, `🎓 *سؤال من ${p.student?.full_name ?? 'طالب'}* (لسه ما أخدش حصة مع مدرّس):\n"${said.slice(0, 500)}"\n${ADMIN_URL}?open=${t.id}`)
+    await notifyAdmin(db, adminCard({ icon: '🎓', title: 'سؤال من طالب لسه ما أخدش حصة', rows: [['الطالب', p.student?.full_name], ['السؤال', `"${said.slice(0, 500)}"`]], ask: 'رد عليه', link: `${ADMIN_URL}?open=${t.id}` }))
     return
   }
   const told = async (to: 'student' | 'tutor', readAt: string | null) => {
@@ -171,7 +172,7 @@ async function announce(db: SupabaseClient, id: string) {
     const sent = to ? await sendSessionUpdate(db, to, 'tutor', `🎓 ${who}${p.subject ? ` (${p.subject})` : ''}:\n\n${said.slice(0, 1200)}\n\nرد من الداشبورد: ${await tutorLink(db, t.tutor_id)}\nأو اعمل Reply على الرسالة دي.`,
       [{ name: 'tutor_student_question', params: [title, oneLine(said, 800)] }]) : { id: null }
     if (sent.id) await db.from('support_messages').update({ notify_wa_id: sent.id }).eq('id', id)
-    else if (m.sender === 'student') await notifyAdmin(db, `🎓 *سؤال ماوصلش تنبيهه للمدرّس* ${p.tutor?.full_name ?? ''} على الواتساب. السؤال ظاهر في الداشبورد بتاعه:\n"${said.slice(0, 300)}"\n${ADMIN_URL}?open=${t.id}`)
+    else if (m.sender === 'student') await notifyAdmin(db, adminCard({ icon: '🎓', title: 'سؤال ما وصلش تنبيهه للمدرّس', rows: [['الطالب', p.student?.full_name], ['المدرّس', p.tutor?.full_name], ['السؤال', `"${said.slice(0, 300)}"`], ['ملحوظة', 'ظاهر في داشبورد المدرّس']], ask: 'كلّم المدرّس', link: `${ADMIN_URL}?open=${t.id}` }))
   }
   if (m.sender !== 'student') {
     const from = m.sender === 'tutor' ? { en: 'Your tutor', ar: 'المدرّس' } : { en: 'Axiom Academy', ar: 'أكسيوم أكاديمي' }
@@ -255,6 +256,6 @@ export async function supportTick(db: SupabaseClient, now = Date.now()) {
       const sent = to ? await sendSessionUpdate(db, to, 'tutor', `⏰ الطالب لسه مستني ردك من ${late} دقيقة:\n\n${said.slice(0, 600)}\n\nرد من الداشبورد: ${await tutorLink(db, t.tutor_id)}\nأو اعمل Reply على الرسالة دي.`,
         [{ name: 'tutor_student_question', params: [p.subject ?? 'tutoring', oneLine(said, 800)] }]) : { id: null }
       if (sent.id && q) await db.from('support_messages').update({ notify_wa_id: sent.id }).eq('id', q.id)
-    } else await notifyAdmin(db, `🎓 *سؤال من غير رد من ${Math.floor(late / 60)} ساعة*\n${p.student?.full_name ?? 'الطالب'} مستني ${p.tutor?.full_name ?? 'المدرّس'}:\n"${said.slice(0, 400)}"\nرد إنت أو حوّله لمدرّس تاني: ${ADMIN_URL}?open=${t.id}`)
+    } else await notifyAdmin(db, adminCard({ icon: '🎓', title: `سؤال من غير رد من ${Math.floor(late / 60)} ساعة`, rows: [['الطالب', p.student?.full_name], ['المدرّس', p.tutor?.full_name], ['السؤال', `"${said.slice(0, 400)}"`]], ask: 'رد إنت أو حوّله لمدرّس تاني', link: `${ADMIN_URL}?open=${t.id}` }))
   }
 }

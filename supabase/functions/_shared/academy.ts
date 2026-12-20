@@ -1,4 +1,5 @@
 import { chatCfg, customerWhileHuman, isHuman, staffMessage } from './chat-mode.ts'
+import { adminCard } from './admin-card.ts'
 import { agentOff, whatsAppRepliesPaused } from './whatsapp-control.ts'
 import { waitForPerson } from './desk.ts'
 import { isWorkAttachment } from './media-policy.ts'
@@ -441,7 +442,7 @@ export async function handleAcademy(db: SupabaseClient, m: any) {
 
   if (who.student && typeof out.for_tutor === 'string' && out.for_tutor.trim()) {
     const asked = await askTutor(db, who.student.id, typeof out.session_code === 'string' ? out.session_code : null, out.for_tutor.trim()).catch(() => false)
-    if (!asked) await notifyAdmin(db, `🙋 *Axiom:* ${label} has a question for their tutor that I couldn't pass on (no tutor reachable):\n"${out.for_tutor.slice(0, 300)}"`)
+    if (!asked) await notifyAdmin(db, adminCard({ icon: '🙋', title: 'Axiom: سؤال لمدرّس ما قدرتش أوصّله', rows: [['الطالب', label], ['السبب', 'مفيش مدرّس متاح'], ['السؤال', `"${out.for_tutor.slice(0, 300)}"`]], ask: 'ابعته للمدرّس بنفسك' }))
   }
   // Keep the lead up to date with what the AI learned.
   if (who.leadId && out.lead) {
@@ -453,6 +454,6 @@ export async function handleAcademy(db: SupabaseClient, m: any) {
     if (!lead?.message) upd.message = text.slice(0, 1000)
     if (Object.keys(upd).length) await db.from('leads').update(upd).eq('id', who.leadId)
   }
-  if (who.isNew) await notifyAdmin(db, `🎯 New enquiry: ${label} (+${number})\n"${text.slice(0, 100)}"${out.escalate ? `\n🙋 ${String(out.reason ?? '').slice(0, 120)}` : ''}`)
-  else if (out.escalate) await notifyAdmin(db, `🙋 Axiom +${number} ${label}: ${String(out.reason ?? '').slice(0, 120)}\n"${text.slice(0, 100)}"`)
+  if (who.isNew) await notifyAdmin(db, adminCard({ icon: '🎯', title: 'استفسار جديد', rows: [['الاسم', label], ['الرقم', `+${number}`], ['الرسالة', `"${text.slice(0, 100)}"`], ['محتاج رد منك', out.escalate ? String(out.reason ?? '').slice(0, 120) : null]] }))
+  else if (out.escalate) await notifyAdmin(db, adminCard({ icon: '🙋', title: 'محتاج رد منك', rows: [['الاسم', label], ['الرقم', `+${number}`], ['السبب', String(out.reason ?? '').slice(0, 120)], ['الرسالة', `"${text.slice(0, 100)}"`]] }))
 }

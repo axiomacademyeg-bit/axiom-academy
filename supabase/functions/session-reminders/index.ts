@@ -1,4 +1,5 @@
 import { runWhatsAppPurchases } from '../_shared/whatsapp-conversions.ts'
+import { adminCard } from '../_shared/admin-card.ts'
 import { coordinationMaintenance, checkTutorOfferSla } from '../_shared/session-coordination.ts'
 import { checkSessionPayments, checkTrialSessions } from '../_shared/session-payment.ts'
 import { scanTranscripts } from '../_shared/transcript-scan.ts'
@@ -202,7 +203,7 @@ async function newActivity(db: SupabaseClient) {
     await enqueueMetaCapiEvent(db, { eventId: `assignment_${a.id}`, eventName: 'SubmitAssignmentRequest', studentId: a.student_id, customData: { type: a.kind } }).catch(() => {})
   }
   for (const l of leads ?? []) {
-    await notifyAdmin(db, `🎯 *New ${l.source} enquiry* — ${l.name}${l.phone ? ` (${l.phone})` : ''}${l.email ? ` · ${l.email}` : ''}${l.subject ? `\nSubject: ${l.subject}` : ''}${l.message ? `\n"${l.message.slice(0, 300)}"` : ''}`)
+    await notifyAdmin(db, adminCard({ icon: '🎯', title: `استفسار جديد (${l.source})`, rows: [['الاسم', l.name], ['التليفون', l.phone], ['الإيميل', l.email], ['المادة', l.subject], ['الرسالة', l.message ? `"${l.message.slice(0, 300)}"` : null]] }))
     await enqueueMetaCapiEvent(db, { eventId: `lead_${l.id}`, eventName: 'Lead', email: l.email, phone: l.phone }).catch(() => {})
   }
 }
