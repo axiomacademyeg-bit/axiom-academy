@@ -42,7 +42,8 @@ Migrations: add the next numbered file, wrap it in `begin; … commit;`, pass `t
 1. The owner tries one full session with the two test accounts (the earlier trial booking was cancelled). Fix what comes up.
 2. Tell tutors they are expected to answer questions at any time, and whether that is paid. Owner decides.
 3. Payments for Egypt: needs the owner's EGP prices (individual and group) and Vodafone Cash / InstaPay details. Some screens still say AED.
-4. Student requests to postpone or cancel, a "problem with the session" button, tutor notes and files in `/tutor`.
+4. **Full tutor dashboard (the owner wants this next):** build it phase by phase from `docs/tutor-dashboard-plan.md`.
+   Also: student requests to postpone or cancel, and a "problem with the session" button for students.
 5. New iOS and Android builds (chat, microphone, new screens), push keys (Firebase, APNs), screen-capture block, store listings. Next build numbers are in the native apps note below.
 6. Automatic social posting: the n8n server (`~/.config/axiom/n8n-api.env` has its address) is ready but has no workflow; waiting for new creatives.
 7. Medicine admin email for `assistant_state.admin_routing`, and a backup plan for student data.
