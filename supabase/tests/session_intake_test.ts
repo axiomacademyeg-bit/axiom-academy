@@ -51,7 +51,7 @@ Deno.test('Booking intake: reads documents only, sorts them, skips busy tutors, 
     const u = String(url), body = String(init?.body ?? '')
     if (u.includes('generativelanguage')) {
       ai.push(body)
-      const out = body.includes('pick the best freelance tutor')
+      const out = body.includes('pick the best tutor')
         ? { picks: [{ tutor_id: 'tA', reason: 'taught Thermo' }, { tutor_id: 'tB', reason: 'free and strong in cycles' }] }
         : { summary: 'Exam prep on Rankine cycles', topics: ['Rankine'], level: 'Year 2', looks_like_assignment: false, files: [{ name: 'slides.pptx', category: 'lecture_slides', topics: 'Rankine cycle' }] }
       return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(out) }] } }] })
