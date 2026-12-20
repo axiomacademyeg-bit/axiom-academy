@@ -37,7 +37,7 @@ export function sanitizeAvailability(raw: Row): TutorAvailability | null {
     const end = String(w?.end ?? '')
     if (!Number.isInteger(day) || day < 0 || day > 6) return null
     const sm = toMin(start), em = toMin(end)
-    if (sm < 0 || em < 0 || sm >= em) return null
+    if (sm < 0 || em < 0 || sm === em) return null // end <= start means the slot runs past midnight
     weekly.push({ day, start, end })
   }
   const offIn = Array.isArray(raw.days_off) ? raw.days_off : []
@@ -77,7 +77,13 @@ export function availabilityStatus(avail: TutorAvailability | null | undefined, 
   if (avail.days_off?.includes(start.date)) return 'busy'
   if (!avail.weekly?.length) return 'not_set'
   const endMin = start.minutes + Math.max(1, durationMin)
-  const covers = avail.weekly.some((w) => w.day === start.day && toMin(w.start) <= start.minutes && toMin(w.end) >= endMin)
+  const span = (w: AvailabilitySlot) => { const a = toMin(w.start); let b = toMin(w.end); if (b <= a) b += 1440; return [a, b] as const }
+  const covers = avail.weekly.some((w) => {
+    const [a, b] = span(w)
+    if (w.day === start.day && a <= start.minutes && b >= endMin) return true
+    // the part after midnight of the previous day's overnight slot
+    return (w.day + 1) % 7 === start.day && b > 1440 && start.minutes + 1440 >= a && endMin + 1440 <= b
+  })
   return covers ? 'free' : 'busy'
 }
 

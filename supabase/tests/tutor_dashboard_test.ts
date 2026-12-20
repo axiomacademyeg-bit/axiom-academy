@@ -62,7 +62,7 @@ Deno.test('availability hints report free, busy, or not_set accurately', () => {
   eq(availabilityStatus(avail, '2026-12-21T15:30:00Z', 60), 'busy', 'runs past end of window')
   eq(availabilityStatus(avail, '2026-12-28T12:00:00Z', 60), 'busy', 'day off overrides weekly')
   eq(availabilityStatus(avail, '2026-12-22T12:00:00Z', 60), 'busy', 'Tuesday not set in weekly')
-  eq(sanitizeAvailability({ weekly: [{ day: 1, start: '18:00', end: '12:00' }] }), null, 'start >= end rejected')
+  eq(sanitizeAvailability({ weekly: [{ day: 1, start: '18:00', end: '18:00' }] }), null, 'zero-length slot rejected')
 })
 Deno.test('taught students check, first-name filter, and problem kinds', () => {
   eq(hasTaught({ tutor_id: 't1', status: 'completed', starts_at: ago, duration: 60 }, 't1', now), true, 'completed by tutor')
@@ -75,4 +75,12 @@ Deno.test('taught students check, first-name filter, and problem kinds', () => {
   eq(isProblemKind('connection'), true, 'connection')
   eq(isProblemKind('other'), true, 'other')
   eq(isProblemKind('delete_session'), false, 'unknown problem rejected')
+})
+
+Deno.test('overnight availability slots are accepted and cover after-midnight starts', () => {
+  const avail = sanitizeAvailability({ timezone: 'UTC', weekly: [{ day: 1, start: '22:00', end: '02:00' }], days_off: [] })
+  if (!avail) throw new Error('overnight slot rejected')
+  eq(availabilityStatus(avail, '2026-12-21T23:00:00Z', 60), 'free', 'Monday 23:00')
+  eq(availabilityStatus(avail, '2026-12-22T00:30:00Z', 60), 'free', 'Tuesday 00:30 (after midnight)')
+  eq(availabilityStatus(avail, '2026-12-22T01:30:00Z', 60), 'busy', 'runs past 02:00')
 })
