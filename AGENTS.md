@@ -191,3 +191,8 @@ Phases 1 to 3 (copy, website, Egypt backend) are live. Phase 4 (native apps) has
 - **Session drawer:** `SessionAgreement.tsx` on top (who agreed, the time on the table, one approve button, "ask for payment first", set the time yourself); tutor choice, payment and history, and editing are folded. `agreement.ts` decides the stage. Sending the request to the tutor again restarts the agreement, so it is separate from approving.
 - Sessions page: requests show their stage and the time being agreed (also in the calendar), those needing the admin first; it checks for changes every 20 s. Side menu is grouped.
 - Checked on a local copy with WhatsApp and Zoom faked: late acceptance, approval, Zoom failure and retry, clash, phone width. Test: `visible_agreement_test.sql`.
+
+### 2026-12-20 — Tutor dashboard Phase 1 (structure & daily work)
+- Split `src/portal/tutor/TutorApp.tsx` into `api.ts`, `Enter.tsx`, `Home.tsx`, `Schedule.tsx`, `SessionItem.tsx`, `SessionPage.tsx`, `Students.tsx`, `Profile.tsx`, with real routes (`/tutor`, `/tutor/schedule`, `/tutor/sessions/:id`, `/tutor/students`, `/tutor/questions`, `/tutor/profile`).
+- Desktop sidebar + mobile bottom bar (`<= 820px`); existing `/tutor`, `/tutor/enter#…` and `?open=` alert jump preserved.
+- Home shows next confirmed session with countdown + Join, KPI cards (needs reply, unread questions, missing notes), reply list, and sessions missing notes. Schedule adds Week / List views (Saturday-first Cairo week). `tutor` function now returns `notes` (only for `past`/`confirmed`, filtered with `hardFilter`) and `has_notes`.

@@ -90,6 +90,8 @@ async function list(db: SupabaseClient, me: string) {
       by_student: last?.kind === 'propose' && last.actor === s.student_id,
       can_suggest: c?.tutor_id === me,
       join_url: live ? tutorJoinUrl(s) : null,
+      notes: state === 'past' || state === 'confirmed' ? (clean(s.notes) || null) : null,
+      has_notes: Boolean(String(s.notes ?? '').trim()),
       files: (files.get(s.id) ?? []).map((f) => ({ id: f.id, name: clean(f.original_name) || 'Material', size: f.size, attached: f.attached })),
     }
   })
