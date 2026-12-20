@@ -3,6 +3,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { askJson, filePart, suggestTutors } from './ai.ts'
 import { driveToken, driveDownload, notifyAdmin } from './relay.ts'
+import { adminCard, type CardRow } from './admin-card.ts'
 
 type Part = Record<string, unknown>
 type FileRow = { original_name: string; storage_path: string; mime_type: string; size: number }
@@ -92,14 +93,18 @@ export async function alertNewRequests(db: SupabaseClient, fmt: (iso: string) =>
       s.subject_id ? db.from('subjects').select('title').eq('id', s.subject_id).single() : Promise.resolve({ data: null }),
     ])
     const b = await prepareSessionRequest(db, s.id).catch((e) => { console.error('[intake]', e); return null })
-    const lines = [`📅 *New booking S-${s.ref}* — ${student?.full_name ?? 'Student'}${student?.phone ? ` (+${String(student.phone).replace(/\D/g, '')})` : ''} · ${subject?.title ?? 'Session'} · ${fmt(s.starts_at)} (Cairo) · ${s.duration} min`]
-    if (s.request_note) lines.push(`📝 "${s.request_note.slice(0, 100)}"`)
-    if (b?.summary) lines.push(`🧠 ${String(b.summary).slice(0, 150)}`)
-    if (b) lines.push(`📂 ${materialsLine(b)}`)
-    if (b?.looks_like_assignment) lines.push('⚠️ Looks like an assignment, not a session.')
-    if (b?.picks.length) lines.push(`👩‍🏫 ${b.picks.map((p, i) => `${i + 1}. ${p.name}`).join('  ')}`)
-    else lines.push('👩‍🏫 No tutor free or matching.')
-    lines.push(b?.picks.length ? 'Reply with the number or a name.' : 'Reply with a tutor\'s name.')
+    const rows: CardRow[] = [
+      ['الطالب', `${student?.full_name ?? 'طالب'}${student?.phone ? ` (+${String(student.phone).replace(/\D/g, '')})` : ''}`],
+      ['المادة', subject?.title ?? 'حصة'],
+      ['الميعاد', `${fmt(s.starts_at)} (القاهرة)`],
+      ['المدة', `${s.duration} دقيقة`],
+      ['ملاحظة الطالب', s.request_note ? `"${s.request_note.slice(0, 100)}"` : null],
+      ['ملخص', b?.summary ? String(b.summary).slice(0, 150) : null],
+      ['الملفات', b ? materialsLine(b) : null],
+      ['تنبيه', b?.looks_like_assignment ? 'شكله واجب مش حصة' : null],
+      ['المدرّسين المقترحين', b?.picks.length ? b.picks.map((p, i) => `${i + 1}. ${p.name}`).join('  ') : 'مفيش مدرّس متاح أو مناسب'],
+    ]
+    const lines = [adminCard({ icon: '📅', title: 'حجز جديد', code: `S-${s.ref}`, rows, ask: b?.picks.length ? 'ابعت رقم المدرّس أو اسمه' : 'ابعت اسم المدرّس' })]
     await notifyAdmin(db, lines.join('\n'))
   }
 }

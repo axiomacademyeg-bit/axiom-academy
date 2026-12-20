@@ -33,7 +33,7 @@ Deno.test('continue unpaid pauses neutrally; paid receipt resumes both; repeated
  const tutor=f.messages.filter(x=>x.party==='tutor');assert(tutor.length===1 && tutor[0].body.includes('Please pause'),'neutral pause missing')
  assert(!/money|pay|trial|EGP|Vodafone/i.test(tutor[0].body),'tutor payment disclosure')
  await checkTrialSessions(f.db,start+31*60000,f.io);await checkTrialSessions(f.db,start+32*60000,f.io)
- assert(f.alerts.filter(x=>x.includes('15 دقيقة منذ')).length===1 && f.row.status==='scheduled','unpaid alert/no cancel')
+ assert(f.alerts.filter(x=>x.includes('مرّت 15 دقيقة')).length===1 && f.row.status==='scheduled','unpaid alert/no cancel')
  Object.assign(f.row,{payment_state:'proof_submitted',payment_amount:400,payment_proof_drive_id:'receipt',is_test:true})
  // Skip purchase tracking only; transport still exercises the resume messages below.
  f.row.is_test=false

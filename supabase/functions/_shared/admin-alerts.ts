@@ -9,7 +9,7 @@ const chatKey = (text: string) => text.match(/\+\d{6,}/)?.[0] ?? text.match(/\bA
 export function routeAlert(text: string): AlertRoute {
   if (/Reply \*yes\*/.test(text)) return { level: 'send', key: null }
   // Progress the owner doesn't act on, or a second alert about something already alerted.
-  if (/^👍 /.test(text) || /^✅ .*tutor accepted/.test(text) || /^✅ تم الاتفاق/.test(text)) return { level: 'record', key: null }
+  if (/^👍 /.test(text) || /^✅ .*tutor accepted/.test(text) || /^✅ \*?تم الاتفاق/.test(text)) return { level: 'record', key: null }
   if (/^⚠️ A-\d+: Not sent \(Held by the reviewer/.test(text)) return { level: 'record', key: null }
   if (/^📥 (Axiom|Tutoring):.* for \*/.test(text)) return { level: 'record', key: null }
   if (/^🛑 \*Message held/.test(text)) {

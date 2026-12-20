@@ -16,6 +16,7 @@ import { logSessionAudit } from './session-sla.ts'
 import { pushUser } from './push.ts'
 import { enqueueMetaCapiEvent } from './meta-capi.ts'
 import { hasValidPaymentChoice } from './sessions.ts'
+import { sessionCard, sessionFacts, adminCard, factRows } from './admin-card.ts'
 
 type Row = Record<string, any>
 export const code = (s: Row) => `S-${s.ref}`
@@ -82,19 +83,17 @@ export async function askBookingChoice(db: SupabaseClient, sessionId: string, he
   if ((s.payment_state ?? 'none') === 'none') {
     await db.from('sessions').update({ payment_state: 'awaiting_price', payment_currency: 'EGP' }).eq('id', s.id).eq('payment_state', 'none')
   }
-  const [{ data: subject }, elig] = await Promise.all([
-    s.subject_id ? db.from('subjects').select('title').eq('id', s.subject_id).maybeSingle() : Promise.resolve({ data: null }),
-    isStudentTrialEligible(db, s.student_id, s.id),
-  ])
+  const [facts, elig] = await Promise.all([sessionFacts(db, s.id), isStudentTrialEligible(db, s.student_id, s.id)])
   const count = Number(s.student_count ?? 1)
-  const crmUrl = `https://axiomacademyeg.com/admin/sessions?open=${s.id}`
   const choiceBlock = [
-    `💳 Choose how ${code(s)} (${subject?.title ?? 'Session'}, ${s.duration ?? 60} min, ${count} student${count === 1 ? '' : 's'}) is paid:`,
-    `1️⃣ Pay now — set EGP price (Vodafone Cash + receipt)`,
-    `2️⃣ Free 20-min trial${elig.eligible ? ' (first session)' : ' (not eligible)'}`,
-    `3️⃣ Pay later — confirm now & record owed EGP / hours`,
-    `4️⃣ Free — confirm now & record reason`,
-    `🔗 ${crmUrl}`,
+    adminCard({ icon: '💳', title: 'اختار طريقة الدفع', code: facts.code, rows: factRows(facts, count > 1 ? [['عدد الطلاب', count]] : []) }),
+    '',
+    '1️⃣ ادفع الآن — حدد السعر (EGP) + إيصال',
+    `2️⃣ تجربة مجانية 20 دقيقة${elig.eligible ? ' (أول حصة)' : ' (غير متاحة)'}`,
+    '3️⃣ ادفع بعدين — أكّد دلوقتي وسجّل المستحق',
+    '4️⃣ مجانية — أكّد وسجّل السبب',
+    '',
+    facts.link,
   ].join('\n')
   const fullBody = `${headline}\n\n${choiceBlock}`
 
@@ -369,7 +368,7 @@ export async function recordTrialChoice(
       .eq('id', s.id).eq('payment_state', s.payment_state).is('trial_student_choice', null).select('id')
     if (!won?.length) return { ok: false, error: 'choice_already_recorded', message: 'A choice was already recorded.' }
     await logSessionAudit(db, { session_id: s.id, event: 'trial_student_choice', actor_id: studentId, detail: { choice: 'stop' } })
-    await io.alert(db, `⏹️ *${code(s)}*: الطالب اختار التوقف بعد الـ 20 دقيقة التجريبية (Stop here). الحصة هتنتهي عند الدقيقة 20 بدون رسوم:\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`)
+    await io.alert(db, await sessionCard(db, s.id, { icon: '⏹️', title: 'الطالب اختار التوقف بعد التجربة', extra: [['القرار', 'Stop here — بدون رسوم'], ['اللي هيحصل', 'الحصة هتنتهي عند الدقيقة 20']] }))
     return {
       ok: true,
       message: '✅ تم تسجيل اختيارك بالتوقف بعد الـ 20 دقيقة المجانية بدون أي رسوم.\nRecorded: stopping after the 20-minute free trial with no charge.',
@@ -401,7 +400,7 @@ export async function recordTrialChoice(
   })
 
   if (alreadyPaid) {
-    await io.alert(db, `▶️ *${code(s)}*: الطالب اختار استكمال الحصة التجريبية (Continue — مدفوعة بالفعل):\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`)
+    await io.alert(db, await sessionCard(db, s.id, { icon: '▶️', title: 'الطالب اختار يكمّل الحصة التجريبية', extra: [['القرار', 'Continue'], ['الدفع', 'مدفوعة بالفعل']] }))
     return {
       ok: true,
       message: '✅ تم تسجيل اختيارك لاستكمال الحصة.\nRecorded: continuing your session.',
@@ -439,10 +438,7 @@ export async function recordTrialChoice(
   }
 
   // 3) Admin is alerted immediately to set the EGP price / confirm receipt.
-  await io.alert(
-    db,
-    `▶️ *${code(s)}*: الطالب اختار استكمال الحصة التجريبية (Continue — لم يدفع بعد). تم إبلاغ المدرّس بالتوقف المؤقت — افتح الحصة وحدد السعر بالجنيه (EGP) علشان الطالب يحوّل ونكمّل:\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`,
-  )
+  await io.alert(db, await sessionCard(db, s.id, { icon: '▶️', title: 'الطالب اختار يكمّل الحصة التجريبية', extra: [['القرار', 'Continue'], ['الدفع', 'لسه ما دفعش'], ['المدرّس', 'اتبلّغ يوقف مؤقتًا']], ask: 'حدد السعر بالجنيه (EGP) علشان الطالب يحوّل ونكمّل' }))
   return { ok: true, message: studentBody }
 }
 
@@ -512,7 +508,7 @@ export async function recordPortalReceipt(db: SupabaseClient, studentId: string,
     payment_reject_reason: null,
   }).eq('id', s.id)
   await logSessionAudit(db, { session_id: s.id, event: 'payment_proof_received', actor_id: studentId, detail: { source: 'portal', path: storagePath } })
-  await notifyAdmin(db, `🧾 *${code(s)}*: الطالب رفع إيصال الدفع (${s.payment_amount ?? 0} EGP) من البورتال.\nافتح الحصة للتأكيد أو الرفض:\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`)
+  await notifyAdmin(db, await sessionCard(db, s.id, { icon: '🧾', title: 'الطالب رفع إيصال الدفع', extra: [['المبلغ', `${s.payment_amount ?? 0} EGP`], ['من', 'البورتال']], ask: 'افتح الحصة وأكّد أو ارفض' }))
   return { ok: true }
 }
 
@@ -536,7 +532,7 @@ export async function receiveSessionReceipt(db: SupabaseClient, s: Row, file: { 
       body: `🧾 *${code(s)}*: إيصال دفع لمبلغ *${s.payment_amount ?? 0} EGP*. راجع التحويل، ثم:` })
     if (r?.id) asked++
   }
-  if (!asked) await notifyAdmin(db, `🧾 ${code(s)}: الطالب بعت إيصال دفع (${s.payment_amount ?? 0} EGP). افتح الحصة للتأكيد أو الرفض:\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`)
+  if (!asked) await notifyAdmin(db, await sessionCard(db, s.id, { icon: '🧾', title: 'الطالب بعت إيصال دفع', extra: [['المبلغ', `${s.payment_amount ?? 0} EGP`], ['من', 'واتساب']], ask: 'افتح الحصة وأكّد أو ارفض' }))
   return `✅ وصلنا الإيصال لحصة *${code(s)}*. هنراجعه ونأكدلك في أقرب وقت.\nWe received your receipt for *${code(s)}* and will review it shortly.`
 }
 
@@ -801,19 +797,12 @@ export async function checkTrialSessions(db: SupabaseClient, now = Date.now(), i
         .update({ trial_admin_alerted_at: nowIso })
         .eq('id', s.id).is('trial_admin_alerted_at', null).select('id')
       if (claimed?.length) {
-        const [{ data: st }, { data: sub }] = await Promise.all([
-          db.from('profiles').select('full_name').eq('id', s.student_id).maybeSingle(),
-          s.subject_id ? db.from('subjects').select('title').eq('id', s.subject_id).maybeSingle() : Promise.resolve({ data: null }),
-        ])
         const choiceLabel = s.trial_student_choice === 'continue'
           ? `استكمال الحصة — Continue (حالة الدفع: ${s.payment_state})`
           : s.trial_student_choice === 'stop'
             ? 'التوقف عند 20 دقيقة — Stop here (بدون رسوم)'
             : 'لم يرد — No answer (القرار عندك ومفيش رسوم تلقائية)'
-        await io.alert(
-          db,
-          `⏱️ *${code(s)}* (الدقيقة 20 — حصة تجريبية · ${st?.full_name ?? 'طالب'} · ${sub?.title ?? 'حصة'}):\nاختيار الطالب: *${choiceLabel}*\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`,
-        )
+        await io.alert(db, await sessionCard(db, s.id, { icon: '⏱️', title: 'الدقيقة 20 — الحصة التجريبية', extra: [['اختيار الطالب', choiceLabel]], ask: 'القرار عندك' }))
         await logSessionAudit(db, {
           session_id: s.id,
           event: 'trial_admin_alerted',
@@ -839,10 +828,7 @@ export async function checkTrialSessions(db: SupabaseClient, now = Date.now(), i
         .update({ trial_unpaid_alerted_at: nowIso })
         .eq('id', s.id).is('trial_unpaid_alerted_at', null).select('id')
       if (claimed?.length) {
-        await io.alert(
-          db,
-          `⏰ *${code(s)}*: مرّت 15 دقيقة منذ اختيار الطالب استكمال الحصة التجريبية (Continue) ولم يتأكد الدفع بعد (${s.payment_state}). الحصة موقوفة مؤقتًا ولم تُلغَ تلقائيًا:\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`,
-        )
+        await io.alert(db, await sessionCard(db, s.id, { icon: '⏰', title: 'مرّت 15 دقيقة والدفع لسه ما اتأكدش', extra: [['اختيار الطالب', 'Continue'], ['حالة الدفع', s.payment_state], ['الحصة', 'موقوفة مؤقتًا ولم تُلغَ']], ask: 'أكّد الدفع أو تابع مع الطالب' }))
         await logSessionAudit(db, {
           session_id: s.id,
           event: 'trial_unpaid_15m_alerted',
@@ -886,7 +872,7 @@ export async function checkSessionPayments(db: SupabaseClient, now = Date.now())
         .update({ payment_overdue_alerted_at: new Date(now).toISOString() })
         .eq('id', s.id).is('payment_overdue_alerted_at', null).select('id')
       if (claimed?.length) {
-        await notifyAdmin(db, `⏰ *${code(s)}*: عدّت مهلة الـ 12 ساعة للدفع (${s.payment_amount ?? 0} EGP) وما وصلش تأكيد. الحصة ما اتلغتش تلقائي:\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`)
+        await notifyAdmin(db, await sessionCard(db, s.id, { icon: '⏰', title: 'عدّت مهلة الدفع (12 ساعة)', extra: [['المبلغ', `${s.payment_amount ?? 0} EGP`], ['الحالة', 'ما وصلش تأكيد دفع'], ['الحصة', 'ما اتلغتش تلقائي']], ask: 'تابع مع الطالب أو الغي الحصة' }))
         alerted++
       }
     }

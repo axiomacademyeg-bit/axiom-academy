@@ -9,6 +9,7 @@ import { zoomToken } from './sessions.ts'
 import { askAdmin, askChoices } from './session-buttons.ts'
 import { endMeeting, meetingLive, meetingTopic, personalLinks, tutorJoinUrl } from './zoom-links.ts'
 import { markTrialStarted } from './session-payment.ts'
+import { adminCard, type CardRow } from './admin-card.ts'
 
 const MIN = 60000
 export async function disruptionCfg(db: SupabaseClient): Promise<Cfg> {
@@ -126,8 +127,9 @@ async function alertOnce(db: SupabaseClient, L: NonNullable<Loaded>, incId: numb
 }
 const adminText = (L: NonNullable<Loaded>, what: string, extra = '') => {
   const [happened, done] = ADMIN_TEXT[what] ?? [what, '—']
-  const names = [L.tutor?.full_name, L.student?.full_name].filter(Boolean).join(' ↔ ')
-  return `🚨 *${L.code}* · ${L.title}${names ? ` (${names})` : ''}\nWhat happened: ${happened}\nAction taken: ${done}${extra}`
+  const more = extra.split('\n').map((l) => l.trim()).filter(Boolean)
+  return adminCard({ icon: '🚨', title: L.title, code: L.code, link: `https://axiomacademyeg.com/admin/sessions?open=${L.s.id}`,
+    rows: [['الطالب', L.student?.full_name], ['المدرّس', L.tutor?.full_name], ['اللي حصل', happened], ['اللي اتعمل', done], ...more.map((m): CardRow => ['تفاصيل', m])] })
 }
 
 /** Zoom delivery → stored event → re-check. Duplicates are stored once; order doesn't matter. */

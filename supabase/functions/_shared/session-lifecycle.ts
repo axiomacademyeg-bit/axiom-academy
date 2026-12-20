@@ -9,6 +9,7 @@ import { logSessionAudit } from './session-sla.ts'
 import { assignSessionTutor, emergencyReassignTutor, revokeSessionZoom, hasValidPaymentChoice } from './sessions.ts'
 import { checkTutorOfferSla, claimTutorSlot } from './session-coordination.ts'
 import { academyText } from './academy.ts'
+import { adminCard, cairoTime } from './admin-card.ts'
 
 const MIN = 60000
 const first = (n: string | null | undefined, fb: string) => (n ?? '').trim().split(/\s+/)[0] || fb
@@ -281,7 +282,10 @@ export async function runNoShowWatchdog(
 
     const tutorPing = `⏰ حصة ${title} (${code}) بدأت منذ 5 دقائق ولم تنضم بعد. رابط الدخول الخاص بك:\n${tutorUrl ?? ''}`
     const studentPing = `⏰ حصة ${title} بدأت منذ 5 دقائق ولم تنضم بعد. رابط الدخول الخاص بك:\n${studentUrl ?? ''}`
-    const adminAlert = `🚨 *T+5m No-Show Watchdog — ${code}* (${title})\nMissing: *${missing}*\nTutor: ${tutor?.full_name ?? '—'} (${s.tutor_joined_at ? 'Joined' : 'NOT JOINED'})\nStudent: ${student?.full_name ?? '—'} (${s.student_joined_at ? 'Joined' : 'NOT JOINED'})\nAction available in CRM: *[Emergency Reassign]*\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`
+    const who = (name: string | null | undefined, joined: unknown) => `${name ?? '—'} — ${joined ? 'دخل' : '*لسه ما دخلش*'}`
+    const adminAlert = adminCard({ icon: '🚨', title: 'حد ما دخلش الحصة بعد 5 دقايق', code, link: `https://axiomacademyeg.com/admin/sessions?open=${s.id}`,
+      rows: [['المادة', title], ['الغايب', missing === 'both' ? 'الاتنين' : missing === 'tutor' ? 'المدرّس' : 'الطالب'], ['المدرّس', who(tutor?.full_name, s.tutor_joined_at)], ['الطالب', who(student?.full_name, s.student_joined_at)], ['الميعاد', cairoTime(s.starts_at) ? `${cairoTime(s.starts_at)} (القاهرة)` : null]],
+      ask: 'لو لازم، استخدم [Emergency Reassign] من الحصة' })
 
     if (s.is_test) {
       if (missing === 'tutor' || missing === 'both') {

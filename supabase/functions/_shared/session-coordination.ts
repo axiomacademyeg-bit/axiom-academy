@@ -10,6 +10,7 @@ import { pushUser } from './push.ts'
 import { confirmSession } from './sessions.ts'
 import { askBookingChoice } from './session-payment.ts'
 import { isQuietHours, logSessionAudit } from './session-sla.ts'
+import { sessionCard } from './admin-card.ts'
 
 type Thread = { session_id: string; tutor_id: string; student_id: string; expected_party: string; proposed_at: string; revision: number; state: string; updated_at: string; agreed_at?: string | null; review_reason?: string | null }
 const ZONES: Record<string, string> = { 'Africa/Cairo': 'القاهرة', 'Asia/Qatar': 'قطر', 'Asia/Riyadh': 'السعودية', 'Asia/Dubai': 'الإمارات', 'Asia/Kuwait': 'الكويت', 'Asia/Bahrain': 'البحرين', 'Asia/Muscat': 'عُمان', 'Europe/London': 'لندن' }
@@ -76,14 +77,13 @@ export async function coordinationMaintenance(db: SupabaseClient) {
         if (code?.is_test) {
           await logSessionAudit(db, { sessionId: c.session_id, eventType: 'checkpoint2_pending_approval', actorRole: 'system', toState: 'PENDING_ADMIN_APPROVAL', revision: c.revision, metadata: { message: `🤝 *S-${code?.ref}* — اتفق ${nm(c.student_id)} و${nm(c.tutor_id)} على موعد حصة ${subject?.title ?? ''}: *${at}* (بتوقيت القاهرة)` } })
         } else {
-          await askBookingChoice(db, c.session_id, `🤝 *S-${code?.ref}* — اتفق ${nm(c.student_id)} و${nm(c.tutor_id)} على موعد حصة ${subject?.title ?? ''}:\n*${at}* (بتوقيت القاهرة)`)
+          await askBookingChoice(db, c.session_id, '🤝 *الطالب والمدرّس اتفقوا على الميعاد*')
         }
       } else if (job.kind === 'admin') {
-        const { data: code } = await db.from('sessions').select('ref').eq('id', c.session_id).single()
         const at = stamp(c.proposed_at, 'Africa/Cairo')
         const why: Record<string, string> = { time_passed: `الطالب والمدرّس اتفقوا على ${at}، بس الميعاد عدى قبل ما يتثبت. حدد ميعاد جديد.`, clash: `الطالب والمدرّس اتفقوا على ${at}، بس فيه حصة تانية في نفس الوقت.`,
           too_many_rounds: 'الطالب والمدرّس اقترحوا كذا ميعاد وما اتفقوش. حدد الميعاد بنفسك.', finish_failed: `الميعاد متفق عليه (${at})، بس التثبيت ما كملش. جرّب تاني.` }
-        await notifyAdmin(db, `⚠️ *S-${code?.ref}*: ${why[c.review_reason ?? ''] ?? `ميعاد ${at} قرب أو واقف من غير رد. راجع الحصة.`}\nhttps://axiomacademyeg.com/admin/sessions?open=${c.session_id}`)
+        await notifyAdmin(db, await sessionCard(db, c.session_id, { icon: '⚠️', title: 'الميعاد محتاج قرارك', extra: [['المشكلة', why[c.review_reason ?? ''] ?? `ميعاد ${at} قرب أو واقف من غير رد`]], ask: 'حدد الميعاد من الحصة' }))
       } else if (job.kind === 'finish') {
         const result = await confirmSession(db, c.session_id, { coordinationFinal: true, coordinationRevision: c.revision })
         if (!result.ok || result.zoom_error) throw new Error('تعذر تحديث Zoom؛ يلزم مراجعة الموعد')
@@ -159,7 +159,7 @@ export async function coordinationMaintenance(db: SupabaseClient) {
           throw new Error('delivery_uncertain')
         }
       }
-      if (job.kind === 'finish' && !(session as { is_test?: boolean }).is_test) await notifyAdmin(db, `✅ تم الاتفاق على موعد الحصة: ${c.session_id}\n${c.proposed_at}\nhttps://axiomacademyeg.com/admin/sessions?open=${c.session_id}`)
+      if (job.kind === 'finish' && !(session as { is_test?: boolean }).is_test) await notifyAdmin(db, await sessionCard(db, c.session_id, { icon: '✅', title: 'تم الاتفاق على موعد الحصة' }))
       await db.from('session_coordination_jobs').update({ status: 'sent' }).eq('id', job.id)
     } catch (e) {
       if (job.kind === 'finish') {
@@ -263,7 +263,7 @@ async function expireSingleTutorOffer(
       await waText(to, expiredBody)
     }
   }
-  const alertMsg = `🚨 *Priority Alert — ${code}* · Tutor offer expired (${s.offer_sla_label ?? 'SLA'}). Old buttons disabled (rev ${newRev}). Please reassign a tutor:\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`
+  const alertMsg = await sessionCard(db, s.id, { icon: '🚨', title: 'Priority Alert — عرض المدرّس انتهى', extra: [['السبب', `ما حدش قبل في المهلة (${s.offer_sla_label ?? 'SLA'})`], ['الأزرار القديمة', 'اتقفلت']], ask: 'اختار مدرّس تاني' })
   if (s.is_test) {
     await logSessionAudit(db, { sessionId: s.id, eventType: 'admin_priority_alert_offer_expired', actorRole: 'system', fromState: 'TUTOR_OFFERED', toState: 'OFFER_EXPIRED', revision: newRev, metadata: { alert: alertMsg } })
   } else {
@@ -402,7 +402,7 @@ export async function handleSessionCoordination(db: SupabaseClient, m: Incoming)
     if (dup) return true
     if (me.role === 'student' && m._phoneId && m._phoneId === await academyPhoneId(db)) await db.from('academy_messages').upsert({ number: m.from, direction: 'in', author: 'customer', kind: 'text', body: text, wa_message_id: m.id }, { onConflict: 'wa_message_id', ignoreDuplicates: true })
     await db.from('session_coordination_events').insert({ session_id: c.session_id, revision: c.revision, actor: me.id, kind: 'reply', payload: { text: text.slice(0, 2000), action: parsed?.action || 'clarify', manual: true } })
-    await notifyAdmin(db, `🗓 ${me.role === 'tutor' ? 'المدرّس' : 'الطالب'} رد على موعد الحصة (${stamp(c.proposed_at, 'Africa/Cairo')}):\n"${text.slice(0, 300)}"\nالفهم المبدئي: ${parsed?.action ?? 'غير واضح'}${parsed?.at ? ` → ${stamp(parsed.at, 'Africa/Cairo')}` : ''}\nثبّت الموعد من هنا: https://axiomacademyeg.com/admin/sessions?open=${c.session_id}`)
+    await notifyAdmin(db, await sessionCard(db, c.session_id, { icon: '🗓', title: `${me.role === 'tutor' ? 'المدرّس' : 'الطالب'} رد على موعد الحصة`, extra: [['الميعاد المقترح', stamp(c.proposed_at, 'Africa/Cairo')], ['الرد', `"${text.slice(0, 300)}"`], ['الفهم المبدئي', `${parsed?.action ?? 'غير واضح'}${parsed?.at ? ` → ${stamp(parsed.at, 'Africa/Cairo')}` : ''}`]], ask: 'ثبّت الموعد من الحصة' }))
     return true
   }
   // Students' general questions ("how do I book?", "why Cairo time?") belong to the receptionist, not a canned prompt.
