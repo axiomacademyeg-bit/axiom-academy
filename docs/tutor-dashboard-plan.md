@@ -18,6 +18,14 @@ One page (`src/portal/tutor/TutorApp.tsx`, 259 lines) with four tabs: needs your
 6. Live sessions only: no assignments. Cairo time by default, shown in the tutor's own timezone.
 7. All text in `src/portal/tutor/strings.ts`, Arabic and English. Phone width first. Keep the existing dark Axiom look; add no UI library.
 
+## Running phases 1 to 4 (approved by the owner, 2026-12-20)
+Work through phases 1, 2, 3 and 4 in order without waiting for the owner between them.
+- **Finish a phase before starting the next:** build it, pass "Checks for every phase", deploy, check it live with the test accounts, commit and push, then update the status line above and AGENTS.md. One commit or more per phase, so any phase can be undone alone.
+- If a check fails, fix the cause. Never skip, weaken or delete a test, the brand guard or a permission to get past it. If it still fails after three real attempts, leave that phase undeployed, write down what you found and stop.
+- Make ordinary design choices yourself and note them. Migrations here only add things: no dropping or rewriting of existing tables, columns or data.
+- **Stop and ask first** before: messaging any real tutor or student, changing or deleting real data, spending money, changing keys or account settings, turning the AI replies on, or anything that breaks "Rules that must not break".
+- Stop after phase 4. Give the owner one short report in Egyptian Arabic: what was built, what to try with links, what wasn't tested. Phases 5 and 6 wait.
+
 ## Phase 1: structure and daily work
 - Pages with real addresses and a side menu (bottom bar on phones): Home, Schedule, Students, Questions, Profile. Existing links `/tutor`, `/tutor/enter#…` and `?open=` must keep working, and an alert must still open the waiting question.
 - **Home:** next session with countdown and Join, what needs a reply, unread questions, sessions still missing notes.
