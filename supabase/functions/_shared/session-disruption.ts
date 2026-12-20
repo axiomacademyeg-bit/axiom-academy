@@ -8,6 +8,7 @@ import { sendSessionUpdate } from './session-messaging.ts'
 import { zoomToken } from './sessions.ts'
 import { askAdmin, askChoices } from './session-buttons.ts'
 import { endMeeting, meetingLive, meetingTopic, personalLinks, tutorJoinUrl } from './zoom-links.ts'
+import { markTrialStarted } from './session-payment.ts'
 
 const MIN = 60000
 export async function disruptionCfg(db: SupabaseClient): Promise<Cfg> {
@@ -41,6 +42,7 @@ async function load(db: SupabaseClient, sessionId: string) {
 export async function evaluate(db: SupabaseClient, sessionId: string, now = Date.now()) {
   const L = await load(db, sessionId)
   if (!L || !hasAdminApproval(L.s) || L.s.status === 'cancelled' || !L.s.starts_at) return []
+  if (L.s.is_trial && (L.s.trial_student_choice === 'stop' || (L.s.trial_continue_paused_at && L.s.payment_state !== 'paid'))) return []
   const cfg = await disruptionCfg(db)
   const start = Date.parse(L.s.starts_at), end = start + (L.s.duration ?? 60) * MIN
   const actions = decide({ start, end, finished: Boolean(L.s.finished_at), events: L.evs, incident: L.incident, tracking: L.tracking, awaiting_new: L.awaiting, overrun_alerted: Boolean(L.s.overrun_alerted_at) }, now, cfg)
@@ -156,6 +158,7 @@ export async function ingestZoom(db: SupabaseClient, evt: unknown) {
   await db.from('session_events').upsert({ dedupe_key: e.key, session_id: m.session_id, meeting_id: e.meeting_id, kind: e.kind, role, participant: e.participant ?? null, at, detail: { name: e.name } }, { onConflict: 'dedupe_key', ignoreDuplicates: true })
   if (e.kind === 'meeting.started' && (!m.started_at || at < m.started_at)) await db.from('session_meetings').update({ started_at: at }).eq('meeting_id', e.meeting_id)
   if (e.kind === 'joined' && !m.started_at) await db.from('session_meetings').update({ started_at: at }).eq('meeting_id', e.meeting_id).is('started_at', null)
+  if (e.kind === 'meeting.started' || e.kind === 'joined') await markTrialStarted(db, m.session_id)
   if (e.kind === 'joined' && role === 'tutor') await db.from('sessions').update({ tutor_joined_at: at, lifecycle_state: 'LIVE_IN_PROGRESS' }).eq('id', m.session_id)
   if (e.kind === 'joined' && role === 'student') await db.from('sessions').update({ student_joined_at: at, lifecycle_state: 'LIVE_IN_PROGRESS' }).eq('id', m.session_id)
   if (e.kind === 'meeting.ended' && (!m.ended_at || at > m.ended_at)) await db.from('session_meetings').update({ ended_at: at }).eq('meeting_id', e.meeting_id)
@@ -251,6 +254,7 @@ export async function tutorDisruptionReply(db: SupabaseClient, sessionId: string
 /** A new Zoom meeting for the same booking, sent to both sides. One at a time; capped per booking. */
 export async function replacementLink(db: SupabaseClient, sessionId: string, cfg: Cfg): Promise<'sent' | 'busy' | 'limit' | 'failed'> {
   const L = await load(db, sessionId)
+  if (L?.s.is_trial && (L.s.trial_student_choice === 'stop' || L.s.trial_continue_paused_at)) return 'busy'
   if (!L || !hasAdminApproval(L.s)) return 'failed'
   const n = L.s.replacement_links ?? 0
   if (n >= cfg.max_links) {
@@ -369,7 +373,6 @@ async function emailRecordings(email: string, name: string | null, title: string
   const key = Deno.env.get('RESEND_API_KEY')
   if (!key) return
   const e = (x: string) => x.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
-  const btn = (p: { url: string }, i: number) => `<p style="margin:0 0 10px"><a href="${e(p.url)}" style="display:inline-block;padding:12px 24px;background:#3A3A38;color:#fff;font-weight:700;text-decoration:none;border-radius:10px">${parts.length > 1 ? `Part ${i + 1}` : 'Watch recording'}</a></p>`
   const html = emailShell({ cmd: 'recording --ready', kicker: 'Recording ready', title: e(title),
     body: `Hi ${e((name ?? '').split(' ')[0] || 'there')}, ${parts.length > 1 ? `your session was recorded in ${parts.length} parts. Watch them in order.` : 'the recording of your session is ready.'} Available for <b style="color:#C6F432">48 hours</b>.`,
     cta: parts.map((p, i) => ({ href: e(p.url), label: parts.length > 1 ? `Part ${i + 1}` : 'Watch recording' })),
@@ -483,6 +486,7 @@ export async function rejoinRequest(db: SupabaseClient, sessionId: string, who: 
   if (intent === 'materials' || intent === null) return null
   const L = await load(db, sessionId)
   if (!L || !hasAdminApproval(L.s) || !['scheduled', 'completed'].includes(L.s.status)) return null
+  if (L.s.is_trial && (L.s.trial_student_choice === 'stop' || L.s.trial_continue_paused_at)) return 'Please wait for the team before continuing this session.'
   const end = Date.parse(L.s.starts_at) + (L.s.duration ?? 60) * MIN, now = Date.now()
   // Only within REJOIN_WINDOW after the scheduled end; later it's an ordinary message for the receptionist.
   if (now < Date.parse(L.s.starts_at) - 15 * MIN || now > end + (await disruptionCfg(db)).rejoin_window_min * MIN) return null

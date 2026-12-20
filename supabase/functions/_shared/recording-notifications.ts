@@ -189,6 +189,7 @@ export function planSessionFinalization(
   now = Date.now(),
 ): { action: 'complete'; finished_at: string } | { action: 'alert_no_activity' } | null {
   if (s.status !== 'scheduled' || s.finished_at) return null
+  if (s.is_trial && (s.trial_student_choice === 'stop' || (s.trial_continue_paused_at && s.payment_state !== 'paid'))) return null
   if (hasOpenIncident) return null
   if (meetings.some((m) => m.started_at && !m.ended_at)) return null
 
@@ -209,7 +210,7 @@ export function planSessionFinalization(
 /** Reliably marks past confirmed sessions completed (or alerts admins if zero Zoom activity). */
 export async function finalizeEndedSessions(db: SupabaseClient, now = Date.now()) {
   const { data: open } = await db.from('sessions')
-    .select('id, ref, starts_at, duration, status, finished_at, no_activity_alerted_at')
+    .select('id, ref, starts_at, duration, status, finished_at, no_activity_alerted_at, is_trial, trial_student_choice, trial_continue_paused_at, payment_state')
     .eq('status', 'scheduled')
     .is('finished_at', null)
     .lte('starts_at', new Date(now).toISOString())

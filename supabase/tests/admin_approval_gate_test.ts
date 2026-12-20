@@ -5,7 +5,7 @@ import { handlePress } from '../functions/_shared/session-buttons.ts'
 function assert(value: unknown, message: string) { if (!value) throw new Error(message) }
 const approval = { admin_approval_status: 'APPROVED', admin_approved_by: 'owner', admin_approved_at: new Date().toISOString(), admin_approval_revision: 7 }
 function fixture(override: Record<string, unknown> = {}) {
- const session: any = { id: 'session', student_id: 'student', tutor_id: 'tutor', status: 'scheduled', schedule_state: 'applying', starts_at: new Date(Date.now() + 86400000).toISOString(), duration: 60, ...override }
+ const session: any = { id: 'session', student_id: 'student', tutor_id: 'tutor', status: 'scheduled', schedule_state: 'applying', starts_at: new Date(Date.now() + 86400000).toISOString(), duration: 60, payment_state: 'free', free_reason: 'Test fixture', ...override }
  let claimed = false
  const calls: { name: string; args: any }[] = []
  const db = { rpc(name: string, args: any) {
@@ -49,7 +49,7 @@ Deno.test('Approval gate: concurrent finalizers claim an approved revision only 
  assert(results.some(r => r.error === 'confirmation_already_claimed'), 'duplicate finalizer denied')
  assert(calls.every(c => c.args.p_revision === 7), 'claim bound to approved revision')
 })
-Deno.test('Approval button: exact session/revision/time go to resolve; no unscoped yes reaches the LLM', async () => {
+Deno.test('Legacy approval button refuses confirmation and never feeds yes to the LLM', async () => {
  const actions: any[] = []
  const q = { id: 'abcdef123456', kind: 'admin_agreement', session_id: 'SCOPE', party: 'admin', to_number: '201999999999', ref: { revision: 4, at: '2030-01-01T15:00:00Z' }, expires_at: new Date(Date.now()+3600000).toISOString(), answered_at: null }
  const db = { rpc: (name: string, args: any) => { actions.push({ name, args }); return Promise.resolve({ data: { ok: false }, error: null }) }, from(table: string) {
@@ -60,7 +60,7 @@ Deno.test('Approval button: exact session/revision/time go to resolve; no unscop
  }} as unknown as SupabaseClient
  const result = await handlePress(db, { from: '201999999999', type: 'button', button: { payload: 'q:abcdef123456:approve' } }, { reply: async () => {} })
  assert(result && 'handled' in result && !('feed' in result), 'approval never becomes unscoped yes')
- assert(actions.length === 1 && actions[0].name === 'coordinate_session' && actions[0].args.p_session === 'SCOPE' && actions[0].args.p_revision === 4 && actions[0].args.p_actor === 'owner' && actions[0].args.p_at === q.ref.at, 'exact signed-in admin and agreement payload')
+ assert(actions.length === 0, 'retired approval shortcut must never call resolve')
 })
 
 Deno.test('Approved automatic confirmation creates one Zoom meeting across overlapping workers', async () => {

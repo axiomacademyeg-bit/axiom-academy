@@ -103,6 +103,17 @@ export async function assignSessionTutor(
  * CRITICAL: The immediate confirmation email/message confirms the schedule ONLY and states that
  * the clickable Zoom link will be delivered 5 minutes before start time.
  */
+/** True only when an admin has recorded one of the 4 valid payment choices required before confirming. */
+export function hasValidPaymentChoice(s: Record<string, unknown> | null | undefined): boolean {
+  if (!s) return false
+  const pay = String(s.payment_state ?? 'none')
+  if (pay === 'paid') return Number(s.payment_amount) > 0 && Boolean(s.payment_verified_by && s.paid_at)
+  if (pay === 'trial') return s.is_trial === true && s.trial_minutes === 20
+  if (pay === 'pay_later') return Number(s.payment_amount ?? 0) > 0 || Number(s.owed_hours ?? 0) > 0
+  if (pay === 'free') return Boolean(String(s.free_reason ?? '').trim())
+  return false
+}
+
 export async function confirmSession(
   db: SupabaseClient,
   session_id: string,
@@ -119,6 +130,8 @@ export async function confirmSession(
   if (!s) return { ok: false, error: 'not_found' }
   if (!hasAdminApproval(s)) return { ok: false, error: 'admin_approval_required' }
   if (!opts.coordinationFinal || opts.coordinationRevision !== s.admin_approval_revision) return { ok: false, error: 'approved_revision_required' }
+  // Payment-choice guard runs ONLY at confirmation; already-confirmed sessions keep their Zoom and reminders.
+  if (s.schedule_state !== 'confirmed' && !hasValidPaymentChoice(s)) return { ok: false, error: 'payment_choice_required' }
   if (Date.parse(s.starts_at) <= Date.now()) return { ok: false, error: 'session_ended' }
   if (opts.coordinationFinal && (s.status !== 'scheduled' || s.schedule_state !== 'applying')) return { ok: false, error: 'stale_coordination' }
   const tutorId = opts.tutorId || s.tutor_id

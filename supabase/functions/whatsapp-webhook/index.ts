@@ -10,6 +10,7 @@ import { agentOff, whatsAppRepliesPaused } from '../_shared/whatsapp-control.ts'
 import { supportSwipe } from '../_shared/support.ts'
 import { claimNotesAsk, finishSession, notesRequest, rejoinRequest, reviewSession, studentRejoin, tutorDisruptionReply } from '../_shared/session-disruption.ts'
 import { askChoices, handlePress, pendingTutorQuestion } from '../_shared/session-buttons.ts'
+import { pendingAdminPaymentInput } from '../_shared/session-payment.ts'
 import { parsePriceProposal, TUTOR_CURRENCY, type TransitionAction, transitionAssignment } from '../_shared/assignment-state.ts'
 import { customerWhileHuman, heldSchedulingReply, isHuman, logIfHuman, matchTarget, parseCommand, setMode, staffMessage } from '../_shared/chat-mode.ts'
 // Incoming WhatsApp messages to the "Tutoring" number (Meta webhook).
@@ -146,14 +147,14 @@ export async function processMessage(db: SupabaseClient, m: any, academy: string
     if (waNumber(linked?.phone)) m.from = waNumber(linked!.phone)
   }
   // A button press: handled here, or turned into the typed answer it stands for (then the normal flow below).
-  if (m.type === 'interactive' || m.type === 'button') {
+  if (m.type === 'interactive' || m.type === 'button' || m.type === 'text') {
     const pressed = await handlePress(db, m, {
       reply: (to, party, body) => party === 'admin' ? waText(to, body) : sendSessionUpdate(db, to, party, body, []),
       review: (sid, choice) => reviewSession(db, sid, choice),
       rejoin: (sid) => rejoinRequest(db, sid, 'student', 'rejoin'),
     }).catch((e) => { console.error('[buttons]', e); return null })
     if (pressed && 'handled' in pressed) {
-      const title = m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title ?? m.button?.text ?? '[button]'
+      const title = m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title ?? m.button?.text ?? m.text?.body ?? '[button]'
       if (line === 'academy') await db.from('academy_messages').upsert({ number: String(m.from), direction: 'in', author: 'customer', kind: 'button', body: title, wa_message_id: m.id }, { onConflict: 'wa_message_id', ignoreDuplicates: true })
       else await db.from('whatsapp_inbox').upsert({ from_number: String(m.from), kind: 'button', body: title, wa_message_id: m.id, matched: true, phone_number_id: m._phoneId || env('WHATSAPP_PHONE_ID') }, { onConflict: 'wa_message_id', ignoreDuplicates: true })
       return
@@ -222,6 +223,13 @@ export async function processMessage(db: SupabaseClient, m: any, academy: string
   if (!human && await handleSessionCoordination(db, m)) return
   // Admins always reach the admin assistant, even on the academy line (Axiom has a single WhatsApp number).
   const isAdmin = m.from ? ((await db.from('profiles').select('phone').eq('role', 'admin').not('phone', 'is', null)).data ?? []).some((p) => digits(p.phone) === digits(m.from)) : false
+  if (isAdmin && m.type === 'text' && m.from) {
+    const payOut = await pendingAdminPaymentInput(db, String(m.from), String(m.text?.body ?? '')).catch(() => null)
+    if (payOut) {
+      await waText(String(m.from), payOut)
+      return
+    }
+  }
   // With people answering, a tutor's message is either session business the rules below handle (notes, "finished", an answer
   // to a question) or it waits for a person.
   if (off && !isAdmin && m.from && line === 'academy') {

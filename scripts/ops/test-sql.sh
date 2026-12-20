@@ -10,7 +10,7 @@ trap 'pg_ctl -D "$D/db" -m fast stop >/dev/null; rm -rf "$D"' EXIT
 P="psql -h 127.0.0.1 -p $PORT -U postgres -v ON_ERROR_STOP=1 -q"; export P
 $P -c 'create database base' && $P -d base -f supabase/tests/local_stub.sql >/dev/null 2>&1; $P -d base -c 'create publication supabase_realtime'
 for f in supabase/migrations/*.sql; do $P -d base -f "$f" >"$D/out" 2>&1 || { echo "MIGRATION FAILED $f"; grep -m2 ERROR "$D/out"; exit 1; }; done
-$P -d base -f supabase/seed.sql >/dev/null 2>&1
+$P -d base -f supabase/seed.sql >"$D/out" 2>&1 || { echo "SEED FAILED"; cat "$D/out"; exit 1; }
 if [ $# -gt 0 ]; then L="$*"; else L=$(ls supabase/tests/*_test.sql | xargs -n1 basename | sed 's/_test.sql//'); fi
 bad=0
 for t in $L; do

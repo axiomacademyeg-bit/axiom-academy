@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- LLM tool arguments and heterogeneous provider message blocks */
 import { BUSINESS_RULES } from './worker.ts'
-import { askAdmin } from './session-buttons.ts'
 import { setMode } from './chat-mode.ts'
 import { coordinationMaintenance } from './session-coordination.ts'
 import { whatsAppRepliesPaused } from './whatsapp-control.ts'
@@ -526,51 +525,58 @@ const WRITE: Record<string, { description: string; parameters: Record<string, un
     },
   },
   approve_session_agreement: {
-    description: 'Internal: book a time the student and tutor agreed on (proposed by the scheduler, not by you).',
+    description: 'Retired: sessions cannot be confirmed without an explicit payment choice (Pay now, Free 20-min trial, Pay later, or Free).',
     parameters: { type: 'object', properties: { session_id: { type: 'string' }, revision: { type: 'number' }, at: { type: 'string' } }, required: ['session_id', 'revision', 'at'] },
-    summary: async (_c, { at }) => `Book the agreed time ${when(at, TZ)} (Cairo)`,
-    run: async ({ db, adminId, adminPhone }, { session_id, revision, at }) => {
-      const { data: admins } = await db.from('profiles').select('id,phone').eq('role', 'admin')
-      const admin = (admins ?? []).find(a => adminId ? a.id === adminId : Boolean(adminPhone) && a.phone?.replace(/\D/g, '') === adminPhone?.replace(/\D/g, ''))
-      if (!admin) return '❌ Admin identity could not be verified.'
-      await db.from('sessions').update({ payment_state: 'pay_later' }).eq('id', session_id).eq('payment_state', 'none')
-      const { data: r } = await db.rpc('coordinate_session', { p_session: session_id, p_actor: admin?.id, p_revision: revision, p_action: 'resolve', p_at: at })
-      if (!r?.ok) return `❌ Not booked: ${r?.error ?? 'unknown'} — the time may have changed. Check CRM → Sessions.`
-      if (r.action !== 'accept') return '⚠️ That time now clashes with another session — check CRM → Sessions.'
-      await coordinationMaintenance(db)
-      const { data: s } = await db.from('sessions').select('schedule_state').eq('id', session_id).single()
-      return s?.schedule_state === 'confirmed' ? `✅ Booked for ${when(at, TZ)} (Cairo). Zoom updated, student and tutor notified.` : '⚠️ Approved, but Zoom/notifications did not finish — I alerted you with details.'
+    summary: async (_c, { at }) => `Choose how to pay for the agreed time ${when(at, TZ)} (Cairo)`,
+    run: async ({ db }, { session_id }) => {
+      await (await import('./session-payment.ts')).askBookingChoice(db, session_id, '⚠️ Choose how this session is paid before confirming:')
+      return '⚠️ Choose one of the 4 payment options first (Pay now, Free 20-min trial, Pay later, or Free).'
     },
   },
   send_session_payment_link: {
-    description: 'Send the student the Ziina payment link for a session whose time both sides agreed ("pay" on an agreement). The session is confirmed only after you verify the receipt. amount (AED) overrides the automatic price.',
-    parameters: { type: 'object', properties: { session_id: { type: 'string' }, amount: { type: 'number' } }, required: ['session_id'] },
-    summary: async ({ db }, { session_id, amount }) => sessionLabel(db, session_id, `Send the payment link${amount ? ` (${amount} EGP)` : ''} for`),
+    description: 'Choice 1 (Pay now): set the EGP price (> 0) and send Vodafone Cash / InstaPay payment details to the student. Zoom is created only after you confirm the receipt.',
+    parameters: { type: 'object', properties: { session_id: { type: 'string' }, amount: { type: 'number' } }, required: ['session_id', 'amount'] },
+    summary: async ({ db }, { session_id, amount }) => sessionLabel(db, session_id, `Set price (${amount} EGP) & send Vodafone Cash details for`),
     run: async ({ db, adminId, adminPhone }, { session_id, amount }) => (await import('./session-payment.ts')).sendSessionPaymentLink(db, session_id, { id: adminId, phone: adminPhone }, typeof amount === 'number' ? amount : undefined),
   },
-  verify_session_payment: {
-    description: "Mark a session's payment as verified in Ziina; this confirms the session (Zoom + notices).",
+  confirm_session_trial: {
+    description: 'Choice 2 (Free 20-minute trial, first session only): confirm the agreed session now and create Zoom + reminders. First 20 minutes are free; student is prompted at minute 15.',
     parameters: { type: 'object', properties: { session_id: { type: 'string' } }, required: ['session_id'] },
-    summary: async ({ db }, { session_id }) => sessionLabel(db, session_id, 'Verify the payment and confirm'),
+    summary: async ({ db }, { session_id }) => sessionLabel(db, session_id, 'Confirm as Free 20-minute trial'),
+    run: async ({ db, adminId, adminPhone }, { session_id }) => (await import('./session-payment.ts')).confirmTrialSession(db, session_id, { id: adminId, phone: adminPhone }),
+  },
+  verify_session_payment: {
+    description: "Confirm a session's EGP payment receipt; this confirms the session (Zoom + notices) or resumes a paused trial.",
+    parameters: { type: 'object', properties: { session_id: { type: 'string' } }, required: ['session_id'] },
+    summary: async ({ db }, { session_id }) => sessionLabel(db, session_id, 'Confirm the payment receipt for'),
     run: async ({ db, adminId, adminPhone }, { session_id }) => (await import('./session-payment.ts')).verifySessionPayment(db, session_id, { id: adminId, phone: adminPhone }),
   },
   mark_session_paid: {
-    description: 'Mark a session as paid directly (e.g. offline WhatsApp payment or after pay-later), with optional amount and currency (default EGP). Triggers Purchase conversion and referral credit.',
+    description: 'Mark a session as paid directly (e.g. offline transfer or settling a Pay-later / Owed session), with optional amount in EGP.',
     parameters: { type: 'object', properties: { session_id: { type: 'string' }, amount: { type: 'number' }, currency: { type: 'string' } }, required: ['session_id'] },
     summary: async ({ db }, { session_id, amount, currency }) => sessionLabel(db, session_id, `Mark paid${amount ? ` (${amount} ${currency || 'EGP'})` : ''}`),
     run: async ({ db, adminId, adminPhone }, { session_id, amount, currency }) => (await import('./session-payment.ts')).markSessionPaid(db, session_id, { id: adminId, phone: adminPhone }, typeof amount === 'number' ? amount : undefined, typeof currency === 'string' ? currency : undefined),
   },
   reject_session_payment: {
-    description: "Reject a session's payment receipt and ask the student for a clearer one.",
+    description: "Reject a session's payment receipt with a reason and ask the student for a clearer one.",
     parameters: { type: 'object', properties: { session_id: { type: 'string' }, reason: { type: 'string' } }, required: ['session_id'] },
     summary: async ({ db }, { session_id }) => sessionLabel(db, session_id, 'Reject the receipt of'),
     run: async ({ db, adminId, adminPhone }, { session_id, reason }) => (await import('./session-payment.ts')).rejectSessionPayment(db, session_id, { id: adminId, phone: adminPhone }, reason),
   },
   confirm_session_pay_later: {
-    description: 'Confirm an agreed session now and collect payment later (e.g. students who pay at the end of the month).',
-    parameters: { type: 'object', properties: { session_id: { type: 'string' } }, required: ['session_id'] },
-    summary: async ({ db }, { session_id }) => sessionLabel(db, session_id, 'Confirm now (pay later)'),
-    run: async ({ db, adminId, adminPhone }, { session_id }) => (await import('./session-payment.ts')).confirmPayLater(db, session_id, { id: adminId, phone: adminPhone }),
+    description: 'Choice 3 (Pay later): confirm an agreed session now and record the owed EGP amount (or hours) on the Owed list.',
+    parameters: { type: 'object', properties: { session_id: { type: 'string' }, amount: { type: 'number' }, hours: { type: 'number' } }, required: ['session_id', 'amount'] },
+    summary: async ({ db }, { session_id, amount, hours }) => sessionLabel(db, session_id, `Confirm now (Pay later: ${amount ? `${amount} EGP` : `${hours}h`} owed)`),
+    run: async ({ db, adminId, adminPhone }, { session_id, amount, hours }) => (await import('./session-payment.ts')).confirmPayLater(db, session_id, { id: adminId, phone: adminPhone }, {
+      amount: typeof amount === 'number' ? amount : undefined,
+      hours: typeof hours === 'number' ? hours : undefined,
+    }),
+  },
+  confirm_session_free: {
+    description: 'Choice 4 (Free): confirm an agreed session now with nothing owed; requires a reason.',
+    parameters: { type: 'object', properties: { session_id: { type: 'string' }, reason: { type: 'string' } }, required: ['session_id', 'reason'] },
+    summary: async ({ db }, { session_id, reason }) => sessionLabel(db, session_id, `Confirm as Free (${reason})`),
+    run: async ({ db, adminId, adminPhone }, { session_id, reason }) => (await import('./session-payment.ts')).confirmFreeSession(db, session_id, { id: adminId, phone: adminPhone }, typeof reason === 'string' ? reason : ''),
   },
   cancel_session: {
     description: 'Cancel a session or decline a request.',
@@ -793,17 +799,14 @@ async function gemini(contents: unknown[]) {
 /** The scheduler asks the owner to approve something; a "yes" in the assistant chat runs it. */
 export async function proposeToAdmin(db: SupabaseClient, text: string, action: Pending) {
   const sid0 = action.args?.session_id
-  const booking = action.tool === 'approve_session_agreement' && typeof sid0 === 'string'
-  const priceLine = booking ? await (await import('./session-payment.ts')).askBookingChoice(db, sid0 as string, text) : ''
-  const body = booking
-    ? `${text}\n${priceLine}\n\n👉 Reply *pay* to send the student the payment link (the session is confirmed after you verify the receipt), *yes* to confirm now and collect payment later, or *no* to leave it.`
-    : `${text}\n\nأثبّته في الـ CRM وأأكد الحصة (Zoom + إشعار الطالب والمدرّس)؟\n👉 Reply *yes* to confirm, or *no* to cancel.`
+  if (action.tool === 'approve_session_agreement' && typeof sid0 === 'string') {
+    await (await import('./session-payment.ts')).askBookingChoice(db, sid0, text)
+    return
+  }
+  const body = `${text}\n\nأثبّته في الـ CRM وأأكد الحصة (Zoom + إشعار الطالب والمدرّس)؟\n👉 Reply *yes* to confirm, or *no* to cancel.`
   await notifyAdmin(db, body)
   const { data: row } = await db.from('assistant_log').select('id').eq('role', 'assistant').eq('body', body.slice(0, 4000)).order('created_at', { ascending: false }).limit(1).maybeSingle()
   if (row) await db.from('assistant_log').update({ pending: [action] }).eq('id', row.id)
-  const sid = action.args?.session_id
-  // Inside the chat window the payment buttons were sent above; the approved template (Approve / Reject) covers a closed window.
-  if (typeof sid === 'string') await askAdmin(db, 'admin_agreement', `${text.split('\n')[0]}\nApprove and place it in the CRM?`, sid, [text.split('\n')[0].replace(/[*_]/g, ''), 'the agreed time']).catch((e) => console.error('[buttons] agreement', e))
 }
 
 async function log(db: SupabaseClient, role: 'admin' | 'assistant' | 'action', body: string, pending: Pending[] | null = null, conversationKey = 'whatsapp') {

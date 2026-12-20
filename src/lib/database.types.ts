@@ -84,6 +84,8 @@ export type Profile = Timestamps & {
   referral_code?: string | null
   referred_by_id?: string | null
   free_session_credits?: number
+  trial_used?: boolean
+  trial_session_id?: string | null
   last_active_at?: string | null
   signup_source?: 'web' | 'ios' | 'android' | 'whatsapp'
   analytics_opt_out?: boolean
@@ -135,6 +137,7 @@ export type MetaCapiEvent = {
 }
 
 export type TutorStudent = Timestamps & { id: string; tutor_id: string; student_id: string }
+export type TutorSettings = { tutor_id: string; trial_unpaid: boolean; updated_at: string }
 
 export type Lead = Timestamps & {
   id: string
@@ -213,13 +216,24 @@ export type Session = Timestamps & {
   student_joined_at?: string | null
   watchdog_alerted_at?: string | null
   is_test?: boolean
-  payment_state?: 'none' | 'awaiting_price' | 'link_sent' | 'proof_submitted' | 'rejected' | 'paid' | 'pay_later' | 'free'
+  payment_state?: 'none' | 'awaiting_price' | 'link_sent' | 'proof_submitted' | 'rejected' | 'paid' | 'pay_later' | 'free' | 'trial'
   payment_due_at?: string | null
   payment_reminder_sent_at?: string | null
   payment_overdue_alerted_at?: string | null
   payment_reject_reason?: string | null
   payment_proof_drive_id?: string | null
   student_count?: number
+  is_trial?: boolean
+  trial_started_at?: string | null
+  trial_minutes?: number
+  trial_prompt_sent_at?: string | null
+  trial_student_choice?: 'continue' | 'stop' | null
+  trial_choice_at?: string | null
+  trial_admin_alerted_at?: string | null
+  trial_continue_paused_at?: string | null
+  trial_unpaid_alerted_at?: string | null
+  owed_hours?: number | null
+  free_reason?: string | null
   payment_amount?: number | null
   payment_currency?: string | null
   payment_url?: string | null
@@ -531,6 +545,7 @@ export type Database = {
       assistant_state: GeneratedDatabase['public']['Tables']['assistant_state']
       wa_message_status: GeneratedDatabase['public']['Tables']['wa_message_status']
       profiles: Table<Profile, 'id', Gen>
+      tutors: Table<TutorSettings, 'tutor_id', 'updated_at'>
       tutor_students: Table<TutorStudent, 'tutor_id' | 'student_id', Gen>
       leads: Table<Lead, 'name', Gen>
       subjects: Table<Subject, 'student_id' | 'title', Gen>

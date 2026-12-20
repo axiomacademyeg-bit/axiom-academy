@@ -34,13 +34,16 @@ begin
  exception when insufficient_privilege then null; end;
  r:=coordinate_session(sid,tutor,1,'resolve',now()+interval '71 days');
  if r->>'error'<>'invalid_resolution' then raise exception 'tutor approved own session'; end if;
+ update sessions set payment_state='free', free_reason='Approval test fixture' where id=sid;
  r:=coordinate_session(sid,owner,99,'resolve',now()+interval '71 days');
  if r->>'error'<>'invalid_resolution' then raise exception 'stale approval was accepted'; end if;
+ update sessions set payment_state='free', free_reason='Approval test fixture' where id=sid;
  r:=coordinate_session(sid,owner,1,'resolve',now()+interval '71 days');
  if r->>'action'<>'accept' then raise exception 'explicit owner approval did not schedule'; end if;
  if (select admin_approval_status<>'APPROVED' or admin_approved_by<>owner or admin_approval_revision<>1 or status<>'scheduled' from sessions where id=sid)
  then raise exception 'approval audit evidence missing'; end if;
  if not claim_session_confirmation(sid,1) or claim_session_confirmation(sid,1) then raise exception 'confirmation claim not exactly once'; end if;
+ update sessions set payment_state='free', free_reason='Approval test fixture' where id=sid;
  r:=coordinate_session(sid,owner,1,'resolve',now()+interval '71 days');
  if r->>'error'<>'invalid_resolution' then raise exception 'duplicate approval scheduled again'; end if;
  update sessions set zoom_link='https://zoom.us/j/test',schedule_state='confirmed' where id=sid;

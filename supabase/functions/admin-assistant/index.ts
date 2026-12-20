@@ -81,8 +81,8 @@ export async function handleRequest(req: Request) {
       ])
       const contacts = new Map<string, { number: string; name: string | null; role: string; line: 'academy' | 'tutoring'; last_at: string; last_text: string }>()
       const findPerson = (n: string) => {
-        const p = (profiles ?? []).find((x: any) => { const d = String(x.phone ?? '').replace(/\D/g, '').replace(/^0+/, ''); return d === n || (d.length >= 9 && n.endsWith(d)) })
-        const t = (threads ?? []).find((x: any) => x.number === n)
+        const p = (profiles ?? []).find((x) => { const d = String(x.phone ?? '').replace(/\D/g, '').replace(/^0+/, ''); return d === n || (d.length >= 9 && n.endsWith(d)) })
+        const t = (threads ?? []).find((x) => x.number === n)
         return { name: p?.full_name ?? t?.name ?? null, role: p?.role ?? 'student' }
       }
       const touch = (n: string, line: 'academy' | 'tutoring', at: string, text: string) => {
@@ -111,7 +111,7 @@ export async function handleRequest(req: Request) {
       const messages = body.messages
       const valid = typeof body.tutor_id === 'string' && typeof body.memory === 'string' && body.memory.length <= 6000 &&
         Array.isArray(messages) && messages.length > 0 && messages.length <= 40 && messages.at(-1)?.role === 'user' &&
-        messages.every((m: any) => ['user', 'assistant'].includes(m?.role) && typeof m?.content === 'string' && m.content.trim() && m.content.length <= 2000)
+        messages.every((m: { role?: string; content?: unknown }) => ['user', 'assistant'].includes(m?.role ?? '') && typeof m?.content === 'string' && m.content.trim() && m.content.length <= 2000)
       if (!valid) return json({ error: 'invalid_request' }, 400)
       const { data: tutor } = await db.from('profiles').select('id, full_name, role').eq('id', body.tutor_id).maybeSingle()
       if (tutor?.role !== 'tutor') return json({ error: 'invalid_request' }, 400)
@@ -145,16 +145,22 @@ export async function handleRequest(req: Request) {
       return json({ ok: true, url: `https://drive.google.com/file/d/${proof}/view` })
     }
     if (body.action === 'session_payment') {
-      if (typeof body.session_id !== 'string' || !['price', 'link', 'later', 'verify', 'reject', 'mark'].includes(body.step)) return json({ error: 'invalid_request' }, 400)
+      const VALID_STEPS = ['price', 'link', 'trial', 'later', 'free', 'verify', 'reject', 'mark', 'retry_confirm']
+      if (typeof body.session_id !== 'string' || !VALID_STEPS.includes(body.step)) return json({ error: 'invalid_request' }, 400)
       const pay = await import('../_shared/session-payment.ts')
       const by = { id: user.id }
       const amount = typeof body.amount === 'number' && body.amount >= 0 ? body.amount : undefined
+      const hours = typeof body.hours === 'number' && body.hours > 0 ? body.hours : undefined
       const currency = typeof body.currency === 'string' ? body.currency.slice(0, 3) : 'EGP'
+      const reason = typeof body.reason === 'string' ? body.reason.slice(0, 300) : null
       const message = (body.step === 'price' || body.step === 'link') ? await pay.sendSessionPaymentLink(db, body.session_id, by, amount)
-        : body.step === 'later' ? await pay.confirmPayLater(db, body.session_id, by)
+        : body.step === 'trial' ? await pay.confirmTrialSession(db, body.session_id, by)
+        : body.step === 'later' ? await pay.confirmPayLater(db, body.session_id, by, { amount, hours })
+        : body.step === 'free' ? await pay.confirmFreeSession(db, body.session_id, by, reason)
         : body.step === 'verify' ? await pay.verifySessionPayment(db, body.session_id, by)
         : body.step === 'mark' ? await pay.markSessionPaid(db, body.session_id, by, amount, currency)
-        : await pay.rejectSessionPayment(db, body.session_id, by, typeof body.reason === 'string' ? body.reason.slice(0, 300) : null)
+        : body.step === 'retry_confirm' ? await pay.approveAgreedSession(db, body.session_id, user.id)
+        : await pay.rejectSessionPayment(db, body.session_id, by, reason)
       return json({ ok: !/^❌/.test(message), message })
     }
     if (body.action === 'session_review') {

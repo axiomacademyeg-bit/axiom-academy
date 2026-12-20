@@ -11,6 +11,7 @@ import type { Session } from '../lib/database.types'
 
 const T = {
   en: {
+    trial: 'Free 20-minute trial', continue: 'Continue (pay)', stop: 'Stop at 20 minutes', trialPrompt: 'Continue with payment, or stop after 20 minutes with no charge?', paused: 'Session paused until payment is confirmed.', stopping: 'Your session will end after the free 20 minutes.',
     agreeing: 'Agreeing a time', agreed: 'Time agreed', awaitingPrice: 'Waiting for price', link: 'Waiting for payment',
     paid: 'Payment confirmed', confirmed: 'Session confirmed', payLater: 'Pay later', free: 'Free session',
     proof: 'Receipt received — checking', rejected: 'Receipt rejected — please re-upload',
@@ -31,6 +32,7 @@ const T = {
     } as Record<string, string>,
   },
   ar: {
+    trial: 'تجربة مجانية 20 دقيقة', continue: 'أكمّل (بدفع)', stop: 'أتوقف عند 20 دقيقة', trialPrompt: 'تحب تكمل بدفع ولا تقف عند الدقيقة 20 بدون رسوم؟', paused: 'الحصة موقوفة مؤقتًا لحين تأكيد الدفع.', stopping: 'الحصة هتنتهي بعد الـ 20 دقيقة المجانية.',
     agreeing: 'جاري الاتفاق على الميعاد', agreed: 'اتفقنا على الميعاد', awaitingPrice: 'في انتظار تحديد السعر', link: 'في انتظار التحويل',
     paid: 'اتأكد الدفع', confirmed: 'اتثبت الموعد', payLater: 'الدفع لاحقًا', free: 'حصة مجانية',
     proof: 'وصل الإيصال — جاري المراجعة', rejected: 'الإيصال مرفوض — ارفعه تاني',
@@ -78,7 +80,7 @@ export default function SessionJourney({ session, admin = false, onChanged }: { 
   }, [admin, pay, session.id, session.payment_amount, session.payment_currency])
 
   useEffect(() => {
-    if (admin || !['link_sent', 'rejected', 'proof_submitted'].includes(pay)) return
+    if (admin || !['link_sent', 'rejected', 'proof_submitted', 'pay_later'].includes(pay)) return
     let live = true
     void supabase.rpc('student_payment_instructions' as never).then(({ data }) => {
       if (live && data && typeof data === 'object') setPayInfo(data as { vodafone_cash?: string; instapay?: string })
@@ -99,16 +101,17 @@ export default function SessionJourney({ session, admin = false, onChanged }: { 
   if (!agreed && !(admin && events.length)) return admin ? <p className="hint">{t.empty}</p> : null
   if (!admin && confirmed && pay === 'none') return null
 
-  const skipped = pay === 'pay_later' || pay === 'free'
+  const skipped = ['pay_later', 'free', 'trial'].includes(pay)
   const priceDone = ['link_sent', 'proof_submitted', 'rejected', 'paid'].includes(pay)
   const steps = [
     { key: 'agreed', icon: Handshake, label: agreed ? t.agreed : t.agreeing, done: agreed },
-    { key: 'link', icon: CreditCard, label: skipped ? (pay === 'free' ? t.free : t.payLater) : pay === 'awaiting_price' ? t.awaitingPrice : t.link, done: priceDone || skipped,
+    { key: 'link', icon: CreditCard, label: skipped ? (pay === 'trial' ? t.trial : pay === 'free' ? t.free : t.payLater) : pay === 'awaiting_price' ? t.awaitingPrice : t.link, done: priceDone || skipped,
       note: ['link_sent', 'rejected'].includes(pay) && session.payment_amount ? `${session.payment_amount} EGP` : null },
     { key: 'paid', icon: Receipt, label: pay === 'proof_submitted' ? t.proof : pay === 'rejected' ? t.rejected : t.paid, done: pay === 'paid' || skipped, warn: pay === 'rejected', active: pay === 'proof_submitted' },
     { key: 'confirmed', icon: CalendarCheck, label: t.confirmed, done: confirmed },
   ]
   if (confirmed && pay === 'none') steps.splice(1, 2)
+  if (skipped) steps.splice(2, 1)
   const current = steps.findIndex((s) => !s.done)
 
   const act = async (step: 'price' | 'verify' | 'reject' | 'mark') => {
@@ -149,6 +152,21 @@ export default function SessionJourney({ session, admin = false, onChanged }: { 
 
   return (
     <section className={admin ? 'journey' : 'panel journey'} style={admin ? undefined : { padding: 16, marginBlock: 12 }} aria-label={t.history}>
+      {session.is_trial && <p className="hint">{t.trial}</p>}
+      {!admin && session.is_trial && session.status === 'scheduled' && session.trial_prompt_sent_at && !session.trial_student_choice && <div>
+        <p>{t.trialPrompt}</p>
+        {(['continue', 'stop'] as const).map((choice) => <button key={choice} type="button" className="portal-btn" disabled={busy} onClick={async () => {
+          setBusy(true)
+          try {
+            const { data, error } = await supabase.functions.invoke('session-coordination', { body: { action: 'trial_choice', session_id: session.id, choice } })
+            setMsg(error ? 'Error' : data?.message ?? '')
+            await onChanged?.()
+          } finally { setBusy(false) }
+        }}>{t[choice]}</button>)}
+      </div>}
+      {session.trial_continue_paused_at && pay !== 'paid' && <p role="status">{t.paused}</p>}
+      {session.trial_student_choice === 'stop' && <p>{t.stopping}</p>}
+      {admin && session.free_reason && <p>{t.free}: {session.free_reason}</p>}
       <ol className="journey-steps">
         {steps.map((s, i) => {
           const Icon = s.done ? Check : s.icon
@@ -162,7 +180,7 @@ export default function SessionJourney({ session, admin = false, onChanged }: { 
         })}
       </ol>
 
-      {!admin && ['link_sent', 'rejected'].includes(pay) && (
+      {!admin && ['link_sent', 'rejected', 'pay_later'].includes(pay) && (
         <div style={{ marginTop: 12, display: 'grid', gap: 8 }}>
           {session.payment_amount ? <p><b>{session.payment_amount} EGP</b></p> : null}
           {payInfo.vodafone_cash && <p dir="ltr">{t.vfc}: <b>{payInfo.vodafone_cash}</b></p>}
@@ -187,13 +205,13 @@ export default function SessionJourney({ session, admin = false, onChanged }: { 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12, alignItems: 'center' }}>
           {['none', 'awaiting_price', 'rejected', 'link_sent', 'pay_later'].includes(pay) && <>
             <input type="number" min={1} inputMode="numeric" placeholder={t.amount} value={amount} onChange={(e) => setAmount(e.target.value)} style={{ width: 130 }} disabled={busy} />
-            {!confirmed && <button type="button" className="btn sm primary" disabled={busy || !(Number(amount) > 0)} onClick={() => act('price')}><CreditCard size={14} /> {t.setPrice}</button>}
-            <button type="button" className="btn sm" disabled={busy} onClick={() => act('mark')}><Receipt size={14} /> {t.markPaid}</button>
+            {(!confirmed || (session.is_trial && session.trial_student_choice === 'continue') || Number(session.owed_hours) > 0) && <button type="button" className="btn sm primary" disabled={busy || !(Number(amount) > 0)} onClick={() => act('price')}><CreditCard size={14} /> {t.setPrice}</button>}
+            <button type="button" className="btn sm" disabled={busy || !(Number(amount) > 0)} onClick={() => act('mark')}><Receipt size={14} /> {t.markPaid}</button>
           </>}
           {session.payment_proof_drive_id && (
             <button type="button" className="btn sm" onClick={() => void openReceipt()}><ExternalLink size={14} /> {t.viewReceipt}</button>
           )}
-          {['proof_submitted', 'link_sent', 'rejected'].includes(pay) && <button type="button" className="btn sm primary" disabled={busy} onClick={() => act('verify')}><Receipt size={14} /> {t.verify}</button>}
+          {pay === 'proof_submitted' && <button type="button" className="btn sm primary" disabled={busy} onClick={() => act('verify')}><Receipt size={14} /> {t.verify}</button>}
           {pay === 'proof_submitted' && (
             <>
               <input type="text" placeholder={t.rejectReason} value={reason} onChange={(e) => setReason(e.target.value)} style={{ width: 180 }} disabled={busy} />

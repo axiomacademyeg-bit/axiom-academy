@@ -237,8 +237,8 @@ select tests.eq((select count(*) from public.sessions where student_id = auth.ui
 reset role;
 select set_config('request.jwt.claims', '{}', true);  -- act as the service role for test setup
 select set_config('academy.approving_admin', '00000000-0000-0000-0000-0000000000a1', true);
-insert into public.sessions (id, student_id, subject_id, starts_at, status, admin_approval_status, admin_approved_by, admin_approved_at, admin_approval_revision, lifecycle_state, schedule_state)
-  values ('40000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1', '10000000-0000-0000-0000-0000000000f1', now() + interval '5 days', 'scheduled', 'APPROVED', '00000000-0000-0000-0000-0000000000a1', now(), 1, 'CONFIRMED', 'confirmed');
+insert into public.sessions (id, student_id, subject_id, starts_at, status, admin_approval_status, admin_approved_by, admin_approved_at, admin_approval_revision, lifecycle_state, schedule_state, payment_state, free_reason)
+  values ('40000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1', '10000000-0000-0000-0000-0000000000f1', now() + interval '5 days', 'scheduled', 'APPROVED', '00000000-0000-0000-0000-0000000000a1', now(), 1, 'CONFIRMED', 'confirmed', 'free', 'RLS fixture');
 select set_config('academy.approving_admin', '', true);
 select tests.login('authenticated', :student1);
 select tests.denied($$update public.sessions set subject_id = null where id = '40000000-0000-0000-0000-0000000000d1'$$, 'student still cannot edit subject on a session directly');

@@ -1,6 +1,6 @@
 import { runWhatsAppPurchases } from '../_shared/whatsapp-conversions.ts'
 import { coordinationMaintenance, checkTutorOfferSla } from '../_shared/session-coordination.ts'
-import { checkSessionPayments } from '../_shared/session-payment.ts'
+import { checkSessionPayments, checkTrialSessions } from '../_shared/session-payment.ts'
 import { checkRecordingTransfers, finalizeEndedSessions, notifyReadyRecordings } from '../_shared/recording-notifications.ts'
 // Runs every minute (pg_cron). For confirmed sessions starting within 5 minutes:
 // WhatsApp the tutor and the student (from the neutral "Tutoring" number) and email the student, each with the Zoom link.
@@ -27,7 +27,6 @@ import { runExamAndChurnReminders } from '../_shared/exam-reminders.ts'
 import { enqueueMetaCapiEvent, flushMetaCapiEvents, syncMetaCustomAudiences } from '../_shared/meta-capi.ts'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 const first = (n: string | null | undefined, fb: string) => (n ?? '').trim().split(/\s+/)[0] || fb
 const when = (iso: string, tz: string, lang: 'en' | 'ar') =>
   new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
@@ -46,6 +45,7 @@ Deno.serve(async (req) => {
   await coordinationMaintenance(db)
   try { await checkTutorOfferSla(db) } catch (e) { console.error('[reminders] offer sla', e) }
   try { await checkSessionPayments(db) } catch (e) { console.error('[reminders] payments', e) }
+  try { await checkTrialSessions(db) } catch (e) { console.error('[reminders] trials', e) }
   try { await notifyReadyRecordings(db) } catch (e) { console.error('[reminders] recording notify', e) }
   try { await checkRecordingTransfers(db) } catch (e) { console.error('[reminders] recording transfers', e) }
   try { await finalizeEndedSessions(db) } catch (e) { console.error('[reminders] finalize ended', e) }

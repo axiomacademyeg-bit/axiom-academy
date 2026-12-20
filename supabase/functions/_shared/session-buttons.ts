@@ -57,10 +57,14 @@ export function validity(db: SupabaseClient) {
     }
     if (q.kind === 'session_book') {
       const [{ data: c }, { data: s }] = await Promise.all([
-        db.from('session_coordination').select('state').eq('session_id', q.session_id).maybeSingle(),
+        db.from('session_coordination').select('state, agreed_at').eq('session_id', q.session_id).maybeSingle(),
         db.from('sessions').select('schedule_state, payment_state').eq('id', q.session_id).maybeSingle(),
       ])
-      return Boolean(c?.state === 'agreed' && s?.schedule_state !== 'confirmed' && ['none', 'rejected'].includes(s?.payment_state ?? ''))
+      return Boolean((c?.state === 'agreed' || (c?.state === 'needs_admin' && c?.agreed_at)) && s?.schedule_state !== 'confirmed' && ['none', 'awaiting_price', 'rejected', 'link_sent'].includes(s?.payment_state ?? ''))
+    }
+    if (q.kind === 'trial_choice') {
+      const { data: s } = await db.from('sessions').select('status, is_trial, trial_student_choice, trial_started_at, trial_prompt_sent_at').eq('id', q.session_id).maybeSingle()
+      return Boolean(s && s.is_trial && s.status === 'scheduled' && s.trial_started_at && s.trial_prompt_sent_at && !s.trial_student_choice)
     }
     if (q.kind === 'session_verify') {
       const { data: s } = await db.from('sessions').select('payment_state').eq('id', q.session_id).maybeSingle()
@@ -102,7 +106,15 @@ export function validity(db: SupabaseClient) {
 type Result = { handled: true } | { feed: any }
 /** An inbound button press. Either fully handled here, or turned into the typed message it stands for. */
 export async function handlePress(db: SupabaseClient, m: any, deps: { reply: (to: string, party: Party, body: string) => Promise<unknown>; review?: (sessionId: string, choice: 'makeup' | 'finished' | 'cancelled') => Promise<{ ok: boolean }>; rejoin?: (sessionId: string) => Promise<string | null> }): Promise<Result | null> {
-  const press = pressOf(m)
+  let press = pressOf(m)
+  if (!press && m.type === 'text' && m.from) {
+    const answer = String(m.text?.body ?? '').trim().toLowerCase()
+    const chosen = /^(1|١|continue(?: \(pay\))?|أكمل|اكمل|كمل)$/.test(answer) ? 'continue' : /^(2|٢|stop|توقف|اقف)$/.test(answer) ? 'stop' : null
+    if (chosen) {
+      const { data: pending } = await db.from('wa_questions').select('id').eq('kind', 'trial_choice').eq('to_number', String(m.from)).is('answered_at', null).gt('expires_at', new Date().toISOString()).limit(2)
+      if (pending?.length === 1) press = { qid: pending[0].id, choice: chosen }
+    }
+  }
   if (!press || !m.from) return null
   const from = String(m.from)
   const r = await claimPress(db, press, from, validity(db))
@@ -116,25 +128,30 @@ export async function handlePress(db: SupabaseClient, m: any, deps: { reply: (to
     const pay = await import('./session-payment.ts')
     const by = { phone: from }
     const key = `${q.kind}:${choice.id}`
-    const out = key === 'session_book:pay' ? await pay.sendSessionPaymentLink(db, q.session_id, by)
-      : key === 'session_book:later' ? await pay.confirmPayLater(db, q.session_id, by)
-      : key === 'session_book:hold' ? 'OK — the session stays unconfirmed. Choose later from CRM → Sessions.'
+    const out = key === 'session_book:pay_now' ? await pay.openAdminPaymentInput(db, q.session_id, from, 'pay_now')
+      : key === 'session_book:trial' ? await pay.confirmTrialSession(db, q.session_id, by)
+      : key === 'session_book:pay_later' ? await pay.openAdminPaymentInput(db, q.session_id, from, 'pay_later')
+      : key === 'session_book:free' ? await pay.openAdminPaymentInput(db, q.session_id, from, 'free')
       : key === 'session_verify:verify' ? await pay.verifySessionPayment(db, q.session_id, by)
       : await pay.rejectSessionPayment(db, q.session_id, by)
     await say(out)
     return { handled: true }
   }
+  if (q.kind === 'trial_choice' && q.session_id) {
+    const pay = await import('./session-payment.ts')
+    const { data: s0 } = await db.from('sessions').select('student_id').eq('id', q.session_id).maybeSingle()
+    if (!s0?.student_id) { await say(EXPIRED.ar); return { handled: true } }
+    const res = await pay.recordTrialChoice(db, q.session_id, s0.student_id, choice.id === 'continue' ? 'continue' : 'stop')
+    await say(res.message)
+    return { handled: true }
+  }
   if (q.kind === 'admin_agreement') {
     if (choice.id === 'reject') { await say('Approval declined. The session remains unconfirmed.'); return { handled: true } }
-    const { data: admins } = await db.from('profiles').select('id,phone').eq('role', 'admin')
-    const admin = (admins ?? []).find(a => waNumber(a.phone) === from)
-    if (!admin || !q.session_id) { await say(EXPIRED.en); return { handled: true } }
-    await db.from('sessions').update({ payment_state: 'pay_later' }).eq('id', q.session_id).eq('payment_state', 'none')
-    const { data: approved, error } = await db.rpc('coordinate_session', { p_session: q.session_id, p_actor: admin.id,
-      p_revision: q.ref.revision, p_action: 'resolve', p_at: q.ref.at })
-    if (error || !approved?.ok || approved.action !== 'accept') { await say('Approval could not be applied. Please review this session in the CRM.'); return { handled: true } }
-    await (await import('./session-coordination.ts')).coordinationMaintenance(db)
-    await say('Approval recorded for this session. Final confirmation is being processed.')
+    // Retired shortcut: pressing Approve on an old template never confirms without an explicit payment choice.
+    if (!q.session_id) { await say(EXPIRED.en); return { handled: true } }
+    const pay = await import('./session-payment.ts')
+    await pay.askBookingChoice(db, q.session_id, '⚠️ Choose how this session is paid before confirming:')
+    await say('⚠️ Sessions cannot be confirmed without a payment choice. Pick Pay now, Free 20-min trial, Pay later, or Free.')
     return { handled: true }
   }
 

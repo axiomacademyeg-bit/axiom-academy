@@ -6,7 +6,7 @@ import { pushUser } from './push.ts'
 import { askChoices } from './session-buttons.ts'
 import { tutorJoinUrl, zoomButton } from './zoom-links.ts'
 import { logSessionAudit } from './session-sla.ts'
-import { assignSessionTutor, emergencyReassignTutor, revokeSessionZoom } from './sessions.ts'
+import { assignSessionTutor, emergencyReassignTutor, revokeSessionZoom, hasValidPaymentChoice } from './sessions.ts'
 import { checkTutorOfferSla, claimTutorSlot } from './session-coordination.ts'
 import { academyText } from './academy.ts'
 
@@ -168,7 +168,10 @@ export async function dispatchZoomLinks(
     const tutorAt = when(s.starts_at, tutor?.timezone ?? 'Africa/Cairo', 'en')
     const studentAt = when(s.starts_at, sTz, 'ar')
     const tutorMsg = `🎥 Your ${title} session with ${first(student?.full_name, 'your student')} starts in 5 minutes (${tutorAt}, ${s.duration} min).\n${tutorUrl}\n${details('en')}`
-    const studentMsg = `🎥 حصة ${title} تبدأ بعد 5 دقائق (${studentAt}).\n${studentUrl}\n${details('ar')}`
+    const studentTrialNote = s.is_trial && s.payment_state === 'trial'
+      ? `\n🆓 تذكير: أول 20 دقيقة مجانية للتجربة. لو حابب تكمل بعدها هتدفع قيمة الحصة بالجنيه المصري (EGP)، وتقدر تقف بعد الـ 20 دقيقة بدون أي رسوم.\nFirst 20 minutes are free; to continue after 20 minutes you pay in EGP, and you may stop after 20 minutes with no charge.`
+      : ''
+    const studentMsg = `🎥 حصة ${title} تبدأ بعد 5 دقائق (${studentAt}).\n${studentUrl}\n${details('ar')}${studentTrialNote}`
     if (!s.is_test && studentUrl) await pushUser(db, s.student_id, {
       url: '/dashboard/sessions',
       en: { title: `🎥 ${title} starts in 5 minutes`, body: 'Tap to open your session and join Zoom.' },
@@ -206,11 +209,14 @@ export async function dispatchZoomLinks(
       result.studentWa = Boolean(sent.id)
     }
     if (student?.email && studentUrl && env('RESEND_API_KEY')) {
+      const emailTrialBody = s.is_trial && s.payment_state === 'trial'
+        ? '<br/>The first 20 minutes are free. To continue after 20 minutes you pay in EGP, and you may stop after 20 minutes with no charge.'
+        : ''
       const html = emailShell({ cmd: 'session --join', kicker: 'Starting in 5 minutes', title: esc(title),
-        body: `${esc(when(s.starts_at, sTz, 'en'))} · ${s.duration} min · your time`,
+        body: `${esc(when(s.starts_at, sTz, 'en'))} · ${s.duration} min · your time${emailTrialBody}`,
         box: details('en') ? esc(details('en')) : undefined,
         cta: { href: esc(studentUrl), label: 'Join on Zoom' },
-        ar: `جلستك تبدأ بعد 5 دقائق — ${esc(studentAt)}`, foot: 'you can also join from your dashboard.' })
+        ar: `جلستك تبدأ بعد 5 دقائق — ${esc(studentAt)}${s.is_trial && s.payment_state === 'trial' ? ' (أول 20 دقيقة مجانية للتجربة)' : ''}`, foot: 'you can also join from your dashboard.' })
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST', headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ from: 'Axiom Academy <customerservice@axiomacademyeg.com>', to: [student.email], subject: `Starting in 5 minutes: ${title}`, html }),
@@ -359,7 +365,11 @@ export async function runSimulatorAction(
       if (c && c.state !== 'agreed') {
         await db.from('session_coordination').update({ state: 'agreed' }).eq('session_id', sessionId)
       }
-      await db.rpc('coordinate_session', { p_session: sessionId, p_actor: adminId, p_revision: rev, p_action: 'resolve', p_at: at })
+      if (!hasValidPaymentChoice(s)) {
+        return { ok: false, error: 'payment_choice_required' }
+      }
+      const { data: resolved, error: resolveError } = await db.rpc('coordinate_session', { p_session: sessionId, p_actor: adminId, p_revision: rev, p_action: 'resolve', p_at: at })
+      if (resolveError || !resolved?.ok) return { ok: false, error: resolved?.error ?? 'resolve_failed' }
       // Create simulated Zoom URLs without calling external Zoom API
       const simMeetingId = `999${String(s.ref ?? 1000).padStart(8, '0')}`
       const studentJoinUrl = `https://zoom.us/w/${simMeetingId}?tk=sim_student_${sessionId.slice(0, 6)}`

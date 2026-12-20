@@ -20,6 +20,7 @@ begin
  r:=coordinate_session(sid,tutor,3,'accept');
  if r->>'action'<>'agreed' or (select starts_at from sessions where id=sid)<>at then raise exception 'agreement bypassed approval'; end if;
  if (select count(*) from session_coordination_jobs where session_id=sid and kind='finish')<>0 then raise exception 'premature finalization'; end if;
+ update sessions set payment_state='free', free_reason='Approval test fixture' where id=sid;
  r:=coordinate_session(sid,owner,3,'resolve',at+interval '2 days');
  if r->>'action'<>'accept' or (select schedule_state from sessions where id=sid)<>'applying' then raise exception 'admin approval did not apply slot'; end if;
  r:=coordinate_session(sid,tutor,3,'accept');
@@ -31,6 +32,7 @@ begin
  if r->>'action'<>'escalate' then raise exception 'overlap not escalated'; end if;
  r:=coordinate_session(sid2,student,1,'resolve',at+interval '4 days');
  if r->>'error'<>'invalid_resolution' then raise exception 'student approved own booking'; end if;
+ update sessions set payment_state='free', free_reason='Approval test fixture' where id=sid2;
  r:=coordinate_session(sid2,owner,1,'resolve',at+interval '4 days');
  if r->>'action'<>'accept' then raise exception 'admin conflict resolution failed'; end if;
  -- A changed slot loses approval and needs fresh participant consent.

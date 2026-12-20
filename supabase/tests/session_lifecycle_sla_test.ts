@@ -5,7 +5,7 @@ import { checkTutorOfferSla, claimTutorSlot, coordinationMaintenance, RACE_CLAIM
 import { assignSessionTutor, emergencyReassignTutor, processZoomRevocations, revokeSessionZoom } from '../functions/_shared/sessions.ts'
 import { dispatchZoomLinks, runNoShowWatchdog, runSimulatorAction, sendReadinessReminders } from '../functions/_shared/session-lifecycle.ts'
 import { tutorJoinUrl } from '../functions/_shared/zoom-links.ts'
-import { claimPress, type Question } from '../functions/_shared/buttons.ts'
+import { claimPress } from '../functions/_shared/buttons.ts'
 import { validity } from '../functions/_shared/session-buttons.ts'
 
 function assert(cond: unknown, msg = 'assertion failed'): asserts cond {
@@ -384,6 +384,7 @@ Deno.test('3. Checkpoint 2 CONFIRMED message contains NO Zoom link while T-5m jo
       lifecycle_state: 'PENDING_ADMIN_APPROVAL',
       admin_approval_status: 'APPROVED',
       admin_approved_by: 'admin-1',
+      payment_state: 'free', free_reason: 'Test fixture',
       admin_approved_at: new Date(now).toISOString(),
       admin_approval_revision: 1,
       student_timezone: 'Asia/Qatar',
@@ -547,6 +548,7 @@ Deno.test('5. T+5m No-Show Watchdog alert trigger & Emergency Tutor Reassignment
       lifecycle_state: 'CONFIRMED',
       admin_approval_status: 'APPROVED',
       admin_approved_by: 'admin-1',
+      payment_state: 'free', free_reason: 'Test fixture',
       admin_approved_at: new Date(now - 3600e3).toISOString(),
       admin_approval_revision: 1,
       zoom_meeting_id: '555666777',

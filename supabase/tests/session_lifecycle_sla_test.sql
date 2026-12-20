@@ -50,6 +50,7 @@ begin
   end if;
 
   -- 3) Checkpoint 2: Admin approves
+  update sessions set payment_state='free', free_reason='Approval test fixture' where id=v_session;
   v_res := public.coordinate_session(v_session, v_admin, 1, 'resolve', (select starts_at from public.sessions where id = v_session));
   if coalesce((v_res->>'ok')::boolean, false) is not true then
     raise exception 'Expected Admin resolve to succeed, got %', v_res;

@@ -7,14 +7,15 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
 export type Party = 'student' | 'tutor' | 'admin'
 export type Kind = 'offer_student' | 'offer_tutor' | 'reminder' | 'student_problem' | 'student_menu' | 'early_end' | 'student_choice'
-  | 'tutor_end' | 'admin_agreement' | 'admin_review' | 'ask_tutor' | 'test'
-  | 'session_book' | 'session_verify'
+  | 'tutor_end' | 'admin_agreement' | 'admin_review' | 'ask_tutor' | 'admin_pay_input' | 'test'
+  | 'session_book' | 'session_verify' | 'trial_choice'
   | 'assign_intake' | 'assign_offer' | 'assign_price' | 'assign_quote' | 'assign_pay' | 'assign_verify' | 'assign_qa'
 /** repeat: a request button — answers every time it's pressed while valid. Otherwise a decision: acts once. */
 export type Choice = { id: string; title: string; typed?: string; repeat?: boolean }
 
+export type MenuKind = Exclude<Kind, 'ask_tutor' | 'admin_pay_input'>
 /** Titles: buttons ≤ 20 chars, list rows ≤ 24 (WhatsApp limits). `typed` = what the press means in the existing typed flow. */
-export const MENUS: Record<Exclude<Kind, 'ask_tutor'>, { choices: Choice[]; template: string; list?: boolean }> = {
+export const MENUS: Record<MenuKind, { choices: Choice[]; template: string; list?: boolean }> = {
   offer_student: { template: 'student_time_offer_btn', choices: [{ id: 'confirm', title: 'تأكيد الموعد', typed: 'موافق' }, { id: 'suggest', title: 'اقترح موعد آخر', repeat: true }] },
   offer_tutor: { template: 'tutor_time_offer_btn', choices: [{ id: 'accept', title: 'موافق', typed: 'موافق' }, { id: 'suggest', title: 'اقترح موعد آخر', repeat: true }] },
   reminder: { template: 'session_reminder_btn', choices: [{ id: 'join', title: 'ادخل الحصة', repeat: true }, { id: 'change', title: 'تغيير الموعد' }, { id: 'problem', title: 'عندي مشكلة', repeat: true }] },
@@ -23,9 +24,15 @@ export const MENUS: Record<Exclude<Kind, 'ask_tutor'>, { choices: Choice[]; temp
   early_end: { template: 'tutor_early_end_btn', choices: [{ id: 'problem', title: 'مشكلة - رابط جديد', typed: '1' }, { id: 'finished', title: 'الحصة خلصت', typed: '2' }] },
   student_choice: { template: 'tutor_student_left_btn', choices: [{ id: 'wait', title: 'استنى', typed: '1' }, { id: 'link', title: 'رابط جديد', typed: '2' }, { id: 'end', title: 'إنهاء الحصة', typed: '3' }] },
   tutor_end: { template: 'tutor_session_end_btn', choices: [{ id: 'notes', title: 'رفع الملاحظات', repeat: true }, { id: 'problem', title: 'الإبلاغ عن مشكلة' }] },
-  admin_agreement: { template: 'admin_agreement_btn', choices: [{ id: 'approve', title: 'Approve', typed: 'yes' }, { id: 'reject', title: 'Reject', typed: 'no' }] },
-  session_book: { template: '', choices: [{ id: 'pay', title: 'Send payment link' }, { id: 'later', title: 'Confirm, pay later' }, { id: 'hold', title: 'Not now', repeat: true }] },
+  admin_agreement: { template: 'admin_agreement_btn', choices: [{ id: 'approve', title: 'Approve' }, { id: 'reject', title: 'Reject' }] },
+  session_book: { template: '', list: true, choices: [
+    { id: 'pay_now', title: '1. Pay now (EGP)', repeat: true },
+    { id: 'trial', title: '2. Free 20m trial' },
+    { id: 'pay_later', title: '3. Pay later (owed)', repeat: true },
+    { id: 'free', title: '4. Free (reason)', repeat: true },
+  ] },
   session_verify: { template: '', choices: [{ id: 'verify', title: 'Verify payment' }, { id: 'reject', title: 'Reject receipt' }] },
+  trial_choice: { template: '', choices: [{ id: 'continue', title: 'Continue (pay)' }, { id: 'stop', title: 'Stop here' }] },
   test: { template: '', choices: [{ id: 'one', title: 'Button 1', repeat: true }, { id: 'two', title: 'Button 2', repeat: true }] },
   admin_review: { template: 'admin_review_btn', choices: [{ id: 'makeup', title: 'Make-up' }, { id: 'finished', title: 'Treat as finished' }, { id: 'cancelled', title: 'Cancel' }] },
   assign_intake: { template: '', choices: [{ id: 'finish', title: 'Finish Uploading' }, { id: 'cancel', title: 'Cancel' }] },
@@ -77,7 +84,7 @@ export type Sender = {
 }
 
 /** Ask with buttons. Returns the WhatsApp id of what was sent (interactive, numbered text or template). */
-export async function ask(db: SupabaseClient, s: Sender, q: { to: string; party: Party; kind: Exclude<Kind, 'ask_tutor'>; body: string; sessionId?: string | null; ref?: Record<string, unknown>; templateParams?: string[]; expiresMin?: number; fallbackText?: string; template?: string }) {
+export async function ask(db: SupabaseClient, s: Sender, q: { to: string; party: Party; kind: MenuKind; body: string; sessionId?: string | null; ref?: Record<string, unknown>; templateParams?: string[]; expiresMin?: number; fallbackText?: string; template?: string }) {
   const menu = MENUS[q.kind]
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 12)
   const expires = new Date(Date.now() + (q.expiresMin ?? 24 * 60) * 60000).toISOString()
@@ -115,7 +122,7 @@ export async function claimPress(db: SupabaseClient, press: { qid: string; choic
   const { data: q } = await db.from('wa_questions').select('*').eq('id', press.qid).maybeSingle()
   const log = (result: string) => db.from('chat_mode_log').insert({ line: q?.party === 'student' ? 'academy' : 'tutoring', number: from, event: 'button', detail: `${press.qid}:${press.choice} → ${result}` })
   if (!q || q.to_number.replace(/\D/g, '').slice(-9) !== from.replace(/\D/g, '').slice(-9)) { await log('unknown'); return { status: 'expired' as const, q: null } }
-  const menu = q.kind === 'ask_tutor' ? null : MENUS[q.kind as Exclude<Kind, 'ask_tutor'>]
+  const menu = (q.kind === 'ask_tutor' || q.kind === 'admin_pay_input') ? null : MENUS[q.kind as MenuKind]
   const choice = menu?.choices.find((c) => c.id === press.choice)
   if (!choice) { await log('bad_choice'); return { status: 'expired' as const, q } }
   // Request buttons: answer every press while valid; only swallow a near-instant repeat.

@@ -11,7 +11,7 @@ const CURRENCIES = ['EGP', 'USD']
 const sumBy = (list: Payment[]) => list.reduce<Record<string, number>>((acc, p) => ({ ...acc, [p.currency]: (acc[p.currency] ?? 0) + Number(p.amount) }), {})
 
 export default function Payments() {
-  const { s, status, fmtDate, fmtMoney } = useS()
+  const { s, lang, status, fmtDate, fmtMoney } = useS()
   const { data, nameOf } = useCrm()
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<PaymentStatus | 'all'>('all')
@@ -26,6 +26,16 @@ export default function Payments() {
     <>
       <PageHeader title={s.payments} actions={<button className="btn primary" onClick={() => setEditing('new')}><Plus size={16} /> {s.record}</button>} />
       <PaymentSettingsCard />
+      <section className="panel" style={{ padding: 16, marginBottom: 16 }}>
+        <h2>{lang === 'ar' ? 'المستحقات' : 'Owed'}</h2>
+        <div className="table-wrap"><table className="tbl">
+          <thead><tr><th>{s.student}</th><th>{s.sessions}</th><th>{s.amount}</th><th>{lang === 'ar' ? 'الساعات المستحقة' : 'Hours owed'}</th></tr></thead>
+          <tbody>{data.sessions.filter((x) => Number(x.owed_hours) > 0 && x.payment_state !== 'paid' && x.status !== 'cancelled').map((x) => (
+            <tr key={x.id}><td>{nameOf(x.student_id)}</td><td><a href={`/admin/sessions?open=${x.id}`}>S-{x.ref}</a></td><td>{x.payment_amount ? fmtMoney(x.payment_amount, 'EGP') : '—'}</td><td>{x.owed_hours}</td></tr>
+          ))}</tbody>
+        </table></div>
+        {!data.sessions.some((x) => Number(x.owed_hours) > 0 && x.payment_state !== 'paid' && x.status !== 'cancelled') && <p className="hint">{s.nothing}</p>}
+      </section>
       <div className="kpis two">
         <Kpi label={s.total} value={money(sumBy(data.payments.filter((p) => p.status === 'paid')))} />
         <Kpi label={s.outstanding} value={money(sumBy(data.payments.filter((p) => p.status === 'pending')))} />
@@ -116,7 +126,7 @@ function PaymentDrawer({ payment, onClose }: { payment: Payment | null; onClose:
   const students = data.profiles.filter((p) => p.role === 'student')
   const [f, setF] = useState({
     student_id: payment?.student_id ?? '', package: payment?.package ?? '', amount: payment ? String(payment.amount) : '',
-    session_id: payment?.session_id ?? '', currency: payment?.currency ?? 'QAR', status: payment?.status ?? ('paid' as PaymentStatus),
+    session_id: payment?.session_id ?? '', currency: payment?.currency ?? 'EGP', status: payment?.status ?? ('paid' as PaymentStatus),
   })
 
   const submit = async (e: FormEvent) => {

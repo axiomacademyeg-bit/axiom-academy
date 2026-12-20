@@ -1,5 +1,5 @@
 import { requireAdminApproval } from './session-approval.ts'
-import { sendScheduleMessage, replyScheduleMessage } from './session-messaging.ts'
+import { sendScheduleMessage, sendSessionUpdate, replyScheduleMessage } from './session-messaging.ts'
 import { academyPhoneId } from './academy.ts'
 import { emailShell } from './email-shell.ts'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
@@ -8,7 +8,7 @@ import { claude } from './academy.ts'
 import { whatsAppRepliesPaused } from './whatsapp-control.ts'
 import { pushUser } from './push.ts'
 import { confirmSession } from './sessions.ts'
-import { proposeToAdmin } from './agent.ts'
+import { askBookingChoice } from './session-payment.ts'
 import { isQuietHours, logSessionAudit } from './session-sla.ts'
 
 type Thread = { session_id: string; tutor_id: string; student_id: string; expected_party: string; proposed_at: string; revision: number; state: string; updated_at: string; agreed_at?: string | null; review_reason?: string | null }
@@ -43,7 +43,7 @@ export async function coordinationMaintenance(db: SupabaseClient) {
     try {
       const { data: c } = await db.from('session_coordination').select('*').eq('session_id', job.session_id).single()
       if (!c || c.revision !== job.revision || (['offer','clarify','ask'].includes(job.kind) && c.state !== 'open') || (job.kind === 'finish' && c.state !== 'applying') || (job.kind === 'approval' && c.state !== 'agreed')) { await db.from('session_coordination_jobs').update({ status: 'sent', error: 'superseded' }).eq('id', job.id); continue }
-      const { data: session } = await db.from('sessions').select('status,tutor_id,student_id,student_timezone,is_test').eq('id', c.session_id).single()
+      const { data: session } = await db.from('sessions').select('status,tutor_id,student_id,student_timezone,is_test,payment_state,payment_amount,owed_hours,is_trial').eq('id', c.session_id).single()
       if (!session || !['requested','scheduled'].includes(session.status) || session.tutor_id !== c.tutor_id || session.student_id !== c.student_id) {
         await db.from('session_coordination_jobs').update({ status: 'sent', error: 'session_changed' }).eq('id', job.id); continue
       }
@@ -76,8 +76,7 @@ export async function coordinationMaintenance(db: SupabaseClient) {
         if (code?.is_test) {
           await logSessionAudit(db, { sessionId: c.session_id, eventType: 'checkpoint2_pending_approval', actorRole: 'system', toState: 'PENDING_ADMIN_APPROVAL', revision: c.revision, metadata: { message: `🤝 *S-${code?.ref}* — اتفق ${nm(c.student_id)} و${nm(c.tutor_id)} على موعد حصة ${subject?.title ?? ''}: *${at}* (بتوقيت القاهرة)` } })
         } else {
-          await proposeToAdmin(db, `🤝 *S-${code?.ref}* — اتفق ${nm(c.student_id)} و${nm(c.tutor_id)} على موعد حصة ${subject?.title ?? ''}:\n*${at}* (بتوقيت القاهرة)`,
-            { tool: 'approve_session_agreement', args: { session_id: c.session_id, revision: c.revision, at: c.proposed_at }, summary: `Book ${nm(c.student_id)} with ${nm(c.tutor_id)} on ${at} (Cairo), update Zoom and notify both` })
+          await askBookingChoice(db, c.session_id, `🤝 *S-${code?.ref}* — اتفق ${nm(c.student_id)} و${nm(c.tutor_id)} على موعد حصة ${subject?.title ?? ''}:\n*${at}* (بتوقيت القاهرة)`)
         }
       } else if (job.kind === 'admin') {
         const { data: code } = await db.from('sessions').select('ref').eq('id', c.session_id).single()
@@ -98,15 +97,34 @@ export async function coordinationMaintenance(db: SupabaseClient) {
           const party = id === c.student_id ? 'student' : 'tutor'
           const formattedTime = stamp(c.proposed_at, (id === c.student_id ? session.student_timezone : null) || person?.timezone || (id === c.tutor_id ? 'Africa/Cairo' : 'Asia/Qatar'))
           const refText = `S${c.session_id.slice(0, 8)} / ${c.revision}`
-          if (!session.is_test) await pushUser(db, id, { url: party === 'tutor' ? '/tutor' : '/dashboard/sessions', en: { title: 'Session confirmed', body: 'Your session time is confirmed.' }, ar: { title: 'الحصة اتأكدت', body: 'ميعاد الحصة اتثبت.' } })
-          const confirmBody = `✅ تم تأكيد الحصة: ${formattedTime}. رابط الدخول يصلك قبل الحصة بخمس دقائق.\nYour session is confirmed for ${formattedTime}. The clickable Zoom link will be delivered 5 minutes before start time.\n${refText}`
+          const payState = String((session as { payment_state?: string }).payment_state ?? 'none')
+          const owedAmt = Number((session as { payment_amount?: number | null }).payment_amount ?? 0)
+          const owedHrs = Number((session as { owed_hours?: number | null }).owed_hours ?? 0)
+          const owedLabel = owedAmt > 0 ? `${owedAmt} EGP` : `${owedHrs || 1}h`
+          // Tutors NEVER see trial status, price, owed amount, or free status — only the schedule confirmation.
+          const studentConfirmBody = payState === 'trial'
+            ? `✅ تم تأكيد حصتك التجريبية: ${formattedTime}. رابط الدخول يصلك قبل الحصة بـ 5 دقائق.\n🆓 أول 20 دقيقة مجانية للتجربة. لو حابب تكمل بعدها هتدفع قيمة الحصة بالجنيه المصري (EGP)، وتقدر تقف بعد الـ 20 دقيقة بدون أي رسوم.\n\nYour 20-minute free trial is confirmed for ${formattedTime} (Zoom link arrives 5 minutes before start). The first 20 minutes are free; to continue after 20 minutes you pay in EGP, and you may stop after 20 minutes with no charge.\n${refText}`
+            : payState === 'pay_later'
+              ? `✅ تم تأكيد الحصة (الدفع لاحقًا): ${formattedTime}. رابط الدخول يصلك قبل الحصة بـ 5 دقائق.\n📒 المبلغ المستحق لحين السداد: *${owedLabel}* (تقدر تحوّله لاحقًا وترفع الإيصال من حسابك).\n\nYour session is confirmed for ${formattedTime} (Pay later — *${owedLabel}* owed). The Zoom link arrives 5 minutes before start.\n${refText}`
+              : payState === 'free'
+                ? `✅ تم تأكيد الحصة المجانية: ${formattedTime} (لا يوجد أي مبلغ مطلوب). رابط الدخول يصلك قبل الحصة بـ 5 دقائق.\n\nYour free session is confirmed for ${formattedTime} (nothing is owed). The Zoom link arrives 5 minutes before start.\n${refText}`
+                : `✅ تم تأكيد الدفع وتثبيت الحصة: ${formattedTime}. رابط الدخول يصلك قبل الحصة بـ 5 دقائق.\n\nPayment confirmed — your session is confirmed for ${formattedTime}. The Zoom link arrives 5 minutes before start.\n${refText}`
+          const tutorConfirmBody = `✅ تم تأكيد الحصة: ${formattedTime}. رابط الدخول يصلك قبل الحصة بخمس دقائق.\nYour session is confirmed for ${formattedTime}. The clickable Zoom link will be delivered 5 minutes before start time.\n${refText}`
+          const confirmBody = party === 'student' ? studentConfirmBody : tutorConfirmBody
+          if (!session.is_test) await pushUser(db, id, {
+            url: party === 'tutor' ? '/tutor' : '/dashboard/sessions',
+            en: { title: 'Session confirmed', body: party === 'student' && payState === 'trial' ? 'First 20 minutes are free. Zoom link arrives 5 min before start.' : 'Your session time is confirmed.' },
+            ar: { title: 'الحصة اتأكدت', body: party === 'student' && payState === 'trial' ? 'أول 20 دقيقة مجانية للتجربة. رابط Zoom يوصلك قبلها بـ 5 دقائق.' : 'ميعاد الحصة اتثبت.' },
+          })
           if ((session as { is_test?: boolean }).is_test) {
             await logSessionAudit(db, { sessionId: c.session_id, eventType: `confirmed_notice_${party}`, actorRole: 'system', toState: 'CONFIRMED', revision: c.revision, metadata: { party, to: to ?? person?.phone ?? null, body: confirmBody, zoom_link_included: false } })
             continue
           }
           if (to && !(await whatsAppRepliesPaused(db))) {
             await requireAdminApproval(db, c.session_id, c.revision)
-            const sent = await sendScheduleMessage(db, to, party, 'session_time_agreed', formattedTime, refText)
+            const sent = party === 'student'
+              ? await sendSessionUpdate(db, to, 'student', studentConfirmBody, [{ name: 'session_time_agreed', params: [formattedTime, refText] }])
+              : await sendScheduleMessage(db, to, 'tutor', 'session_time_agreed', formattedTime, refText)
             if (!sent.id && job.whatsapp_error !== sent.error) await notifyAdmin(db, `تأكد الموعد لكن تعذر إخطار أحد الطرفين على واتساب. الحصة: ${c.session_id}`)
           }
         }

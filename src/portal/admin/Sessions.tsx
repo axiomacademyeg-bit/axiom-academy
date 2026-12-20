@@ -240,7 +240,7 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
   const thread = liveThread(session, data.agreements)
   const shownAt = thread?.proposed_at ?? session.starts_at
   const needsTutor = !thread || session.lifecycle_state === 'OFFER_EXPIRED'
-  const [payOpen, setPayOpen] = useState(() => ['awaiting_price', 'link_sent', 'proof_submitted', 'rejected'].includes(session.payment_state ?? 'none'))
+  const [payOpen] = useState(() => ['link_sent', 'proof_submitted', 'rejected', 'pay_later'].includes(session.payment_state ?? 'none') || (session.is_trial === true && session.trial_student_choice === 'continue'))
 
   const student = data.profiles.find((p) => p.id === session.student_id)
   const tutor = data.profiles.find((p) => p.id === f.tutor_id)
@@ -349,7 +349,7 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
     <Drawer open title={`${session.ref ? `S-${session.ref} · ` : ''}${nameOf(session.student_id)}`} subtitle={`${subject?.title ?? '—'} · ${session.duration}′ · ${nameOf(session.tutor_id)}`} onClose={onClose}>
       {session.status === 'needs_review' && <ReviewChoice session={session} />}
       {thread
-        ? <SessionAgreement session={session} thread={thread} now={now} studentTz={studentTz} onChanged={reload} onPayFirst={() => setPayOpen(true)} />
+        ? <SessionAgreement session={session} thread={thread} now={now} studentTz={studentTz} onChanged={reload} />
         : <><TimePair iso={session.starts_at} studentTz={studentTz} /><div><Pill value={session.status} /></div></>}
       {notice && <p className="agree-error" role="alert">{notice}</p>}
       <div className="contact-row">

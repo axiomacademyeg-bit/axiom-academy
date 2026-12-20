@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase'
 import type {
   Assignment, AssignmentAlert, AssignmentAuditLog, AssignmentFile, AssignmentFinancialEvent,
   AssignmentMessage, AssignmentPaymentProof, Exam, FileRow, FollowUp, Lead, MessageReview, Payment,
-  Profile, Session, SessionFile, StaffInvite, Subject, TutorPayout, TutorStudent,
+  Profile, Session, SessionFile, StaffInvite, Subject, TutorPayout, TutorSettings, TutorStudent,
 } from '../../lib/database.types'
 import { useI18n } from '../i18n'
 import { STRINGS } from './strings'
@@ -17,6 +17,7 @@ export type Data = {
   assignmentFiles: AssignmentFile[]; paymentProofs: AssignmentPaymentProof[]; tutorPayouts: TutorPayout[]
   financialEvents: AssignmentFinancialEvent[]; assignmentAlerts: AssignmentAlert[]; assignmentAuditLogs: AssignmentAuditLog[]
   exams: Exam[]
+  tutorSettings: TutorSettings[]
   /** Time negotiations: the time on the table and who agreed to it. */
   agreements: Agreement[]
 }
@@ -30,13 +31,13 @@ const EMPTY: Data = {
   leads: [], profiles: [], subjects: [], files: [], sessions: [], payments: [], followUps: [],
   assignments: [], invites: [], links: [], tasks: [], messages: [], reviews: [],
   assignmentFiles: [], paymentProofs: [], tutorPayouts: [], financialEvents: [], assignmentAlerts: [], assignmentAuditLogs: [],
-  exams: [], agreements: [],
+  exams: [], tutorSettings: [], agreements: [],
 }
 
 async function fetchAll(): Promise<Data> {
   const [
     leads, profiles, subjects, files, sessions, payments, followUps, assignments, invites, links,
-    reviews, tutorPayouts, exams, agreements,
+    reviews, tutorPayouts, exams, tutorSettings, agreements,
   ] = await Promise.all([
     supabase.from('leads').select('*').order('created_at', { ascending: false }),
     supabase.from('profiles').select('*').order('created_at', { ascending: false }),
@@ -51,6 +52,7 @@ async function fetchAll(): Promise<Data> {
     supabase.from('message_reviews').select('*'),
     supabase.from('tutor_payouts').select('*').order('created_at', { ascending: false }),
     supabase.from('exams').select('*').order('exam_date'),
+    supabase.from('tutors').select('*'),
     supabase.from('session_coordination').select('session_id, tutor_id, proposed_at, expected_party, revision, state, student_consented, agreed_at, review_reason').neq('state', 'done'),
   ])
   return {
@@ -63,6 +65,7 @@ async function fetchAll(): Promise<Data> {
     tutorPayouts: tutorPayouts.data ?? [], financialEvents: [],
     assignmentAlerts: [], assignmentAuditLogs: [],
     exams: exams.data ?? [],
+    tutorSettings: tutorSettings.data ?? [],
     agreements: (agreements.data ?? []) as Agreement[],
   }
 }

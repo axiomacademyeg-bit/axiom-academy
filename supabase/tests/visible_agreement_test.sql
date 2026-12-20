@@ -13,12 +13,14 @@ begin
  r:=coordinate_session(sid,student,2,'accept');
  select * into c from session_coordination where session_id=sid;
  if r->>'action'<>'agreed' or c.state<>'agreed' or c.agreed_at is null then raise exception 'late acceptance hidden: % %', r, c.state; end if;
+ update sessions set payment_state='free', free_reason='Approval test fixture' where id=sid;
  r:=coordinate_session(sid,owner,2,'resolve',soon);
  if r->>'action'<>'accept' or (select schedule_state from sessions where id=sid)<>'applying' then raise exception 'admin approval refused: %', r; end if;
  -- Zoom failed: the agreement stays, so approving again is enough.
  update session_coordination set state='needs_admin', revision=3 where session_id=sid;
  select * into c from session_coordination where session_id=sid;
  if c.agreed_at is null or c.review_reason<>'finish_failed' then raise exception 'agreement lost after a failed finish'; end if;
+ update sessions set payment_state='free', free_reason='Approval test fixture' where id=sid;
  r:=coordinate_session(sid,owner,3,'resolve',soon);
  if r->>'action'<>'accept' then raise exception 'retry refused: %', r; end if;
  -- The time passed before the answer.
@@ -31,13 +33,16 @@ begin
  if c.state<>'needs_admin' or c.agreed_at is null or c.review_reason<>'time_passed' then raise exception 'passed time not explained'; end if;
  if not exists(select 1 from session_coordination_events where session_id=sid2 and kind='accept' and actor=tutor) then raise exception 'acceptance missing from history'; end if;
  if (select status from session_coordination_jobs where session_id=sid2 and kind='admin')<>'pending' then raise exception 'admin not alerted again'; end if;
+ update sessions set payment_state='free', free_reason='Approval test fixture' where id=sid2;
  r:=coordinate_session(sid2,owner,1,'resolve',now()-interval '1 minute');
  if r->>'error'<>'time_passed' then raise exception 'passed time not refused: %', r; end if;
+ update sessions set payment_state='free', free_reason='Approval test fixture' where id=sid2;
  r:=coordinate_session(sid2,owner,1,'resolve',far);
  if r->>'action'<>'accept' then raise exception 'admin time refused: %', r; end if;
  -- A clash is named, and nothing changes.
  insert into sessions(id,student_id,tutor_id,starts_at,duration,status) values(sid3,student,tutor,far+interval '5 days',60,'requested');
  perform coordinate_session(sid3,student,0,'start');
+ update sessions set payment_state='free', free_reason='Approval test fixture' where id=sid3;
  r:=coordinate_session(sid3,owner,1,'resolve',far+interval '30 minutes');
  if r->>'error'<>'clash' or (select state from session_coordination where session_id=sid3)<>'open' then raise exception 'clash not named: %', r; end if;
  -- A new proposal needs a new agreement.

@@ -56,16 +56,16 @@ select set_config('academy.approving_admin', '00000000-0000-0000-0000-0000000000
 insert into public.sessions (
   student_id, tutor_id, subject_id, starts_at, duration, status,
   admin_approval_status, admin_approved_by, admin_approved_at, admin_approval_revision,
-  lifecycle_state, schedule_state, zoom_link
+  lifecycle_state, schedule_state, zoom_link, payment_state, free_reason
 ) values
   ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000b1', '10000000-0000-0000-0000-000000000001',
    now() + interval '2 days', 60, 'scheduled',
    'APPROVED', '00000000-0000-0000-0000-0000000000a1', now(), 1,
-   'CONFIRMED', 'confirmed', 'https://zoom.us/j/0000000000'),
+   'CONFIRMED', 'confirmed', 'https://zoom.us/j/0000000000', 'free', 'Local seed fixture'),
   ('00000000-0000-0000-0000-0000000000c2', null, '10000000-0000-0000-0000-000000000002',
    now() + interval '3 days', 90, 'requested',
    'PENDING', null, null, null,
-   'AWAITING_ADMIN_ASSIGNMENT', 'awaiting_tutor', null);
+   'AWAITING_ADMIN_ASSIGNMENT', 'awaiting_tutor', null, 'none', null);
 
 select set_config('academy.approving_admin', '', false);
 
