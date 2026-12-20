@@ -1,3 +1,5 @@
+import { offerTutorChoices } from './buttons.ts'
+import { tutorLanguage } from './tutor-time-picker.ts'
 import { registerSent } from './whatsapp-delivery.ts'
 import { tutorLink } from './tutor-access.ts'
 import { pushUser } from './push.ts'
@@ -27,11 +29,12 @@ function when(iso: string, tz: string, lang: string) {
   return new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
 }
 
-export async function notifySessionTutor(db: SupabaseClient, session_id: string, tutor_id: string, lang: 'ar' | 'en' = 'ar'): Promise<TutorNotificationResult> {
+export async function notifySessionTutor(db: SupabaseClient, session_id: string, tutor_id: string, lang?: 'ar' | 'en'): Promise<TutorNotificationResult> {
   const { data: s } = await db.from('sessions').select('*').eq('id', session_id).maybeSingle()
   const { data: tutor } = await db.from('profiles').select('id, full_name, phone, timezone, role').eq('id', tutor_id).maybeSingle()
   if (!s || !tutor) return { ok: false, error: 'not_found' }
   if (!tutor.phone) return { ok: false, error: 'tutor_no_phone' }
+  lang = lang ?? await tutorLanguage(db, String(tutor.phone).replace(/\D/g, ''))
   const [{ data: student, error: studentError }, { data: subject, error: subjectError }, { data: own, error: ownError }, { data: links, error: linksError }] = await Promise.all([
     db.from('profiles').select('full_name').eq('id', s.student_id).maybeSingle(),
     s.subject_id ? db.from('subjects').select('title, course_code').eq('id', s.subject_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
@@ -155,7 +158,8 @@ export async function notifySessionTutor(db: SupabaseClient, session_id: string,
   // Outside it: the quick-reply template (Accept / Suggest another time); the old URL-button template only if that isn't approved yet.
   const { data: thread } = await db.from('session_coordination').select('revision').eq('session_id', session_id).maybeSingle()
   const offer = await (await import('./session-buttons.ts')).askChoices(db, { to, party: 'tutor', kind: 'offer_tutor', body: message.slice(0, 1000), fallbackText: message.slice(0, 4000),
-    sessionId: session_id, ref: { revision: thread?.revision ?? 1, offer_expires_at: offerExpiresAt }, expiresMin, template: 'tutor_new_session_btn',
+    sessionId: session_id, ref: { revision: thread?.revision ?? 1, offer_expires_at: offerExpiresAt, lang }, expiresMin, lang, choices: offerTutorChoices(lang), template: 'tutor_new_session_v2_btn',
+    templateFallbacks: [{ name: 'tutor_new_session_btn', choices: offerTutorChoices(lang).slice(0, 2) }],
     templateParams: [neutral((tutor.full_name ?? '').split(' ')[0], 'Tutor'), subjectLabel, studentFirst, `${when(s.starts_at, tz, lang)} (${tz})`, String(s.duration), note, String(copied), `${folderUrl} · Dashboard: ${dashboard}`] })
   const result = offer.id ? offer
     : !offer.error || !offer.via?.startsWith('template_') ? offer

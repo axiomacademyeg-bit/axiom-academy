@@ -113,7 +113,7 @@ for (const scenario of ['open window', 'closed window', 'duplicate', 'concurrent
         else if (scenario === 'no phone') assert(!result.ok && whatsapp.length === 0 && folderCount === 0, 'missing tutor phone gives explicit failure')
         else {
           assert(result.ok && result.files === 2, 'direct and reused materials are deduplicated')
-          if (scenario === 'open window') assert(whatsapp[0].type === 'interactive' && whatsapp[0].interactive.action.buttons.map((b: any) => b.reply.id.split(':')[2]).join() === 'accept,suggest', 'first offer to the tutor carries Accept / Suggest buttons')
+          if (scenario === 'open window') assert(whatsapp[0].type === 'interactive' && whatsapp[0].interactive.action.buttons.map((b: any) => b.reply.id.split(':')[2]).join() === 'accept,suggest,decline', 'first offer to the tutor carries Accept / Suggest / Decline buttons')
           if (scenario === 'duplicate') {
             const again = await notifySessionTutor(f.db, 'session', 'tutor')
             assert(again.ok && again.already_sent && whatsapp.length === 1 && folderCount === 1, 'same confirmation reuses its sent receipt without copying/sending again')
@@ -123,7 +123,7 @@ for (const scenario of ['open window', 'closed window', 'duplicate', 'concurrent
             await notifySessionTutor(f.db, 'session', 'tutor')
             assert(whatsapp.length === 2, 'changed appointment gets a new notification')
           }
-          if (scenario === 'closed window') assert(whatsapp[0].type === 'template' && whatsapp[0].template.name === 'tutor_new_session_btn', 'closed window uses utility template')
+          if (scenario === 'closed window') assert(whatsapp[0].type === 'template' && whatsapp[0].template.name === 'tutor_new_session_v2_btn', 'closed window uses the 3-button utility template first')
           else assert(whatsapp[0].type === 'interactive' && whatsapp[0].interactive.body.text.includes('Africa/Cairo') && whatsapp[0].interactive.body.text.includes('Sara') && whatsapp[0].interactive.body.text.includes('drive.google.com'), 'open window includes student, tutor-local time and material link')
         }
       }

@@ -72,6 +72,13 @@ const BUTTON_TEMPLATES = [
   ['admin_review_btn', 'en', body('Booking {{1}} ended after a disruption and needs your review: {{2}}. Please choose.', ['S-1001', 'tutor never returned, attended 20 of 60 min']), qr('Make-up', 'Treat as finished', 'Cancel')],
 ].map(([name, language, b, buttons]) => ({ name, category: 'UTILITY', language, components: [b, buttons] }))
 
+// New three-button versions preserve the approved two-button names as independent fallbacks.
+export const TUTOR_PICKER_TEMPLATES = BUTTON_TEMPLATES
+  .filter(t => ['tutor_new_session_btn', 'tutor_time_offer_btn'].includes(String(t.name)))
+  .map(t => ({ ...t, name: String(t.name).replace('_btn', '_v2_btn'), components: [t.components[0],
+    t.language === 'en' ? qr('Accept', 'Suggest another time', "Can't take it") : qr('موافق', 'اقترح موعد آخر', 'مش هقدر'),
+  ] }))
+
 export const MARKETING_TEMPLATES = [
   {
     name: 'academy_academic_support',
@@ -156,7 +163,7 @@ export async function ensureSessionTemplates(db: SupabaseClient, force = false) 
   if (pw?.value) candidateWabas.add(pw.value)
 
   const auth = { Authorization: `Bearer ${env('WHATSAPP_TOKEN')}` }
-  const allTemplates = [...SESSION_TEMPLATES, ...BUTTON_TEMPLATES, ...MARKETING_TEMPLATES]
+  const allTemplates = [...SESSION_TEMPLATES, ...BUTTON_TEMPLATES, ...TUTOR_PICKER_TEMPLATES, ...MARKETING_TEMPLATES]
 
   for (const W of candidateWabas) {
     const listRes = await fetch(`${GRAPH}/${W}/message_templates?fields=name,language,status&limit=200`, { headers: auth })

@@ -9,6 +9,7 @@ export type Party = 'student' | 'tutor' | 'admin'
 export type Kind = 'offer_student' | 'offer_tutor' | 'reminder' | 'student_problem' | 'student_menu' | 'early_end' | 'student_choice'
   | 'tutor_end' | 'admin_agreement' | 'admin_review' | 'ask_tutor' | 'admin_pay_input' | 'test'
   | 'session_book' | 'session_verify' | 'trial_choice'
+  | 'pick_day' | 'pick_period' | 'pick_time' | 'pick_confirm'
   | 'assign_intake' | 'assign_offer' | 'assign_price' | 'assign_quote' | 'assign_pay' | 'assign_verify' | 'assign_qa'
 /** repeat: a request button — answers every time it's pressed while valid. Otherwise a decision: acts once. */
 export type Choice = { id: string; title: string; typed?: string; repeat?: boolean }
@@ -17,7 +18,11 @@ export type MenuKind = Exclude<Kind, 'ask_tutor' | 'admin_pay_input'>
 /** Titles: buttons ≤ 20 chars, list rows ≤ 24 (WhatsApp limits). `typed` = what the press means in the existing typed flow. */
 export const MENUS: Record<MenuKind, { choices: Choice[]; template: string; list?: boolean }> = {
   offer_student: { template: 'student_time_offer_btn', choices: [{ id: 'confirm', title: 'تأكيد الموعد', typed: 'موافق' }, { id: 'suggest', title: 'اقترح موعد آخر', repeat: true }] },
-  offer_tutor: { template: 'tutor_time_offer_btn', choices: [{ id: 'accept', title: 'موافق', typed: 'موافق' }, { id: 'suggest', title: 'اقترح موعد آخر', repeat: true }] },
+  offer_tutor: { template: 'tutor_time_offer_btn', choices: [{ id: 'accept', title: 'موافق', typed: 'موافق' }, { id: 'suggest', title: 'اقترح موعد آخر', repeat: true }, { id: 'decline', title: 'مش هقدر', typed: 'لا أستطيع' }] },
+  pick_day: { template: '', choices: [], list: true },
+  pick_period: { template: '', choices: [] },
+  pick_time: { template: '', choices: [], list: true },
+  pick_confirm: { template: '', choices: [] },
   reminder: { template: 'session_reminder_btn', choices: [{ id: 'join', title: 'ادخل الحصة', repeat: true }, { id: 'change', title: 'تغيير الموعد' }, { id: 'problem', title: 'عندي مشكلة', repeat: true }] },
   student_problem: { template: '', choices: [{ id: 'link', title: 'ابعتلي الرابط', repeat: true }, { id: 'support', title: 'كلّم الدعم' }] },
   student_menu: { template: 'student_session_menu', list: true, choices: [{ id: 'notes', title: 'الملاحظات', repeat: true }, { id: 'recording', title: 'التسجيل', repeat: true }, { id: 'ask', title: 'اسأل المدرّس', repeat: true }, { id: 'book', title: 'احجز حصة جديدة', repeat: true }] },
@@ -44,6 +49,12 @@ export const MENUS: Record<MenuKind, { choices: Choice[]; template: string; list
   assign_qa: { template: '', choices: [{ id: 'deliver', title: 'Approve & Deliver' }, { id: 'revise', title: 'Request Revision' }] },
 }
 
+export const offerTutorChoices = (lang: 'ar' | 'en'): Choice[] => lang === 'ar' ? MENUS.offer_tutor.choices : [
+  { id: 'accept', title: 'Accept', typed: 'yes' },
+  { id: 'suggest', title: 'Suggest another time', repeat: true },
+  { id: 'decline', title: "Can't take it", typed: 'cannot take it' },
+]
+
 export const payload = (qid: string, choice: string) => `q:${qid}:${choice}`
 export function parsePayload(id: string | null | undefined) {
   const m = String(id ?? '').match(/^q:([A-Za-z0-9]{6,32}):([a-z_]{1,20})$/)
@@ -58,14 +69,14 @@ export function pressOf(m: { type?: string; interactive?: { type?: string; butto
 /** The numbered-text version (also what people can type). */
 export function numbered(body: string, choices: Choice[], party: Party) {
   const n = ['1️⃣', '2️⃣', '3️⃣', '4️⃣']
-  return `${body}\n\n${choices.map((c, i) => `${n[i]} ${c.title}`).join('\n')}\n${party === 'admin' ? 'Reply with the number.' : 'رد بالرقم.'}`
+  return `${body}\n\n${choices.map((c, i) => `${n[i] ?? `${i + 1}.`} ${c.title}`).join('\n')}\n${party === 'admin' ? 'Reply with the number.' : 'رد بالرقم.'}`
 }
 
 /** The interactive payload: reply buttons (≤ 3) or a list (≤ 10 rows). */
-export function interactive(to: string, qid: string, body: string, choices: Choice[], list = false) {
+export function interactive(to: string, qid: string, body: string, choices: Choice[], list = false, lang: 'ar' | 'en' = 'ar') {
   const b = body.slice(0, 1024)
   return list || choices.length > 3
-    ? { to, type: 'interactive', interactive: { type: 'list', body: { text: b }, action: { button: 'اختار', sections: [{ title: 'اختار', rows: choices.slice(0, 10).map((c) => ({ id: payload(qid, c.id), title: c.title.slice(0, 24) })) }] } } }
+    ? { to, type: 'interactive', interactive: { type: 'list', body: { text: b }, action: { button: lang === 'en' ? 'Choose' : 'اختار', sections: [{ title: lang === 'en' ? 'Choose' : 'اختار', rows: choices.slice(0, 10).map((c) => ({ id: payload(qid, c.id), title: c.title.slice(0, 24) })) }] } } }
     : { to, type: 'interactive', interactive: { type: 'button', body: { text: b }, action: { buttons: choices.map((c) => ({ type: 'reply', reply: { id: payload(qid, c.id), title: c.title.slice(0, 20) } })) } } }
 }
 
@@ -84,25 +95,32 @@ export type Sender = {
 }
 
 /** Ask with buttons. Returns the WhatsApp id of what was sent (interactive, numbered text or template). */
-export async function ask(db: SupabaseClient, s: Sender, q: { to: string; party: Party; kind: MenuKind; body: string; sessionId?: string | null; ref?: Record<string, unknown>; templateParams?: string[]; expiresMin?: number; fallbackText?: string; template?: string }) {
+export async function ask(db: SupabaseClient, s: Sender, q: { to: string; party: Party; kind: MenuKind; body: string; sessionId?: string | null; ref?: Record<string, unknown>; templateParams?: string[]; expiresMin?: number; fallbackText?: string; template?: string; choices?: Choice[]; lang?: 'ar' | 'en'; templateFallbacks?: { name: string; choices: Choice[] }[] }) {
   const menu = MENUS[q.kind]
+  const choices = q.choices ?? menu.choices
+  if (!choices.length || choices.length > 10 || choices.some(c => !/^[a-z_]{1,20}$/.test(c.id)) || new Set(choices.map(c => c.id)).size !== choices.length) return { id: null, error: 'invalid_choices', question: '' }
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 12)
   const expires = new Date(Date.now() + (q.expiresMin ?? 24 * 60) * 60000).toISOString()
   const target = q.kind.startsWith('assign_') ? { assignment_id: q.sessionId ?? null } : { session_id: q.sessionId ?? null }
-  const saved = await db.from('wa_questions').insert({ id, kind: q.kind, ...target, party: q.party, to_number: q.to, ref: q.ref ?? {}, expires_at: expires })
+  const saved = await db.from('wa_questions').insert({ id, kind: q.kind, ...target, party: q.party, to_number: q.to, ref: { ...q.ref, ...(q.choices ? { choices } : {}), ...(q.lang ? { lang: q.lang } : {}) }, expires_at: expires })
   // A button we can't recognise later must not be sent: the caller falls back to plain text.
   if (saved?.error) { console.error('[buttons] save failed', q.kind, saved.error.message); return { id: null, error: `question not saved: ${saved.error.message}`, question: id } }
   let sent: { id: string | null; error?: string; via?: string } = { id: null, error: 'not_sent' }
   const phone = await s.windowPhone(q.to, q.party)
   if (phone) {
-    sent = { ...(await s.post(interactive(q.to, id, q.body, menu.choices, menu.list), phone)), via: 'interactive' }
+    sent = { ...(await s.post(interactive(q.to, id, q.body, choices, menu.list, q.lang), phone)), via: 'interactive' }
     // Interactive refused: the numbered text, which the typed flow understands.
     // (A time offer falls back to its own wording, which the typed flow already understands.)
-    if (!sent.id && sent.error) sent = { ...(await s.text(q.to, q.fallbackText ?? numbered(q.body, menu.choices, q.party), phone)), via: 'text', error: sent.error }
+    if (!sent.id && sent.error) sent = { ...(await s.text(q.to, q.fallbackText ?? numbered(q.body, choices, q.party), phone)), via: 'text', error: sent.error }
   } else if ((q.template ?? menu.template) && q.templateParams) {
-    for (const lang of q.party === 'admin' ? ['en'] : ['ar', 'en']) {
-      sent = { ...(await s.post(templatePayload(q.to, q.template ?? menu.template, lang, id, q.templateParams, menu.choices))), via: `template_${lang}` }
-      if (sent.id || !sent.error) break
+    const candidates = [{ name: q.template ?? menu.template, choices: q.kind === 'offer_tutor' && !(q.template ?? '').includes('_v2_') ? choices.slice(0, 2) : choices }, ...(q.templateFallbacks ?? [])]
+    const languages = q.party === 'admin' ? ['en'] : q.lang === 'en' ? ['en', 'ar'] : ['ar', 'en']
+    templates: for (const candidate of candidates) {
+      for (const lang of languages) {
+        sent = { ...(await s.post(templatePayload(q.to, candidate.name, lang, id, q.templateParams, candidate.choices))), via: `template_${lang}` }
+        // An uncertain send must never trigger another template or language.
+        if (sent.id || !sent.error) break templates
+      }
     }
   }
   await registerSent(db, sent.id, 'button', q.to, `${q.kind} via ${sent.via}`).catch((e) => console.error('[buttons] delivery registration', e))
@@ -123,7 +141,8 @@ export async function claimPress(db: SupabaseClient, press: { qid: string; choic
   const log = (result: string) => db.from('chat_mode_log').insert({ line: q?.party === 'student' ? 'academy' : 'tutoring', number: from, event: 'button', detail: `${press.qid}:${press.choice} → ${result}` })
   if (!q || q.to_number.replace(/\D/g, '').slice(-9) !== from.replace(/\D/g, '').slice(-9)) { await log('unknown'); return { status: 'expired' as const, q: null } }
   const menu = (q.kind === 'ask_tutor' || q.kind === 'admin_pay_input') ? null : MENUS[q.kind as MenuKind]
-  const choice = menu?.choices.find((c) => c.id === press.choice)
+  const choices: Choice[] = q.kind.startsWith('pick_') && Array.isArray(q.ref?.choices) ? q.ref.choices : menu?.choices ?? []
+  const choice = choices.find((c) => c.id === press.choice)
   if (!choice) { await log('bad_choice'); return { status: 'expired' as const, q } }
   // Request buttons: answer every press while valid; only swallow a near-instant repeat.
   if (choice.repeat) {

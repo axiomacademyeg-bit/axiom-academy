@@ -1,3 +1,5 @@
+import { offerTutorChoices } from './buttons.ts'
+import { tutorLanguage } from './tutor-time-picker.ts'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { env, waText, waPost, waTemplate } from './relay.ts'
 import { academyPhoneId } from './academy.ts'
@@ -24,9 +26,10 @@ export async function sendScheduleMessage(db: SupabaseClient, to: string, party:
  const dash = party === 'tutor' ? '\nأو من الداشبورد: https://axiomacademyeg.com/tutor' : ''
  // Time offers carry buttons (Confirm/Accept · Suggest another time); typed replies still work.
  if (name === 'session_time_offer' && meta) {
-  const body = `🗓 الموعد المقترح للحصة: ${time}\nاختار من الأزرار، أو اعمل رد بـ «موافق» أو اقترح يومًا وساعةً بديلة.${dash}\n${ref}`
+  const lang = party === 'tutor' ? await tutorLanguage(db, to) : 'ar'
+  const body = lang === 'en' ? `Proposed session time: ${time}\nChoose below, or reply with another day and time.\n${ref}` : `🗓 الموعد المقترح للحصة: ${time}\nاختار من الأزرار، أو اعمل رد بـ «موافق» أو اقترح يومًا وساعةً بديلة.${dash}\n${ref}`
   const { askChoices } = await import('./session-buttons.ts')
-  const sent = await askChoices(db, { to, party, kind: party === 'student' ? 'offer_student' : 'offer_tutor', body, sessionId: meta.sessionId, ref: { revision: meta.revision }, templateParams: [time, ref], expiresMin: 7 * 24 * 60, fallbackText: body })
+  const sent = await askChoices(db, { to, party, kind: party === 'student' ? 'offer_student' : 'offer_tutor', body, sessionId: meta.sessionId, ref: { revision: meta.revision, lang }, lang, ...(party === 'tutor' ? { choices: offerTutorChoices(lang), template: 'tutor_time_offer_v2_btn', templateFallbacks: [{ name: 'tutor_time_offer_btn', choices: offerTutorChoices(lang).slice(0, 2) }] } : {}), templateParams: [time, ref], expiresMin: 7 * 24 * 60, fallbackText: body })
   if (sent.id) return { id: sent.id, sender_phone_id: (await activeSender(db, to, party)) ?? neutral }
  }
  const body = name === 'session_time_ask'

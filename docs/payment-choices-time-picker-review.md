@@ -38,3 +38,7 @@ rls ok
 payment_choices ok
 ```
 Full function run returned only documented baseline failing suites: academy_routing, admin_alerts, assignment_lifecycle, assignment_tree (missing deleted import), crm_assistant, disruption_fixes, outbound_review, worker. No new failing suite remains. Changed-file ESLint and `git diff --check` passed. No account or live database changes were made.
+
+## Part B review (2026-12-20, continued by Claude)
+The inherited Part B was uncommitted. It was wired (handlePress → picker) but two tests were broken: a missing `}` in `tutor_time_picker_test.ts` and a stale template-name expectation in `session_tutor_test.ts`. Both fixed.
+Results: `tutor_time_picker` 7/7, `buttons` 42/42, `session_tutor` 12/12, `payment_choices` 8/8, `session_messaging` 10/10, `session_coordination` 18/18; `deno check` ok for whatsapp-webhook, session-coordination, admin-assistant, session-reminders; `tsc` clean; `brand-guard: clean`. SQL: all ok except pre-existing `whatsapp_conversions`. Full function suite: the same 8 suites fail on baseline 66bde69 and on this tree.

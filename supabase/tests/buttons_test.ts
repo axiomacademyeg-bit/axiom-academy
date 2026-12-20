@@ -39,7 +39,7 @@ Deno.test('Each quick-reply template has the same buttons, in the same order, as
     assert(tpls.length, `${kind}: template missing`)
     for (const t of tpls as any[]) {
       const buttons = t.components[1].buttons
-      eq(buttons.length, menu.choices.length, `${t.name}/${t.language}`)
+      eq(buttons.length, kind === 'offer_tutor' ? 2 : menu.choices.length, `${t.name}/${t.language}`)
       for (const b of buttons) assert(b.text.length <= 25, b.text)
       const text: string = t.components[0].text
       assert(!/^\{\{|\}\}$/.test(text.trim()), `${t.name}: variable at start/end`)
@@ -114,7 +114,7 @@ const CASES: Case[] = [
   { kind: 'offer_student', party: 'student', choice: 'confirm', feed: 'موافق' },
   { kind: 'offer_student', party: 'student', choice: 'suggest', reply: /اكتب اليوم والساعة/ },
   { kind: 'offer_tutor', party: 'tutor', choice: 'accept', feed: 'موافق' },
-  { kind: 'offer_tutor', party: 'tutor', choice: 'suggest', reply: /اكتب اليوم والساعة/ },
+  // Tutor Suggest now uses the stateful picker integration suite.
   { kind: 'reminder', party: 'student', choice: 'join', reply: /zoom\.us\/w\/STUDENT/ },
   { kind: 'reminder', party: 'student', choice: 'change', reply: /هنتواصل معاك/, admin: /S-1042.*change the time/s },
   { kind: 'reminder', party: 'student', choice: 'problem' },

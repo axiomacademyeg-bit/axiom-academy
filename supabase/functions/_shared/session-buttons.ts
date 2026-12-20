@@ -47,6 +47,7 @@ const MIN = 60000
 /** Still the live question? Changed state, a newer round, or a finished session → expired. */
 export function validity(db: SupabaseClient) {
   return async (q: Question, choice: Choice) => {
+    if (q.kind.startsWith('pick_')) return (await import('./tutor-time-picker.ts')).pickerValid(db, q)
     if (q.kind === 'offer_student' || q.kind === 'offer_tutor') {
       const [{ data: c }, { data: s }] = await Promise.all([
         db.from('session_coordination').select('state, revision, expected_party').eq('session_id', q.session_id).maybeSingle(),
@@ -124,6 +125,22 @@ export async function handlePress(db: SupabaseClient, m: any, deps: { reply: (to
   if (r.status === 'rapid') return { handled: true }
   if (r.status === 'duplicate') { await say(party === 'admin' ? DUPLICATE.en : DUPLICATE.ar); return { handled: true } }
   const q = r.q!, choice = r.choice!
+  const pickerIO = () => {
+    const sender = liveSender(db)
+    // This signed inbound opens its own business-number window before the webhook logs it.
+    const phone = typeof m._phoneId === 'string' ? m._phoneId : null
+    return { sender: phone ? { ...sender, windowPhone: async () => phone } : sender,
+      reply: (body: string) => phone ? sender.text(from, body, phone) : say(body), alert: notifyAdmin,
+      maintenance: async (client: SupabaseClient) => (await import('./session-coordination.ts')).coordinationMaintenance(client) }
+  }
+  if (q.kind.startsWith('pick_')) {
+    await (await import('./tutor-time-picker.ts')).advanceTimePicker(db, q, choice.id, pickerIO())
+    return { handled: true }
+  }
+  if (q.kind === 'offer_tutor' && choice.id === 'suggest') {
+    await (await import('./tutor-time-picker.ts')).startTimePicker(db, q, pickerIO())
+    return { handled: true }
+  }
   if ((q.kind === 'session_book' || q.kind === 'session_verify') && q.session_id) {
     const pay = await import('./session-payment.ts')
     const by = { phone: from }
@@ -167,7 +184,7 @@ export async function handlePress(db: SupabaseClient, m: any, deps: { reply: (to
     return { handled: true }
   }
   switch (`${q.kind}:${choice.id}`) {
-    case 'offer_student:suggest': case 'offer_tutor:suggest':
+    case 'offer_student:suggest':
       await say('اكتب اليوم والساعة المناسبين لك (صباحًا ولا مساءً) — ويُفضّل كرد على رسالة الموعد.'); break
     case 'reminder:join':
       await say(link ? `🔗 رابط الحصة:\n${link}` : 'الرابط هيوصلك حالًا.'); break
