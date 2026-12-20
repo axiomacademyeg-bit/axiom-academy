@@ -8,7 +8,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 export type Party = 'student' | 'tutor' | 'admin'
 export type Kind = 'offer_student' | 'offer_tutor' | 'reminder' | 'student_problem' | 'student_menu' | 'early_end' | 'student_choice'
   | 'tutor_end' | 'admin_agreement' | 'admin_review' | 'ask_tutor' | 'admin_pay_input' | 'test'
-  | 'session_book' | 'session_verify' | 'trial_choice'
+  | 'session_book' | 'session_verify' | 'trial_choice' | 'readiness'
   | 'pick_day' | 'pick_period' | 'pick_time' | 'pick_confirm'
   | 'assign_intake' | 'assign_offer' | 'assign_price' | 'assign_quote' | 'assign_pay' | 'assign_verify' | 'assign_qa'
 /** repeat: a request button — answers every time it's pressed while valid. Otherwise a decision: acts once. */
@@ -37,6 +37,7 @@ export const MENUS: Record<MenuKind, { choices: Choice[]; template: string; list
     { id: 'free', title: '4. Free (reason)', repeat: true },
   ] },
   session_verify: { template: '', choices: [{ id: 'verify', title: 'Verify payment' }, { id: 'reject', title: 'Reject receipt' }] },
+  readiness: { template: '', choices: [{ id: 'ready', title: 'جاهز' }, { id: 'help', title: 'محتاج مساعدة', repeat: true }] },
   trial_choice: { template: '', choices: [{ id: 'continue', title: 'Continue (pay)' }, { id: 'stop', title: 'Stop here' }] },
   test: { template: '', choices: [{ id: 'one', title: 'Button 1', repeat: true }, { id: 'two', title: 'Button 2', repeat: true }] },
   admin_review: { template: 'admin_review_btn', choices: [{ id: 'makeup', title: 'Make-up' }, { id: 'finished', title: 'Treat as finished' }, { id: 'cancelled', title: 'Cancel' }] },

@@ -76,8 +76,8 @@ export async function sendReadinessReminders(
     const sTime = when(s.starts_at, sTz, 'ar')
     const tTime = when(s.starts_at, tTz, 'en')
 
-    const studentBody = `⏰ تذكير بحصة ${title} (${ sTime }):\nهل أنت مستعد للحصة؟ (يرجى الرد بـ: [I'm Ready / جاهز] أو [Need Help / أحتاج مساعدة])\n📌 رابط الدخول على Zoom سيصلك قبل بداية الحصة بـ 5 دقائق.`
-    const tutorBody = `⏰ Readiness check for ${title} (${code}) at ${tTime}:\nPlease confirm you are ready: [I'm Ready] or [Need Help].\nYour personal Zoom link will be dispatched 5 minutes before start time.`
+    const studentBody = `⏰ حصة ${title} الساعة ${sTime}\n• جاهز؟ اختار من تحت\n• رابط Zoom هيوصلك قبلها بـ 5 دقايق`
+    const tutorBody = `⏰ حصة ${title} (${code}) الساعة ${when(s.starts_at, tTz, 'ar')}\n• جاهز؟ اختار من تحت\n• رابط Zoom هيوصلك قبلها بـ 5 دقايق`
 
     let studentSent = false
     let tutorSent = false
@@ -96,11 +96,13 @@ export async function sendReadinessReminders(
       tutorSent = true
     } else {
       if (studentTo) {
-        const r = await sendSessionUpdate(db, studentTo, 'student', studentBody, [])
+        const asked = await askChoices(db, { to: studentTo, party: 'student', kind: 'readiness', sessionId: s.id, body: studentBody, expiresMin: 180 }).catch(() => ({ id: null }))
+        const r = asked.id ? asked : await sendSessionUpdate(db, studentTo, 'student', studentBody, [])
         studentSent = Boolean(r.id)
       }
       if (tutorTo) {
-        const r = await sendSessionUpdate(db, tutorTo, 'tutor', tutorBody, [])
+        const asked = await askChoices(db, { to: tutorTo, party: 'tutor', kind: 'readiness', sessionId: s.id, body: tutorBody, expiresMin: 180 }).catch(() => ({ id: null }))
+        const r = asked.id ? asked : await sendSessionUpdate(db, tutorTo, 'tutor', tutorBody, [])
         tutorSent = Boolean(r.id)
       }
       await logSessionAudit(db, { sessionId: s.id, eventType: 'readiness_reminder_sent', actorRole: 'system', metadata: { lead_min: leadMin, student: studentSent, tutor: tutorSent, zoom_link_included: false } })

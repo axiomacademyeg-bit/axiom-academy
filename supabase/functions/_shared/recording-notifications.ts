@@ -10,6 +10,7 @@
 //    zero Zoom activity (alerts admins once instead of auto-completing).
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { env, notifyAdmin, waNumber } from './relay.ts'
+import { sessionCard } from './admin-card.ts'
 import { sendSessionUpdate } from './session-messaging.ts'
 import { emailShell } from './email-shell.ts'
 import { pushUser } from './push.ts'
@@ -29,7 +30,7 @@ export const AUTO_COMPLETE_GRACE_MS = 15 * 60 * 1000
 /** Builds the student recording-ready WhatsApp text (no Zoom or Drive links ever). */
 export function recordingReadyWaBody(subjectTitle: string, code: string | null): string {
   const ref = code ? ` (${code})` : ''
-  return `🎬 تسجيل حصتك في مادة ${subjectTitle}${ref} جاهز الآن للمشاهدة.\nيمكنك مشاهدته من صفحة حصصك:\n${SESSIONS_URL}\n\nYour recording for ${subjectTitle}${ref} is ready to watch on your Sessions page:\n${SESSIONS_URL}`
+  return `🎬 *تسجيل حصتك جاهز*\n• المادة: ${subjectTitle}${ref}\n• شوفه من صفحة حصصك:\n${SESSIONS_URL}`
 }
 
 /** Approved Meta template fallback when the 24h WhatsApp window is closed (no Zoom or Drive URLs). */
@@ -136,7 +137,7 @@ export async function notifyReadyRecordings(
         const { data: existing } = await db.from('assistant_state').select('key').eq('key', alertKey).maybeSingle()
         if (!existing) {
           await db.from('assistant_state').upsert({ key: alertKey, value: nowIso, updated_at: nowIso })
-          await alertAdmin(db, `🎬⚠️ Recording ready for ${code ?? s.id} (${title}): WhatsApp and email failed ${attempts} times. Automatic retries stopped.\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`).catch(() => {})
+          await alertAdmin(db, await sessionCard(db, s.id, { icon: '🎬⚠️', title: 'تسجيل الحصة جاهز لكن ما وصلش للطالب', extra: [['المحاولات', `${attempts} (واتساب والإيميل فشلوا)`], ['اللي حصل', 'المحاولات التلقائية وقفت']], ask: 'ابعت التسجيل للطالب بنفسك' })).catch(() => {})
         }
       }
     }
@@ -172,8 +173,8 @@ export async function checkRecordingTransfers(db: SupabaseClient, now = Date.now
       .select('id')
     if (!claimed?.length) continue
     const msg = reason === 'failed'
-      ? `🎬❌ Recording transfer failed (${t.attempts ?? 0} attempts) for session ${t.session_id}: ${String(t.error ?? 'unknown error').slice(0, 180)}\nhttps://axiomacademyeg.com/admin/sessions?open=${t.session_id}`
-      : `🎬⏳ Recording transfer stuck (no progress for >30 min) for session ${t.session_id} (status: ${t.status}, attempts: ${t.attempts ?? 0}).\nhttps://axiomacademyeg.com/admin/sessions?open=${t.session_id}`
+      ? await sessionCard(db, t.session_id, { icon: '🎬❌', title: 'نقل التسجيل فشل', extra: [['المحاولات', t.attempts ?? 0], ['الخطأ', String(t.error ?? 'غير معروف').slice(0, 180)]], ask: 'افتح الحصة وراجع التسجيل في Zoom' })
+      : await sessionCard(db, t.session_id, { icon: '🎬⏳', title: 'نقل التسجيل واقف', extra: [['الحالة', `${t.status} — من أكتر من 30 دقيقة بدون تقدم`], ['المحاولات', t.attempts ?? 0]], ask: 'افتح الحصة وراجع' })
     await notifyAdmin(db, msg).catch(() => {})
     alerted++
   }
@@ -239,8 +240,7 @@ export async function finalizeEndedSessions(db: SupabaseClient, now = Date.now()
         .is('no_activity_alerted_at', null)
         .select('id')
       if (claimed?.length) {
-        const label = s.ref ? `S-${s.ref}` : s.id
-        await notifyAdmin(db, `⚠️ No activity recorded for *${label}*, please mark it completed or no-show manually.\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`).catch(() => {})
+        await notifyAdmin(db, await sessionCard(db, s.id, { icon: '⚠️', title: 'مفيش أي نشاط على الحصة', ask: 'علّمها مكتملة أو لم يحضر يدويًا' })).catch(() => {})
         alerted++
       }
       continue

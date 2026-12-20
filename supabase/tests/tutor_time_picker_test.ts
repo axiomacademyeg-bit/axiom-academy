@@ -47,8 +47,7 @@ Deno.test('full picker submits through coordinate_session only after Yes; duplic
  const f=fixture();await startTimePicker(f.db,f.offer,f.io,now)
  const first=f.latest();assert(first.kind==='pick_day','starts day')
  await f.click(first,'more_days');const second=f.latest();assert(second.ref.dayPage===9,'day pagination')
- await f.click(second,'day_a');assert(f.latest().kind==='pick_period','period stage')
- await f.click(f.latest(),'afternoon');assert(f.latest().kind==='pick_time','slot stage')
+ await f.click(second,'day_a');assert(f.latest().kind==='pick_time','slot stage straight after the day')
  await f.click(f.latest(),'more_times');assert(f.latest().ref.timePage===8,'time pagination')
  await f.click(f.latest(),'time_a');const confirm=f.latest();assert(confirm.kind==='pick_confirm'&&f.calls.length===0,'must wait for explicit Yes')
  await f.click(confirm,'yes');assert(f.calls.length===1&&f.maintained===1,'one proposal and maintenance')
@@ -65,7 +64,7 @@ Deno.test('Change restarts selection; Other time keeps typed fallback scoped and
 })
 Deno.test('wrong person, stale revision, expired offer and human/manual pauses cannot submit a proposal',async()=>{
  for(const variant of ['person','revision','expiry','human','manual','global']){
-  const f=fixture();await startTimePicker(f.db,f.offer,f.io,now);await f.click(f.latest(),'day_c');await f.click(f.latest(),'afternoon');await f.click(f.latest(),'time_a');const q=f.latest()
+  const f=fixture();await startTimePicker(f.db,f.offer,f.io,now);await f.click(f.latest(),'day_c');await f.click(f.latest(),'time_a');const q=f.latest()
   if(variant==='revision')f.tables.session_coordination[0].revision++
   if(variant==='expiry')f.tables.sessions[0].offer_expires_at=new Date(now-1000).toISOString()
   if(variant==='human')f.tables.chat_modes.push({line:'academy',number:f.offer.to_number,human_until:new Date(now+3600000).toISOString()})
@@ -100,7 +99,7 @@ Deno.test('several tutors hold one offer: a non-primary tutor can pick a time, w
  const offer2={...f.offer,to_number:'201000000002'} as Question
  await startTimePicker(f.db,offer2,f.io,now)
  const first=f.latest();assert(first.kind==='pick_day'&&first.ref.tutor_id==='tutor2','picker belongs to the tutor who pressed')
- await f.click(first,'day_c','201000000002');await f.click(f.latest(),'afternoon','201000000002');await f.click(f.latest(),'time_a','201000000002')
+ await f.click(first,'day_c','201000000002');await f.click(f.latest(),'time_a','201000000002')
  await f.click(f.latest(),'yes','201000000002')
  assert(f.calls.length===1&&f.calls[0].args.p_actor==='tutor2','second tutor submitted the proposal')
  assert(f.notified.length===1&&f.notified[0].winner==='tutor2'&&f.notified[0].others.join()==='tutor','losing tutor is told')

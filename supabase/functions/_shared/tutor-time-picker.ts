@@ -12,8 +12,8 @@ export const PICKER_TZ = 'Africa/Cairo'
 const MIN = 60000
 const DAY = 86400000
 const T = {
- en: { day:'Choose a day (Cairo time).', moreDays:'More days', period:'Choose a time of day (Cairo time).', morning:'Morning', afternoon:'Afternoon', evening:'Evening', time:'Choose a time (Cairo time).', moreTimes:'More times', other:'Other time', confirm:'Suggest this time? (Cairo)', yes:'Yes', change:'Change', choose:'Choose', typed:'Reply to this message with your preferred day and time, including AM/PM (Cairo time).', stale:'This offer changed or expired. Open the latest offer.', paused:'The team is handling this conversation. Your request was sent to them.', sent:'Your proposed time was sent to the student. Final confirmation still needs the team.', error:'The time could not be submitted. Please open the latest offer and try again.' },
- ar: { day:'اختار اليوم (بتوقيت القاهرة).', moreDays:'أيام تانية', period:'اختار الفترة (بتوقيت القاهرة).', morning:'صباحًا', afternoon:'بعد الظهر', evening:'مساءً', time:'اختار الساعة (بتوقيت القاهرة).', moreTimes:'مواعيد تانية', other:'ميعاد تاني', confirm:'تقترح الميعاد ده؟ (القاهرة)', yes:'أيوه', change:'تغيير', choose:'اختار', typed:'رد على الرسالة دي باليوم والساعة اللي تناسبك، وحدد صباحًا أو مساءً (بتوقيت القاهرة).', stale:'الاقتراح ده اتغير أو انتهى. افتح آخر طلب.', paused:'الفريق بيتابع المحادثة دي. طلبك اتبعت لهم.', sent:'بعتنا اقتراحك للطالب. التأكيد النهائي لسه محتاج موافقة الفريق.', error:'مقدرناش نسجل الميعاد. افتح آخر طلب وجرب تاني.' },
+ en: { day:'Choose a day (Cairo time).', moreDays:'More days', period:'Choose a time of day (Cairo time).', morning:'Morning', afternoon:'Afternoon', evening:'Evening', time:'Choose a time (Cairo time).', moreTimes:'More times', other:'Other time', confirm:'Suggest this time? (Cairo)', yes:'Yes', change:'Change', choose:'Choose', typed:'Type the time you prefer, e.g. "tomorrow 4:30 PM" (Cairo time).', stale:'This offer changed or expired. Open the latest offer.', paused:'The team is handling this conversation. Your request was sent to them.', sent:'Your proposed time was sent to the student. Final confirmation still needs the team.', error:'The time could not be submitted. Please open the latest offer and try again.' },
+ ar: { day:'اختار اليوم (بتوقيت القاهرة).', moreDays:'أيام تانية', period:'اختار الفترة (بتوقيت القاهرة).', morning:'صباحًا', afternoon:'بعد الظهر', evening:'مساءً', time:'اختار الساعة (بتوقيت القاهرة).', moreTimes:'مواعيد تانية', other:'ميعاد تاني', confirm:'تقترح الميعاد ده؟ (القاهرة)', yes:'أيوه', change:'تغيير', choose:'اختار', typed:'اكتب الميعاد اللي يناسبك، مثلًا: "بكرة 4:30 العصر" (بتوقيت القاهرة).', stale:'الاقتراح ده اتغير أو انتهى. افتح آخر طلب.', paused:'الفريق بيتابع المحادثة دي. طلبك اتبعت لهم.', sent:'بعتنا اقتراحك للطالب. التأكيد النهائي لسه محتاج موافقة الفريق.', error:'مقدرناش نسجل الميعاد. افتح آخر طلب وجرب تاني.' },
 }
 const partFormatter = new Intl.DateTimeFormat('en-CA', { timeZone:PICKER_TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' })
 const parts = (ms: number) => Object.fromEntries(partFormatter.formatToParts(ms).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]))
@@ -24,13 +24,13 @@ const dateLabel = (day: string, lang: PickerLang) => new Intl.DateTimeFormat(lan
 
 /** Enumerate actual UTC instants, then project into Cairo. DST gaps disappear and repeated times remain distinct. */
 export function cairoSlots(day: string, period: string, now = Date.now()): string[] {
- if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !['morning','afternoon','evening'].includes(period)) return []
+ if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !['day','morning','afternoon','evening'].includes(period)) return []
  const base=Date.parse(`${day}T00:00:00Z`), out:string[]=[]
  if (!Number.isFinite(base)) return []
  for(let ms=base-12*3600000;ms<base+36*3600000;ms+=30*MIN){
   const p=parts(ms), hour=Number(p.hour)
   if (`${p.year}-${p.month}-${p.day}`!==day || Number(p.minute)%30!==0 || ms<now+10*MIN || ms>now+180*DAY) continue
-  if (period==='morning' ? hour<12 : period==='afternoon' ? hour>=12&&hour<18 : hour>=18) out.push(new Date(ms).toISOString())
+  if (period==='day' ? hour>=8 && Number(p.minute)===0 : period==='morning' ? hour<12 : period==='afternoon' ? hour>=12&&hour<18 : hour>=18) out.push(new Date(ms).toISOString())
  }
  return out
 }
@@ -115,7 +115,7 @@ export async function advanceTimePicker(db:SupabaseClient,q:Question,choice:stri
  let next:typeof PICKER_KINDS[number]
  if(q.kind==='pick_day'){
   if(choice==='more_days'){s.dayPage=(s.dayPage??0)+9;next='pick_day'}
-  else if(values?.[choice]){s.day=values[choice];next='pick_period'}else return
+  else if(values?.[choice]){s.day=values[choice];s.period='day';s.timePage=0;next='pick_time'}else return
  } else if(q.kind==='pick_period'){
   if(!['morning','afternoon','evening'].includes(choice))return
   s.period=choice;s.timePage=0;next='pick_time'

@@ -8,6 +8,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { ask, claimPress, interactive as interactiveFor, DUPLICATE, EXPIRED, MENUS, pressOf, type Choice, type Kind, type Party, type Question, type Sender } from './buttons.ts'
 import { env, notifyAdmin, waNumber, waPost, windowOpen, driveLink, openNotesWindow } from './relay.ts'
 import { activeSender } from './session-messaging.ts'
+import { sessionCard } from './admin-card.ts'
 import { academyPhoneId, askTutor } from './academy.ts'
 
 export function liveSender(db: SupabaseClient): Sender {
@@ -187,6 +188,11 @@ export async function handlePress(db: SupabaseClient, m: any, deps: { reply: (to
   switch (`${q.kind}:${choice.id}`) {
     case 'offer_student:suggest':
       await say('اكتب اليوم والساعة المناسبين لك (صباحًا ولا مساءً) — ويُفضّل كرد على رسالة الموعد.'); break
+    case 'readiness:ready':
+      await say('تمام 👍 رابط الدخول هيوصلك قبل الحصة بـ 5 دقايق.'); break
+    case 'readiness:help':
+      await notifyAdmin(db, await sessionCard(db, q.session_id!, { icon: '🆘', title: party === 'tutor' ? 'المدرّس محتاج مساعدة قبل الحصة' : 'الطالب محتاج مساعدة قبل الحصة', extra: [['رقمه', `+${from}`]], ask: 'كلّمه' }))
+      await say('وصل طلبك للإدارة، هنكلمك حالًا.'); break
     case 'reminder:join':
       await say(link ? `🔗 رابط الحصة:\n${link}` : 'الرابط هيوصلك حالًا.'); break
     case 'reminder:change':

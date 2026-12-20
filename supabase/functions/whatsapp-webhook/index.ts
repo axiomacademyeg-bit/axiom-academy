@@ -589,6 +589,12 @@ export async function handle(db: SupabaseClient, m: any) {
       return
     }
   }
+  // "I'm ready" / "Need help" typed instead of tapped (the readiness check has buttons, but people type).
+  if (kind === 'text' && text && /^(i['’]?m ready|ready|am ready|جاهز|انا جاهز|أنا جاهز)[\s.!؟?]*$/i.test(text.trim())) {
+    await log({ matched: true, session_id: session.id })
+    await opReply('تمام 👍 رابط الدخول هيوصلك قبل الحصة بـ 5 دقايق.', 'readiness typed')
+    return
+  }
   if (kind === 'text' && text && FINISHED.test(text.trim())) {
     await log({ matched: true, session_id: session.id })
     // Trusted even while the meeting is still running; logged on the timeline.
@@ -625,7 +631,9 @@ export async function handle(db: SupabaseClient, m: any) {
     await notifyAdmin(db, `💬 Tutor ${me.full_name} (not passed on${verdict ? `, reviewer: ${verdict.reason}` : ''}): "${String(text ?? '').trim().slice(0, 500)}"${link}`)
     if (verdict) await opReply('وصلتنا رسالتك، والإدارة هتراجعها الأول قبل ما توصل للطالب.', 'held by reviewer')
     else {
-      const asked = await askChoices(db, { to: from, party: 'tutor', kind: 'tutor_end', sessionId: session.id, body: 'وصلت رسالتك للإدارة. لو دي ملاحظات الحصة، اضغط «رفع الملاحظات» وابعتها تاني.' })
+      // Only a session that has ended can have "notes"; before that, a plain acknowledgement.
+      const { data: fin } = await db.from('sessions').select('finished_at').eq('id', session.id).maybeSingle()
+      const asked = fin?.finished_at ? await askChoices(db, { to: from, party: 'tutor', kind: 'tutor_end', sessionId: session.id, body: 'وصلت رسالتك للإدارة. لو دي ملاحظات الحصة، اضغط «رفع الملاحظات» وابعتها تاني.' }) : { id: null }
       if (!asked.id) await opReply('وصلت رسالتك للإدارة، وهي هترد عليك.', 'sent to admin')
     }
     return

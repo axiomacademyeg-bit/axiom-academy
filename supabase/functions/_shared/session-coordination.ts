@@ -11,6 +11,7 @@ import { confirmSession } from './sessions.ts'
 import { askBookingChoice } from './session-payment.ts'
 import { isQuietHours, logSessionAudit } from './session-sla.ts'
 import { sessionCard } from './admin-card.ts'
+import { tutorLanguage } from './tutor-time-picker.ts'
 
 type Thread = { session_id: string; tutor_id: string; student_id: string; expected_party: string; proposed_at: string; revision: number; state: string; updated_at: string; agreed_at?: string | null; review_reason?: string | null }
 const ZONES: Record<string, string> = { 'Africa/Cairo': 'القاهرة', 'Asia/Qatar': 'قطر', 'Asia/Riyadh': 'السعودية', 'Asia/Dubai': 'الإمارات', 'Asia/Kuwait': 'الكويت', 'Asia/Bahrain': 'البحرين', 'Asia/Muscat': 'عُمان', 'Europe/London': 'لندن' }
@@ -102,14 +103,18 @@ export async function coordinationMaintenance(db: SupabaseClient) {
           const owedHrs = Number((session as { owed_hours?: number | null }).owed_hours ?? 0)
           const owedLabel = owedAmt > 0 ? `${owedAmt} EGP` : `${owedHrs || 1}h`
           // Tutors NEVER see trial status, price, owed amount, or free status — only the schedule confirmation.
+          const linkLine = '• رابط الدخول يوصلك قبل الحصة بـ 5 دقايق'
           const studentConfirmBody = payState === 'trial'
-            ? `✅ تم تأكيد حصتك التجريبية: ${formattedTime}. رابط الدخول يصلك قبل الحصة بـ 5 دقائق.\n🆓 أول 20 دقيقة مجانية للتجربة. لو حابب تكمل بعدها هتدفع قيمة الحصة بالجنيه المصري (EGP)، وتقدر تقف بعد الـ 20 دقيقة بدون أي رسوم.\n\nYour 20-minute free trial is confirmed for ${formattedTime} (Zoom link arrives 5 minutes before start). The first 20 minutes are free; to continue after 20 minutes you pay in EGP, and you may stop after 20 minutes with no charge.\n${refText}`
+            ? `✅ *تم تأكيد حصتك التجريبية*\n• الميعاد: ${formattedTime}\n• أول 20 دقيقة مجانية\n• لو كمّلت بعدها بتدفع بالجنيه، ولو وقفت مفيش أي رسوم\n${linkLine}\n${refText}`
             : payState === 'pay_later'
-              ? `✅ تم تأكيد الحصة (الدفع لاحقًا): ${formattedTime}. رابط الدخول يصلك قبل الحصة بـ 5 دقائق.\n📒 المبلغ المستحق لحين السداد: *${owedLabel}* (تقدر تحوّله لاحقًا وترفع الإيصال من حسابك).\n\nYour session is confirmed for ${formattedTime} (Pay later — *${owedLabel}* owed). The Zoom link arrives 5 minutes before start.\n${refText}`
+              ? `✅ *تم تأكيد الحصة (الدفع لاحقًا)*\n• الميعاد: ${formattedTime}\n• المستحق: *${owedLabel}* (تحوّله بعدين وترفع الإيصال من حسابك)\n${linkLine}\n${refText}`
               : payState === 'free'
-                ? `✅ تم تأكيد الحصة المجانية: ${formattedTime} (لا يوجد أي مبلغ مطلوب). رابط الدخول يصلك قبل الحصة بـ 5 دقائق.\n\nYour free session is confirmed for ${formattedTime} (nothing is owed). The Zoom link arrives 5 minutes before start.\n${refText}`
-                : `✅ تم تأكيد الدفع وتثبيت الحصة: ${formattedTime}. رابط الدخول يصلك قبل الحصة بـ 5 دقائق.\n\nPayment confirmed — your session is confirmed for ${formattedTime}. The Zoom link arrives 5 minutes before start.\n${refText}`
-          const tutorConfirmBody = `✅ تم تأكيد الحصة: ${formattedTime}. رابط الدخول يصلك قبل الحصة بخمس دقائق.\nYour session is confirmed for ${formattedTime}. The clickable Zoom link will be delivered 5 minutes before start time.\n${refText}`
+                ? `✅ *تم تأكيد الحصة المجانية*\n• الميعاد: ${formattedTime}\n• مفيش أي مبلغ مطلوب\n${linkLine}\n${refText}`
+                : `✅ *تم تأكيد الدفع والحصة*\n• الميعاد: ${formattedTime}\n${linkLine}\n${refText}`
+          const tutorEn = party === 'tutor' && (await tutorLanguage(db, to ?? '', 'ar')) === 'en'
+          const tutorConfirmBody = tutorEn
+            ? `✅ *Session confirmed*\n• Time: ${formattedTime}\n• Your Zoom link arrives 5 minutes before the start\n${refText}`
+            : `✅ *تم تأكيد الحصة*\n• الميعاد: ${formattedTime}\n• رابط الدخول يوصلك قبل الحصة بـ 5 دقايق\n${refText}`
           const confirmBody = party === 'student' ? studentConfirmBody : tutorConfirmBody
           if (!session.is_test) await pushUser(db, id, {
             url: party === 'tutor' ? '/tutor' : '/dashboard/sessions',
