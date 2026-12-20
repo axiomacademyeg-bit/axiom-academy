@@ -104,7 +104,7 @@ export function Field({ label, children, full = false }: { label: string; childr
   return <label className={`f ${full ? 'full' : ''}`}><span>{label}</span>{children}</label>
 }
 
-export function Kpi({ label, value, hint, trend }: { label: string; value: ReactNode; hint?: ReactNode; trend?: number | null }) {
+export function Kpi({ label, value, hint, trend }: { label: ReactNode; value: ReactNode; hint?: ReactNode; trend?: number | null }) {
   return (
     <div className="kpi">
       <span className="kpi-label">{label}</span>

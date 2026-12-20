@@ -261,6 +261,7 @@ export type Session = Timestamps & {
   makeup_flag?: boolean
   finished_at?: string | null
   recording_ready_at: string | null
+  study_summary?: { summary: string; topics: string[] } | null
   recording_reminder_sent_at: string | null
   reminder_sent_at: string | null
   notes_requested_at: string | null

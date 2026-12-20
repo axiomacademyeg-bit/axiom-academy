@@ -3,7 +3,7 @@ import { showNotes } from '../notes'
 import { WatchRecording } from './RecordingPlayer'
 import SessionJourney from '../SessionJourney'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { CalendarPlus, MessageCircleQuestion, Paperclip, Pencil, PlayCircle, Upload, Video } from 'lucide-react'
+import { BookOpen, CalendarPlus, FileText, MessageCircleQuestion, Paperclip, Pencil, PlayCircle, Sparkles, Upload, Video } from 'lucide-react'
 import { supabase, filesOfSession, ALLOWED_TYPES, downloadMaterial } from '../../lib/supabase'
 import { Link } from '../../lib/router'
 import type { Session } from '../../lib/database.types'
@@ -29,7 +29,7 @@ export default function Sessions() {
   }
   // Until the student picks a tab, open the one that has something (decided after data loads, not before).
   const [picked, setTab] = useState<Tab | null>(null)
-  const tab: Tab = picked ?? (lists.upcoming.length || !lists.requests.length ? 'upcoming' : 'requests')
+  const tab: Tab = picked ?? (lists.upcoming.length ? 'upcoming' : lists.requests.length ? 'requests' : 'past')
 
   return (
     <>
@@ -39,7 +39,7 @@ export default function Sessions() {
       </div>
       <div className="toolbar">
         <div className="ledger-tabs" role="tablist">
-          {(['upcoming', 'requests', 'past'] as const).map((k) => (
+          {(['past', 'requests', 'upcoming'] as const).map((k) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
               {s[k]}<b>{lists[k].length}</b>
             </button>
@@ -48,7 +48,7 @@ export default function Sessions() {
       </div>
       {lists[tab].length === 0 ? <section className="entry-empty"><Empty>{s.noSessions}</Empty></section> : (
         <div className="planner">
-          {lists[tab].map((x) => <SessionCard key={x.id} session={x} past={tab === 'past'} />)}
+          {lists[tab].map((x) => tab === 'past' && x.status === 'completed' ? <PastSessionCard key={x.id} session={x} /> : <SessionCard key={x.id} session={x} past={tab === 'past'} />)}
         </div>
       )}
     </>
@@ -101,8 +101,8 @@ function SessionCard({ session: x, past }: { session: Session; past: boolean }) 
       </div>
 
       <div className="entry-main">
-        <SessionCoordination key={waiting.find((w) => w.session_id === x.id)?.revision ?? 0} id={x.id} state={x.schedule_state} minutes={x.duration} onChanged={reload} />
-        <SessionJourney session={x} onChanged={reload} />
+        {!past && <SessionCoordination key={waiting.find((w) => w.session_id === x.id)?.revision ?? 0} id={x.id} state={x.schedule_state} minutes={x.duration} onChanged={reload} />}
+        {!past && <SessionJourney session={x} onChanged={reload} />}
         <div className="entry-time">{t(start)} — {t(end)} · {x.duration} {s.minutesShort}</div>
         <h3 dir="auto">{subject?.title ?? '—'}</h3>
 
@@ -159,6 +159,72 @@ function SessionCard({ session: x, past }: { session: Session; past: boolean }) 
       </div>
 
       <Stamp value={x.status} />
+    </article>
+  )
+}
+
+/** A finished session: what was said, the files (tutor's and lecture), the recording as a video card, a recap and "ask your tutor". */
+function PastSessionCard({ session: x }: { session: Session }) {
+  const { s, lang, fmtDate } = useT()
+  const { data } = useStudent()
+  const locale = lang === 'ar' ? 'ar' : 'en-GB'
+  const start = new Date(x.starts_at)
+  const subject = data.subjects.find((sub) => sub.id === x.subject_id)
+  const files = filesOfSession(data.files, data.links, x.id)
+  const fromTutor = files.filter((f) => f.from_tutor)
+  const lectures = files.filter((f) => !f.from_tutor)
+  const note = showNotes(x.notes)
+  const recap = x.study_summary?.summary?.trim()
+  const topics = x.study_summary?.topics ?? []
+  const hasRecording = Boolean(x.recording_drive_id || x.recording_url)
+  const fileList = (list: typeof files) => list.length ? (
+    <ul className="paper-tags">
+      {list.map((f) => <li key={f.id}><button onClick={() => downloadMaterial(f)} title={s.download}><Paperclip size={14} aria-hidden /><span className="truncate" dir="auto">{f.original_name}</span><small>{sizeLabel(f.size)}</small></button></li>)}
+    </ul>
+  ) : null
+  return (
+    <article className="past-card">
+      <header className="past-head">
+        <div>
+          <h3 dir="auto">{subject?.title ?? '—'}</h3>
+          <span>{start.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })} · {start.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })} · {x.duration} {s.minutesShort}</span>
+        </div>
+        <Stamp value={x.status} />
+      </header>
+
+      {(recap || topics.length > 0) && (
+        <section className="past-recap">
+          <b><Sparkles size={15} aria-hidden /> {s.coveredTitle}</b>
+          {recap && <p dir="auto">{recap}</p>}
+          {topics.length > 0 && <ul className="topic-chips">{topics.map((tp) => <li key={tp} dir="auto">{tp}</li>)}</ul>}
+        </section>
+      )}
+
+      <div className="past-grid">
+        <section className="past-tile tutor">
+          <b><FileText size={16} aria-hidden /> {s.notesFromTutor}</b>
+          {note && <p dir="auto">{note}</p>}
+          {fileList(fromTutor)}
+          {!note && fromTutor.length === 0 && <small className="muted">{s.noneYet}</small>}
+        </section>
+        <section className="past-tile lecture">
+          <b><BookOpen size={16} aria-hidden /> {s.lectureNotes}</b>
+          {fileList(lectures)}
+          {lectures.length === 0 && <small className="muted">{s.noneYet}</small>}
+        </section>
+        <section className={`past-tile video${hasRecording ? '' : ' empty'}`}>
+          <b><Video size={16} aria-hidden /> {s.recording}</b>
+          {hasRecording ? (
+            <div className="video-card">
+              <div className="video-poster" aria-hidden><PlayCircle size={46} /></div>
+              {x.recording_drive_id ? <WatchRecording sessionId={x.id} label={s.watch} /> : (x.replacement_links ?? 0) > 0 ? <RecordingParts sessionId={x.id} label={s.watch} part={s.part} /> : <a className="ink-btn solid" href={x.recording_url!} target="_blank" rel="noreferrer"><PlayCircle size={15} /> {s.watch}</a>}
+              {x.recording_url && x.recording_ready_at && <small className="muted">{s.recordingUntil} {fmtDate(new Date(Date.parse(x.recording_ready_at) + 48 * 3600e3).toISOString())}</small>}
+            </div>
+          ) : <small className="muted">{s.noneYet}</small>}
+        </section>
+      </div>
+
+      {x.tutor_id && <Link href="/dashboard/ask" className="ask-tutor-cta"><MessageCircleQuestion size={20} aria-hidden /><span><b>{s.ask}</b><small>{s.askHint}</small></span></Link>}
     </article>
   )
 }

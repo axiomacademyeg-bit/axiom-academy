@@ -2,7 +2,7 @@ import { runWhatsAppPurchases } from '../_shared/whatsapp-conversions.ts'
 import { adminCard } from '../_shared/admin-card.ts'
 import { coordinationMaintenance, checkTutorOfferSla } from '../_shared/session-coordination.ts'
 import { checkSessionPayments, checkTrialSessions } from '../_shared/session-payment.ts'
-import { scanTranscripts } from '../_shared/transcript-scan.ts'
+import { scanTranscripts, summarizeSessions } from '../_shared/transcript-scan.ts'
 import { checkRecordingTransfers, finalizeEndedSessions, notifyReadyRecordings } from '../_shared/recording-notifications.ts'
 // Runs every minute (pg_cron). For confirmed sessions starting within 5 minutes:
 // WhatsApp the tutor and the student (from the neutral "Tutoring" number) and email the student, each with the Zoom link.
@@ -51,6 +51,7 @@ Deno.serve(async (req) => {
   try { await notifyReadyRecordings(db) } catch (e) { console.error('[reminders] recording notify', e) }
   try { await checkRecordingTransfers(db) } catch (e) { console.error('[reminders] recording transfers', e) }
   try { await scanTranscripts(db) } catch (e) { console.error('[reminders] transcript scan', e) }
+  try { await summarizeSessions(db) } catch (e) { console.error('[reminders] study summary', e) }
   try { await finalizeEndedSessions(db) } catch (e) { console.error('[reminders] finalize ended', e) }
   try { await processZoomRevocations(db) } catch (e) { console.error('[reminders] zoom revocations', e) }
   // Admin-only button self-test, requested by setting assistant_state.button_test_request (sends only to admin numbers).

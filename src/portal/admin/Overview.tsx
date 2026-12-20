@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Clock, Video } from 'lucide-react'
+import { ArrowRight, Clock, Eye, EyeOff, Video } from 'lucide-react'
 import { Link } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
 import { supabase } from '../../lib/supabase'
@@ -95,6 +95,8 @@ export default function Overview() {
   }, [data, now, month, metaLeads, capi])
 
   const { cur, prev } = m
+  const [showRev, setShowRev] = useState(() => localStorage.getItem('ax_show_revenue') === '1')
+  const toggleRev = () => setShowRev((v) => { localStorage.setItem('ax_show_revenue', v ? '0' : '1'); return !v })
   const revenueText = Object.entries(cur.rev).map(([c, n]) => fmtMoney(n, c)).join(' · ') || '—'
   const maxCamp = Math.max(1, ...m.byCampaign.map(([, n]) => n))
   const first = profile?.full_name?.split(' ')[0]
@@ -114,7 +116,7 @@ export default function Overview() {
         <Kpi label={t.signups} value={cur.signups} trend={pct(cur.signups, prev.signups)} hint={t.vsPrev} />
         <Kpi label={t.requests} value={cur.requests} trend={pct(cur.requests, prev.requests)} hint={cur.cancelled ? `${cur.cancelled} ${t.requestsHint}` : t.vsPrev} />
         <Kpi label={t.paidCount} value={cur.paid} trend={pct(cur.paid, prev.paid)} hint={t.vsPrev} />
-        <Kpi label={t.revenue} value={<span style={{ fontSize: Object.keys(cur.rev).length > 1 ? 20 : undefined }}>{revenueText}</span>} />
+        <Kpi label={<>{t.revenue} <button type="button" className="icon-btn" onClick={toggleRev} aria-label={showRev ? 'Hide revenue' : 'Show revenue'} title={showRev ? 'Hide' : 'Show'} style={{ marginInlineStart: 6, background: 'none', border: 0, color: 'inherit', cursor: 'pointer', verticalAlign: 'middle' }}>{showRev ? <EyeOff size={15} /> : <Eye size={15} />}</button></>} value={<span style={{ fontSize: showRev && Object.keys(cur.rev).length > 1 ? 20 : undefined }}>{showRev ? revenueText : '••••••'}</span>} />
         <Kpi label={t.sessionsDone} value={cur.held} />
       </div>
 

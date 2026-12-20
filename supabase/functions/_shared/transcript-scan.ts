@@ -117,3 +117,33 @@ export async function scanTranscripts(db: SupabaseClient, deps: { ai?: AiScan; a
   }
   return { scanned, flagged }
 }
+
+const SUMMARY_RULES = `You write a short study recap for a STUDENT from the transcript of their live tutoring session (Arabic and/or English).
+Say only what was taught: the topics, the key ideas, formulas or steps explained, and anything the tutor asked the student to review.
+Write 2 to 4 short bullet-style sentences in the transcript's main language (Egyptian-friendly Arabic if the lesson was in Arabic). 
+NEVER include names, phone numbers, emails, social accounts, prices, payments, or anything personal or off-topic. If the transcript has no real teaching, return an empty summary and no topics.`
+
+export type SummaryAi = (system: string, transcript: string) => Promise<{ summary: string; topics: string[] } | null>
+export const geminiSummary: SummaryAi = async (system, transcript) => {
+  const { askJson } = await import('./ai.ts')
+  return askJson<{ summary: string; topics: string[] }>(system, [{ text: transcript.slice(0, 120_000) }], {
+    type: 'object', required: ['summary', 'topics'], properties: { summary: { type: 'string' }, topics: { type: 'array', items: { type: 'string' } } } })
+}
+
+/** Writes sessions.study_summary once a transcript has been scanned (so contact details were already checked). */
+export async function summarizeSessions(db: SupabaseClient, deps: { ai?: SummaryAi; limit?: number } = {}) {
+  const ai = deps.ai ?? geminiSummary
+  const { data: rows } = await db.from('session_transcripts').select('id, session_id, text').not('scanned_at', 'is', null).order('created_at').limit(25)
+  let done = 0
+  for (const row of rows ?? []) {
+    if ((deps.limit ?? 2) <= done) break
+    const { data: s } = await db.from('sessions').select('study_summary').eq('id', row.session_id).maybeSingle()
+    if (!s || s.study_summary) continue
+    const cues = parseVtt(row.text)
+    const out = cues.length ? await ai(SUMMARY_RULES, cues.map((c) => `${c.speaker}: ${c.text}`).join('\n')).catch(() => null) : { summary: '', topics: [] }
+    if (!out) continue
+    await db.from('sessions').update({ study_summary: { summary: String(out.summary ?? '').slice(0, 900), topics: (out.topics ?? []).slice(0, 8).map((x) => String(x).slice(0, 80)) } }).eq('id', row.session_id)
+    done++
+  }
+  return { done }
+}
