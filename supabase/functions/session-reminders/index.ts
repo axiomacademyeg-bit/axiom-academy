@@ -1,5 +1,6 @@
 import { runWhatsAppPurchases } from '../_shared/whatsapp-conversions.ts'
 import { coordinationMaintenance, checkTutorOfferSla } from '../_shared/session-coordination.ts'
+import { checkSessionPayments } from '../_shared/session-payment.ts'
 // Runs every minute (pg_cron). For confirmed sessions starting within 5 minutes:
 // WhatsApp the tutor and the student (from the neutral "Tutoring" number) and email the student, each with the Zoom link.
 // Called only by the scheduler, which sends the shared x-cron-secret.
@@ -43,6 +44,7 @@ Deno.serve(async (req) => {
   try { await runWhatsAppPurchases(db) } catch { console.error('[reminders] purchase delivery needs review') }
   await coordinationMaintenance(db)
   try { await checkTutorOfferSla(db) } catch (e) { console.error('[reminders] offer sla', e) }
+  try { await checkSessionPayments(db) } catch (e) { console.error('[reminders] payments', e) }
   try { await processZoomRevocations(db) } catch (e) { console.error('[reminders] zoom revocations', e) }
   // Admin-only button self-test, requested by setting assistant_state.button_test_request (sends only to admin numbers).
   const { data: btReq } = await db.from('assistant_state').select('value').eq('key', 'button_test_request').maybeSingle()

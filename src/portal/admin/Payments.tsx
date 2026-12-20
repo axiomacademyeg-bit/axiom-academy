@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Plus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import type { Payment, PaymentStatus } from '../../lib/database.types'
@@ -25,6 +25,7 @@ export default function Payments() {
   return (
     <>
       <PageHeader title={s.payments} actions={<button className="btn primary" onClick={() => setEditing('new')}><Plus size={16} /> {s.record}</button>} />
+      <PaymentSettingsCard />
       <div className="kpis two">
         <Kpi label={s.total} value={money(sumBy(data.payments.filter((p) => p.status === 'paid')))} />
         <Kpi label={s.outstanding} value={money(sumBy(data.payments.filter((p) => p.status === 'pending')))} />
@@ -56,6 +57,56 @@ export default function Payments() {
 
       {editing && <PaymentDrawer payment={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </>
+  )
+}
+
+function PaymentSettingsCard() {
+  const { lang } = useS()
+  const [vfc, setVfc] = useState('')
+  const [insta, setInsta] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    void supabase.functions.invoke<{ settings?: { vodafone_cash?: string; instapay?: string } }>('admin-assistant', {
+      body: { action: 'payment_settings_get' },
+    }).then(({ data }) => {
+      if (!alive || !data?.settings) return
+      setVfc(data.settings.vodafone_cash ?? '')
+      setInsta(data.settings.instapay ?? '')
+    })
+    return () => { alive = false }
+  }, [])
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    setSaving(true); setMsg('')
+    const { data, error } = await supabase.functions.invoke('admin-assistant', {
+      body: { action: 'payment_settings_save', vodafone_cash: vfc, instapay: insta },
+    })
+    setSaving(false)
+    setMsg(error || !data?.ok ? (lang === 'ar' ? 'تعذر الحفظ.' : 'Could not save settings.') : (lang === 'ar' ? 'تم حفظ بيانات الدفع.' : 'Payment settings saved.'))
+  }
+
+  return (
+    <section className="panel" style={{ padding: 16, marginBottom: 16 }}>
+      <h2 style={{ fontSize: 'var(--fs-base)', marginBottom: 10 }}>
+        {lang === 'ar' ? 'بيانات التحويل (مصر — EGP)' : 'Payment details (Egypt — EGP)'}
+      </h2>
+      <form onSubmit={save} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
+        <Field label={lang === 'ar' ? 'رقم Vodafone Cash' : 'Vodafone Cash number'}>
+          <input dir="ltr" value={vfc} onChange={(e) => setVfc(e.target.value)} placeholder="010…" />
+        </Field>
+        <Field label={lang === 'ar' ? 'حساب InstaPay (لاحقًا)' : 'InstaPay handle (later)'}>
+          <input dir="ltr" value={insta} onChange={(e) => setInsta(e.target.value)} placeholder="name@instapay" />
+        </Field>
+        <button className="btn primary" disabled={saving}>
+          {saving ? (lang === 'ar' ? 'جاري الحفظ…' : 'Saving…') : (lang === 'ar' ? 'حفظ' : 'Save')}
+        </button>
+      </form>
+      {msg && <p role="status" className="hint" style={{ marginTop: 8 }}>{msg}</p>}
+    </section>
   )
 }
 

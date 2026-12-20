@@ -60,7 +60,7 @@ export async function handleRequest(req: Request) {
     }
   }
   const body = await req.json().catch(() => null)
-  if (!body || !['history', 'message', 'whatsapp_status', 'pause_whatsapp', 'resume_whatsapp', 'session_review', 'emergency_reassign_tutor', 'revoke_session_zoom', 'simulator', 'tutor_memory_test', 'session_payment', 'chat_feed', 'brain_test'].includes(body.action)) return json({ error: 'invalid_request' }, 400)
+  if (!body || !['history', 'message', 'whatsapp_status', 'pause_whatsapp', 'resume_whatsapp', 'session_review', 'emergency_reassign_tutor', 'revoke_session_zoom', 'simulator', 'tutor_memory_test', 'session_payment', 'payment_settings_get', 'payment_settings_save', 'receipt_url', 'chat_feed', 'brain_test'].includes(body.action)) return json({ error: 'invalid_request' }, 400)
   const key = `crm:${user.id}`
   try {
     if (body.action === 'chat_feed') {
@@ -117,13 +117,40 @@ export async function handleRequest(req: Request) {
       if (tutor?.role !== 'tutor') return json({ error: 'invalid_request' }, 400)
       return json(await tutorSandboxReply(db, tutor, body.memory, messages))
     }
+    if (body.action === 'payment_settings_get') {
+      const pay = await import('../_shared/session-payment.ts')
+      return json({ ok: true, settings: await pay.getPaymentSettings(db) })
+    }
+    if (body.action === 'payment_settings_save') {
+      const vfc = String(body.vodafone_cash ?? '').trim().slice(0, 64)
+      const insta = String(body.instapay ?? '').trim().slice(0, 80)
+      const now = new Date().toISOString()
+      const { error } = await db.from('assistant_state').upsert([
+        { key: 'payment_vodafone_cash', value: vfc, updated_at: now },
+        { key: 'payment_instapay', value: insta, updated_at: now },
+      ])
+      if (error) return json({ error: 'save_failed' }, 500)
+      return json({ ok: true, settings: { vodafone_cash: vfc, instapay: insta } })
+    }
+    if (body.action === 'receipt_url') {
+      if (typeof body.session_id !== 'string') return json({ error: 'invalid_request' }, 400)
+      const { data: s } = await db.from('sessions').select('payment_proof_drive_id').eq('id', body.session_id).maybeSingle()
+      const proof = String(s?.payment_proof_drive_id ?? '')
+      if (!proof) return json({ error: 'not_found' }, 404)
+      if (proof.startsWith('sb:')) {
+        const { data: signed, error } = await db.storage.from('session-receipts').createSignedUrl(proof.slice(3), 300)
+        if (error || !signed?.signedUrl) return json({ error: 'unavailable' }, 500)
+        return json({ ok: true, url: signed.signedUrl })
+      }
+      return json({ ok: true, url: `https://drive.google.com/file/d/${proof}/view` })
+    }
     if (body.action === 'session_payment') {
-      if (typeof body.session_id !== 'string' || !['link', 'later', 'verify', 'reject', 'mark'].includes(body.step)) return json({ error: 'invalid_request' }, 400)
+      if (typeof body.session_id !== 'string' || !['price', 'link', 'later', 'verify', 'reject', 'mark'].includes(body.step)) return json({ error: 'invalid_request' }, 400)
       const pay = await import('../_shared/session-payment.ts')
       const by = { id: user.id }
-      const amount = typeof body.amount === 'number' && body.amount > 0 ? body.amount : undefined
-      const currency = typeof body.currency === 'string' ? body.currency.slice(0, 3) : undefined
-      const message = body.step === 'link' ? await pay.sendSessionPaymentLink(db, body.session_id, by, amount)
+      const amount = typeof body.amount === 'number' && body.amount >= 0 ? body.amount : undefined
+      const currency = typeof body.currency === 'string' ? body.currency.slice(0, 3) : 'EGP'
+      const message = (body.step === 'price' || body.step === 'link') ? await pay.sendSessionPaymentLink(db, body.session_id, by, amount)
         : body.step === 'later' ? await pay.confirmPayLater(db, body.session_id, by)
         : body.step === 'verify' ? await pay.verifySessionPayment(db, body.session_id, by)
         : body.step === 'mark' ? await pay.markSessionPaid(db, body.session_id, by, amount, currency)

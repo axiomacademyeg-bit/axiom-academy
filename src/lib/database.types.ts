@@ -213,7 +213,13 @@ export type Session = Timestamps & {
   student_joined_at?: string | null
   watchdog_alerted_at?: string | null
   is_test?: boolean
-  payment_state?: 'none' | 'link_sent' | 'proof_submitted' | 'rejected' | 'paid' | 'pay_later' | 'free'
+  payment_state?: 'none' | 'awaiting_price' | 'link_sent' | 'proof_submitted' | 'rejected' | 'paid' | 'pay_later' | 'free'
+  payment_due_at?: string | null
+  payment_reminder_sent_at?: string | null
+  payment_overdue_alerted_at?: string | null
+  payment_reject_reason?: string | null
+  payment_proof_drive_id?: string | null
+  student_count?: number
   payment_amount?: number | null
   payment_currency?: string | null
   payment_url?: string | null

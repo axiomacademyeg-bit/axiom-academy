@@ -14,7 +14,7 @@ export type AllowedEvent =
   | { name: 'AddSubject'; params: { subject_name: string; course_code?: string | null; university?: string | null } }
   | { name: 'UploadMaterial'; params: { subject_name: string } }
   | { name: 'Schedule'; params: { subject_name: string } }
-  | { name: 'Purchase'; params: { value: number; currency: 'AED' } }
+  | { name: 'Purchase'; params: { value: number; currency: string } }
 
 type FbqWindow = Window & {
   fbq?: (...args: unknown[]) => void

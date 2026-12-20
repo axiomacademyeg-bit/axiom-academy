@@ -1,55 +1,90 @@
 import { useI18n } from './i18n'
-import { useEffect, useState } from 'react'
-import { Check, CreditCard, Receipt, CalendarCheck, Handshake, ExternalLink } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Check, CreditCard, Receipt, CalendarCheck, Handshake, Upload, ExternalLink } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { openExternal } from '../lib/native'
 import { trackGrowthEvent } from '../lib/analytics'
 import type { Session } from '../lib/database.types'
 
-// The road from "time agreed" to "confirmed" (owner's rule, 2026-11-08): agreed → payment link → paid → confirmed.
-// Students see the stages and a Pay button; the admin also gets the payment actions and the full negotiation history.
+// The road from "time agreed" to "confirmed" (EGP, Vodafone Cash first, InstaPay later):
+// agreed → awaiting_price → admin sets EGP price → student transfers & uploads receipt (portal or WhatsApp) →
+// admin confirms or rejects (reason) → session confirmed (Zoom + reminders + tutor details with NO price).
 
 const T = {
   en: {
-    agreeing: 'Agreeing a time', agreed: 'Time agreed', link: 'Payment link sent', paid: 'Payment confirmed', confirmed: 'Session confirmed',
-    payLater: 'Pay later', free: 'Free trial', proof: 'Receipt received — checking', rejected: 'Receipt not accepted',
-    pay: 'Pay now', payHint: 'After paying, send the receipt screenshot to us on WhatsApp.',
-    sendLink: 'Send payment link', verify: 'Verify payment', markPaid: 'Mark session paid', reject: 'Reject receipt', amount: 'Amount (AED)',
-    empty: 'Nothing here yet.', history: 'Scheduling and payment history', by: { student: 'Student', tutor: 'Tutor', admin: 'Admin', system: 'System' } as Record<string, string>,
-    kinds: { started: 'offered a time', propose: 'proposed another time', reply: 'replied', accept: 'accepted', agreed: 'both agreed', reject: 'declined the time', escalate: 'the time went to the admin', manual_agreement: 'set the time', resolve: 'approved', timer_recovery: 'timer recovered',
-      payment_link_sent: 'sent the payment link', payment_proof_received: 'sent the receipt', payment_verified: 'verified the payment', payment_rejected: 'rejected the receipt', payment_pay_later: 'confirmed, pay later', payment_free: 'marked as free trial' } as Record<string, string>,
+    agreeing: 'Agreeing a time', agreed: 'Time agreed', awaitingPrice: 'Waiting for price', link: 'Waiting for payment',
+    paid: 'Payment confirmed', confirmed: 'Session confirmed', payLater: 'Pay later', free: 'Free session',
+    proof: 'Receipt received — checking', rejected: 'Receipt rejected — please re-upload',
+    vfc: 'Vodafone Cash', insta: 'InstaPay', due: 'Payment deadline',
+    uploadBtn: 'Upload receipt (image or PDF)', uploading: 'Uploading…', uploadOk: 'Receipt uploaded. We will review it shortly.',
+    uploadErr: 'Could not upload receipt. Use PNG, JPG, WEBP, HEIC or PDF up to 10 MB.',
+    payHint: 'Transfer the amount above, then upload the receipt screenshot here or send it to us on WhatsApp.',
+    setPrice: 'Save price & send', markPaid: 'Mark paid', verify: 'Confirm payment', reject: 'Reject',
+    rejectReason: 'Reason for rejection', viewReceipt: 'View receipt', amount: 'Amount (EGP)',
+    empty: 'Nothing here yet.', history: 'Scheduling and payment history',
+    by: { student: 'Student', tutor: 'Tutor', admin: 'Admin', system: 'System' } as Record<string, string>,
+    kinds: {
+      started: 'offered a time', propose: 'proposed another time', reply: 'replied', accept: 'accepted', agreed: 'both agreed',
+      reject: 'declined the time', escalate: 'the time went to the admin', manual_agreement: 'set the time', resolve: 'approved',
+      timer_recovery: 'timer recovered', payment_price_set: 'set the price', payment_link_sent: 'sent payment instructions',
+      payment_proof_received: 'uploaded the receipt', payment_verified: 'confirmed payment', payment_rejected: 'rejected the receipt',
+      payment_pay_later: 'confirmed, pay later', payment_free: 'marked as free',
+    } as Record<string, string>,
   },
   ar: {
-    agreeing: 'جاري الاتفاق على الميعاد', agreed: 'اتفقنا على الميعاد', link: 'اتبعت لينك الدفع', paid: 'اتأكد الدفع', confirmed: 'اتثبت الموعد',
-    payLater: 'الدفع لاحقًا', free: 'حصة تجريبية مجانية', proof: 'وصل الإيصال — جاري المراجعة', rejected: 'الإيصال غير مقبول',
-    pay: 'ادفع دلوقتي', payHint: 'بعد الدفع ابعتلنا صورة الإيصال على الواتساب.',
-    sendLink: 'ابعت لينك الدفع', verify: 'تأكيد الدفع', markPaid: 'تسجيل الحصة مدفوعة', reject: 'رفض الإيصال', amount: 'المبلغ (AED)',
-    empty: 'لسه مفيش حاجة هنا.', history: 'سجل الاتفاق والدفع', by: { student: 'الطالب', tutor: 'المدرس', admin: 'الأدمن', system: 'السيستم' } as Record<string, string>,
-    kinds: { started: 'عرض ميعاد', propose: 'اقترح ميعاد تاني', reply: 'رد', accept: 'وافق', agreed: 'الطرفين اتفقوا', reject: 'رفض الميعاد', escalate: 'اتحول للأدمن', manual_agreement: 'حدد الميعاد', resolve: 'وافق', timer_recovery: 'استعادة المؤقت',
-      payment_link_sent: 'بعت لينك الدفع', payment_proof_received: 'بعت الإيصال', payment_verified: 'أكد الدفع', payment_rejected: 'رفض الإيصال', payment_pay_later: 'ثبّت والدفع بعدين', payment_free: 'حصة تجريبية مجانية' } as Record<string, string>,
+    agreeing: 'جاري الاتفاق على الميعاد', agreed: 'اتفقنا على الميعاد', awaitingPrice: 'في انتظار تحديد السعر', link: 'في انتظار التحويل',
+    paid: 'اتأكد الدفع', confirmed: 'اتثبت الموعد', payLater: 'الدفع لاحقًا', free: 'حصة مجانية',
+    proof: 'وصل الإيصال — جاري المراجعة', rejected: 'الإيصال مرفوض — ارفعه تاني',
+    vfc: 'Vodafone Cash', insta: 'InstaPay', due: 'المهلة',
+    uploadBtn: 'ارفع الإيصال (صورة أو PDF)', uploading: 'جاري الرفع…', uploadOk: 'الإيصال وصل وهنراجعه فورًا.',
+    uploadErr: 'تعذر رفع الإيصال. استخدم صورة أو PDF بحد أقصى 10 ميجا.',
+    payHint: 'حوّل المبلغ فوق، وبعدين ارفع صورة الإيصال هنا أو ابعتها لنا على الواتساب.',
+    setPrice: 'احفظ السعر وابعت للطالب', markPaid: 'تسجيل مدفوعة', verify: 'تأكيد الدفع', reject: 'رفض',
+    rejectReason: 'سبب الرفض', viewReceipt: 'عرض الإيصال', amount: 'المبلغ (EGP)',
+    empty: 'لسه مفيش حاجة هنا.', history: 'سجل الاتفاق والدفع',
+    by: { student: 'الطالب', tutor: 'المدرّس', admin: 'الأدمن', system: 'السيستم' } as Record<string, string>,
+    kinds: {
+      started: 'عرض ميعاد', propose: 'اقترح ميعاد تاني', reply: 'رد', accept: 'وافق', agreed: 'الطرفين اتفقوا',
+      reject: 'رفض الميعاد', escalate: 'اتحول للأدمن', manual_agreement: 'حدد الميعاد', resolve: 'وافق',
+      timer_recovery: 'استعادة المؤقت', payment_price_set: 'حدد السعر', payment_link_sent: 'بعت تفاصيل التحويل',
+      payment_proof_received: 'رفع الإيصال', payment_verified: 'أكد الدفع', payment_rejected: 'رفض الإيصال',
+      payment_pay_later: 'ثبّت والدفع بعدين', payment_free: 'حصة مجانية',
+    } as Record<string, string>,
   },
 }
 
 type Event = { id: string; created_at: string; kind: string; by: string; at: string | null; text: string | null }
 const AGREED = ['awaiting_admin', 'applying', 'confirmed']
+const ALLOWED_RECEIPT_EXT = new Set(['png', 'jpg', 'jpeg', 'webp', 'heic', 'pdf'])
 
 export default function SessionJourney({ session, admin = false, onChanged }: { session: Session; admin?: boolean; onChanged?: () => Promise<void> | void }) {
   const { lang } = useI18n()
   const t = T[lang]
   const pay = session.payment_state ?? 'none'
   const [events, setEvents] = useState<Event[]>([])
-  const [amount, setAmount] = useState('')
+  const [amount, setAmount] = useState(() => session.payment_amount ? String(session.payment_amount) : '')
+  const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const [payInfo, setPayInfo] = useState<{ vodafone_cash?: string; instapay?: string }>({})
+  const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (admin || pay !== 'paid' || !session.payment_amount) return
-    const key = `pa_paid_${session.id}`
+    const key = `ax_paid_${session.id}`
     if (!localStorage.getItem(key)) {
       localStorage.setItem(key, '1')
-      trackGrowthEvent({ name: 'Purchase', params: { value: Number(session.payment_amount), currency: 'AED' } })
+      trackGrowthEvent({ name: 'Purchase', params: { value: Number(session.payment_amount), currency: session.payment_currency ?? 'EGP' } })
     }
-  }, [admin, pay, session.id, session.payment_amount])
+  }, [admin, pay, session.id, session.payment_amount, session.payment_currency])
+
+  useEffect(() => {
+    if (admin || !['link_sent', 'rejected', 'proof_submitted'].includes(pay)) return
+    let live = true
+    void supabase.rpc('student_payment_instructions' as never).then(({ data }) => {
+      if (live && data && typeof data === 'object') setPayInfo(data as { vodafone_cash?: string; instapay?: string })
+    })
+    return () => { live = false }
+  }, [admin, pay])
 
   useEffect(() => {
     if (!admin) return
@@ -62,26 +97,53 @@ export default function SessionJourney({ session, admin = false, onChanged }: { 
   const agreed = AGREED.includes(session.schedule_state) || pay !== 'none'
   const confirmed = session.schedule_state === 'confirmed'
   if (!agreed && !(admin && events.length)) return admin ? <p className="hint">{t.empty}</p> : null
-  // Sessions confirmed before payments were tracked: nothing to show the student.
   if (!admin && confirmed && pay === 'none') return null
 
   const skipped = pay === 'pay_later' || pay === 'free'
-  const linkDone = ['link_sent', 'proof_submitted', 'rejected', 'paid'].includes(pay)
+  const priceDone = ['link_sent', 'proof_submitted', 'rejected', 'paid'].includes(pay)
   const steps = [
     { key: 'agreed', icon: Handshake, label: agreed ? t.agreed : t.agreeing, done: agreed },
-    { key: 'link', icon: CreditCard, label: skipped ? (pay === 'free' ? t.free : t.payLater) : t.link, done: linkDone || skipped,
-      note: pay === 'link_sent' && session.payment_amount ? `${session.payment_amount} ${session.payment_currency ?? 'AED'}` : null },
+    { key: 'link', icon: CreditCard, label: skipped ? (pay === 'free' ? t.free : t.payLater) : pay === 'awaiting_price' ? t.awaitingPrice : t.link, done: priceDone || skipped,
+      note: ['link_sent', 'rejected'].includes(pay) && session.payment_amount ? `${session.payment_amount} EGP` : null },
     { key: 'paid', icon: Receipt, label: pay === 'proof_submitted' ? t.proof : pay === 'rejected' ? t.rejected : t.paid, done: pay === 'paid' || skipped, warn: pay === 'rejected', active: pay === 'proof_submitted' },
     { key: 'confirmed', icon: CalendarCheck, label: t.confirmed, done: confirmed },
   ]
   if (confirmed && pay === 'none') steps.splice(1, 2)
   const current = steps.findIndex((s) => !s.done)
 
-  const act = async (step: 'link' | 'verify' | 'reject' | 'mark') => {
+  const act = async (step: 'price' | 'verify' | 'reject' | 'mark') => {
     setBusy(true); setMsg('')
-    const { data, error } = await supabase.functions.invoke('admin-assistant', { body: { action: 'session_payment', step, session_id: session.id, ...((step === 'link' || step === 'mark') && Number(amount) > 0 ? { amount: Number(amount) } : {}) } })
+    const { data, error } = await supabase.functions.invoke('admin-assistant', {
+      body: {
+        action: 'session_payment',
+        step,
+        session_id: session.id,
+        ...((step === 'price' || step === 'mark') && Number(amount) > 0 ? { amount: Number(amount), currency: 'EGP' } : {}),
+        ...(step === 'reject' ? { reason } : {}),
+      },
+    })
     setMsg(error ? 'Error' : data?.message ?? '')
     setBusy(false)
+    await onChanged?.()
+  }
+
+  const openReceipt = async () => {
+    const { data } = await supabase.functions.invoke<{ url?: string }>('admin-assistant', { body: { action: 'receipt_url', session_id: session.id } })
+    if (data?.url) window.open(data.url, '_blank', 'noopener,noreferrer')
+  }
+
+  const uploadReceipt = async (file: File | undefined) => {
+    if (!file) return
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
+    if (!ALLOWED_RECEIPT_EXT.has(ext) || file.size <= 0 || file.size > 10 * 1024 * 1024) { setMsg(t.uploadErr); return }
+    setBusy(true); setMsg('')
+    const path = `${session.student_id}/${session.id}/${Date.now()}.${ext}`
+    const { error: upErr } = await supabase.storage.from('session-receipts').upload(path, file, { contentType: file.type || 'application/octet-stream' })
+    if (upErr) { setBusy(false); setMsg(t.uploadErr); return }
+    const { error } = await supabase.functions.invoke('session-coordination', { body: { action: 'upload_receipt', session_id: session.id, path } })
+    setBusy(false)
+    if (fileRef.current) fileRef.current.value = ''
+    setMsg(error ? t.uploadErr : t.uploadOk)
     await onChanged?.()
   }
 
@@ -100,24 +162,44 @@ export default function SessionJourney({ session, admin = false, onChanged }: { 
         })}
       </ol>
 
-      {!admin && ['link_sent', 'rejected'].includes(pay) && session.payment_url && (
-        <div style={{ marginTop: 12 }}>
-          <button type="button" className="portal-btn primary" onClick={() => openExternal(session.payment_url!)}>
-            <ExternalLink size={16} aria-hidden /> {t.pay}{session.payment_amount ? ` · ${session.payment_amount} ${session.payment_currency ?? 'AED'}` : ''}
+      {!admin && ['link_sent', 'rejected'].includes(pay) && (
+        <div style={{ marginTop: 12, display: 'grid', gap: 8 }}>
+          {session.payment_amount ? <p><b>{session.payment_amount} EGP</b></p> : null}
+          {payInfo.vodafone_cash && <p dir="ltr">{t.vfc}: <b>{payInfo.vodafone_cash}</b></p>}
+          {payInfo.instapay && <p dir="ltr">{t.insta}: <b>{payInfo.instapay}</b></p>}
+          {session.payment_due_at && (
+            <p style={{ fontSize: 'var(--fs-sm)', opacity: 0.85 }}>
+              {t.due}: {new Date(session.payment_due_at).toLocaleString(lang, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+            </p>
+          )}
+          {pay === 'rejected' && session.payment_reject_reason && (
+            <p style={{ color: '#F0C062' }}>{session.payment_reject_reason}</p>
+          )}
+          <input ref={fileRef} type="file" accept=".png,.jpg,.jpeg,.webp,.heic,.pdf" hidden onChange={(e) => void uploadReceipt(e.target.files?.[0])} />
+          <button type="button" className="portal-btn primary" disabled={busy} onClick={() => fileRef.current?.click()}>
+            <Upload size={16} aria-hidden /> {busy ? t.uploading : t.uploadBtn}
           </button>
-          <p style={{ marginTop: 8, fontSize: 'var(--fs-sm)', opacity: 0.8 }}>{t.payHint}</p>
+          <p style={{ fontSize: 'var(--fs-sm)', opacity: 0.8 }}>{t.payHint}</p>
         </div>
       )}
 
       {admin && pay !== 'paid' && agreed && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12, alignItems: 'center' }}>
-          {['none', 'rejected', 'link_sent', 'pay_later'].includes(pay) && <>
-            <input type="number" min={1} inputMode="numeric" placeholder={t.amount} value={amount} onChange={(e) => setAmount(e.target.value)} style={{ width: 120 }} disabled={busy} />
-            {!confirmed && <button type="button" className="btn sm primary" disabled={busy} onClick={() => act('link')}><CreditCard size={14} /> {t.sendLink}</button>}
-            <button type="button" className="btn sm primary" disabled={busy} onClick={() => act('mark')}><Receipt size={14} /> {t.markPaid}</button>
+          {['none', 'awaiting_price', 'rejected', 'link_sent', 'pay_later'].includes(pay) && <>
+            <input type="number" min={1} inputMode="numeric" placeholder={t.amount} value={amount} onChange={(e) => setAmount(e.target.value)} style={{ width: 130 }} disabled={busy} />
+            {!confirmed && <button type="button" className="btn sm primary" disabled={busy || !(Number(amount) > 0)} onClick={() => act('price')}><CreditCard size={14} /> {t.setPrice}</button>}
+            <button type="button" className="btn sm" disabled={busy} onClick={() => act('mark')}><Receipt size={14} /> {t.markPaid}</button>
           </>}
+          {session.payment_proof_drive_id && (
+            <button type="button" className="btn sm" onClick={() => void openReceipt()}><ExternalLink size={14} /> {t.viewReceipt}</button>
+          )}
           {['proof_submitted', 'link_sent', 'rejected'].includes(pay) && <button type="button" className="btn sm primary" disabled={busy} onClick={() => act('verify')}><Receipt size={14} /> {t.verify}</button>}
-          {pay === 'proof_submitted' && <button type="button" className="btn sm danger" disabled={busy} onClick={() => act('reject')}>{t.reject}</button>}
+          {pay === 'proof_submitted' && (
+            <>
+              <input type="text" placeholder={t.rejectReason} value={reason} onChange={(e) => setReason(e.target.value)} style={{ width: 180 }} disabled={busy} />
+              <button type="button" className="btn sm danger" disabled={busy} onClick={() => act('reject')}>{t.reject}</button>
+            </>
+          )}
         </div>
       )}
       {msg && <p role="status" style={{ marginTop: 8 }}>{msg}</p>}

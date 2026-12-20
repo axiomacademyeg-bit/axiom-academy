@@ -240,7 +240,7 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
   const thread = liveThread(session, data.agreements)
   const shownAt = thread?.proposed_at ?? session.starts_at
   const needsTutor = !thread || session.lifecycle_state === 'OFFER_EXPIRED'
-  const [payOpen, setPayOpen] = useState(() => ['link_sent', 'proof_submitted', 'rejected'].includes(session.payment_state ?? 'none'))
+  const [payOpen, setPayOpen] = useState(() => ['awaiting_price', 'link_sent', 'proof_submitted', 'rejected'].includes(session.payment_state ?? 'none'))
 
   const student = data.profiles.find((p) => p.id === session.student_id)
   const tutor = data.profiles.find((p) => p.id === f.tutor_id)
