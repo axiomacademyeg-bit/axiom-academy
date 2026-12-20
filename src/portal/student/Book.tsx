@@ -133,7 +133,7 @@ export default function Book() {
   const reset = () => { setStep(1); setTime(''); setNote(''); setFiles([]); setReuse([]); setFailedUploads([]); setError(null) }
 
   if (step === 'done' && slot) {
-    const ref = `PA-${slot.start.getTime().toString(36).slice(-5).toUpperCase()}`
+    const ref = `AX-${slot.start.getTime().toString(36).slice(-5).toUpperCase()}`
     return (
       <div className="slip-stage">
         <article className="slip" aria-live="polite">

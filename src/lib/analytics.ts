@@ -98,7 +98,7 @@ export function trackGrowthEvent(event: AllowedEvent) {
   }
 }
 
-/** Save a `?ref=PA-XXXXXX` referral code from URL so it attaches after login/signup. */
+/** Save a `?ref=AX-XXXXXX` referral code from URL so it attaches after login/signup. */
 export function captureReferralFromUrl() {
   try {
     const params = new URLSearchParams(window.location.search)

@@ -246,3 +246,9 @@ Phases 1 to 3 (copy, website, Egypt backend) are live. Phase 4 (native apps) has
 - Added `session_meetings.recording_drive_id` and `recording_transfers.meeting_id`.
 - `workers/media/src/index.ts`: `findRecordings()` now queues every meeting from `session_meetings` (plus `sessions.zoom_meeting_id` fallback), `pumpTransfers()` writes `session_meetings.recording_drive_id` per part (keeping `sessions.recording_drive_id` pointing to the first available part) and trashes each Zoom meeting only after its own part uploads. `POST /token` returns `{ url, exp, parts, part }` and accepts optional `part`; `GET /v/...` streams the requested part.
 - `src/portal/student/RecordingPlayer.tsx`: displays `Part 1` / `Part 2` switcher buttons when `parts.length > 1`.
+
+### 2026-12-20 — Replace legacy ticket/referral prefix with `AX-` (Migration 093)
+- `src/portal/student/Book.tsx:136`: booking ticket reference now uses `AX-` prefix; placeholders/comments updated in `src/portal/student/strings.ts` and `src/lib/analytics.ts`.
+- **Migration 093 (`20261220000093_ax_referral_codes.sql`):** added `referral_code_aliases(old_code, new_code)` (RLS on, no client access), updated `generate_profile_referral_code()` to emit `AX-` codes, renamed all 38 existing legacy referral codes to `AX-` with alias records so previously shared links still work, updated `claim_referral_code()` to resolve aliases, and fixed `guard_profile_growth_fields()` so `claim_referral_code()` can set `referred_by_id` via transaction-local `axiom.claiming_referral = '1'`.
+- `scripts/brand-guard.mjs`: added hard rule blocking the legacy ticket/referral prefix in `src/` and `supabase/` (immutable old migration `20261108000073` skipped).
+- **Tests:** `ax_referral_codes ok`, `rls ok`, `recording_notifications` **5/5**, `tutor_dashboard` **10/10**, `brand-guard: clean`, `npm run build` + `eslint` clean.
