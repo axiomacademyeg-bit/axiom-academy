@@ -235,3 +235,9 @@ Phases 1 to 3 (copy, website, Egypt backend) are live. Phase 4 (native apps) has
   - `finalizeEndedSessions`: sets `finished_at` and `status = 'completed'` reliably `15 min` after session end even if no Zoom webhook arrives.
 - **Dual-path removed:** `zoom-webhook` returns `{ ok: true, skipped: 'drive_managed' }` on `recording.completed` (legacy raw Zoom link email/WA tail deleted); `session-reminders` skips 36h expiry reminders whenever `recording_drive_id` is set.
 - **Tests:** `recording_notifications` **3/3**, `tutor_dashboard` **10/10**, `rls ok`, `deno check` clean, `brand-guard: clean`. Live `axiom-media` cron firing still awaits the owner's 5-minute real Zoom session test.
+
+### 2026-12-20 — Recording notifications hardening (Migration 091)
+- Added `recording_notify_lock_at` (2-minute atomic sending lock), `recording_notify_attempts` (capped at 5 retries, then alerts admins once), and `no_activity_alerted_at` on `sessions`.
+- `session_recording_ready` fallback uses `"further notice in your Axiom Academy portal"` (matches `"It stays available until {{2}}"`).
+- `finalizeEndedSessions` skips cancelled, `no_show`, open incidents, active replacement meetings, and zero-activity sessions (alerts admins once instead of auto-completing); uses real `max(session_meetings.ended_at)` when known.
+- `checkRecordingTransfers` detects stuck transfers from `updated_at` (epoch placeholder falls back to `created_at`). Tests: `recording_notifications` **5/5**, `rls ok`.
