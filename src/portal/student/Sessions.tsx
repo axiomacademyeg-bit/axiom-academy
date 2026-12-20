@@ -1,4 +1,5 @@
 import SessionCoordination from '../SessionCoordination'
+import { showNotes } from '../notes'
 import { WatchRecording } from './RecordingPlayer'
 import SessionJourney from '../SessionJourney'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -106,7 +107,7 @@ function SessionCard({ session: x, past }: { session: Session; past: boolean }) 
         <h3 dir="auto">{subject?.title ?? '—'}</h3>
 
         {x.request_note && <p className="entry-note" dir="auto">“{x.request_note}”</p>}
-        {past && x.notes && <p className="entry-note tutor" dir="auto"><b>{s.notesFrom}</b> {x.notes}</p>}
+        {past && showNotes(x.notes) && <p className="entry-note tutor" dir="auto"><b>{s.notesFrom}</b> {showNotes(x.notes)}</p>}
 
         {files.length > 0 && (
           <ul className="paper-tags">

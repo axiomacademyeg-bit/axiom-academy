@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { showNotes } from '../notes'
 import { ArrowRight, CalendarClock, CalendarPlus, Check, Clock, FolderUp, PlayCircle, Video } from 'lucide-react'
 import { Link } from '../../lib/router'
 import { Empty, Kpi, Panel, Pill } from '../admin/ui'
@@ -32,7 +33,7 @@ export default function Home() {
   const requested = future.filter((x) => x.status === 'requested')
   const completed = data.sessions.filter((x) => x.status === 'completed')
   const hours = Math.round(completed.reduce((a, x) => a + x.duration, 0) / 6) / 10
-  const recordings = data.sessions.filter((x) => x.recording_url || x.notes).slice(-4).reverse()
+  const recordings = data.sessions.filter((x) => x.recording_url || showNotes(x.notes)).slice(-4).reverse()
 
   const steps = [
     { done: Boolean(me.phone && me.university), label: s.stepProfile, href: '/dashboard/profile' },
@@ -140,7 +141,7 @@ export default function Home() {
                   <PlayCircle size={18} className="blue" aria-hidden />
                   <div className="grow">
                     <b dir="auto">{subjectOf(x.subject_id)}</b>
-                    <small>{fmtDate(x.starts_at)}{x.notes && <> · <span dir="auto">{x.notes.slice(0, 60)}</span></>}</small>
+                    <small>{fmtDate(x.starts_at)}{showNotes(x.notes) && <> · <span dir="auto">{showNotes(x.notes).slice(0, 60)}</span></>}</small>
                   </div>
                   {x.recording_url && <a className="btn sm" href={x.recording_url} target="_blank" rel="noreferrer">{s.watch}</a>}
                 </li>

@@ -199,6 +199,7 @@ Phases 1 to 3 (copy, website, Egypt backend) are live. Phase 4 (native apps) has
 
 ### 2026-12-20 — Tutor dashboard Phase 2 (notes & files)
 - Added `parseDashboardNotes`, `mergeDashboardNotes`, `sanitizeUploadName`, `TUTOR_MAX_FILE_BYTES` (20 MB), and `TUTOR_UPLOAD_TYPES` (PDF, images, Office) in `_shared/session-notes.ts`. Dashboard notes live in a single `[Dashboard]` block inside `sessions.notes`, preserving all WhatsApp notes untouched and never duplicating on update.
+- Review fix (2026-12-20): students never see the internal `[Dashboard]` marker; every student view of `sessions.notes` goes through `showNotes()` in `src/portal/notes.ts`. New student views that print notes must use it too.
 - `tutor` function added `save_notes`, `upload_start`, and `upload_finish` (uploads straight to Google Drive under `"Axiom Academy"/<student>/`, inserts `public.files` with `from_tutor = true` so they appear under "From Axiom"). Notes and filenames pass `hardFilter` before saving. Tests in `tutor_dashboard_test.ts` (5/5).
 
 ### 2026-12-20 — Tutor dashboard Phases 3–4 (availability, students, problem report)
