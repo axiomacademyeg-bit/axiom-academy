@@ -7,7 +7,7 @@ import { hasAdminApproval } from './session-approval.ts'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { ask, claimPress, interactive as interactiveFor, DUPLICATE, EXPIRED, MENUS, pressOf, type Choice, type Kind, type Party, type Question, type Sender } from './buttons.ts'
 import { env, notifyAdmin, waNumber, waPost, windowOpen, driveLink, openNotesWindow } from './relay.ts'
-import { activeSender } from './session-messaging.ts'
+import { activeSender, sendSessionUpdate } from './session-messaging.ts'
 import { sessionCard } from './admin-card.ts'
 import { academyPhoneId, askTutor } from './academy.ts'
 
@@ -198,6 +198,17 @@ export async function handlePress(db: SupabaseClient, m: any, deps: { reply: (to
     case 'reminder:change':
       // Owner's rule: every change of a confirmed session goes to the admin; nothing reopens on its own.
       await notifyAdmin(db, `🔁 *${code}* · the student asked to change the time of a confirmed session (from the reminder). Nothing was changed — please contact them.`)
+      // The tutor hears it too (no contact details, no price), so nobody is surprised if the time moves.
+      if (s?.tutor_id) {
+        try {
+          const { data: tu } = await db.from('profiles').select('phone').eq('id', s.tutor_id).maybeSingle()
+          const { data: ss } = await db.from('sessions').select('starts_at, subject:subjects(title)').eq('id', s.id).maybeSingle()
+          const tutorTo = waNumber(tu?.phone)
+          const title = (ss as any)?.subject?.title ?? 'session'
+          const msg = `🔁 الطالب طلب تغيير ميعاد حصة ${title} (${code}). الحصة لسه قائمة في ميعادها لحد ما الإدارة تأكد، وهنرجع لك بالتفاصيل.`
+          if (tutorTo) await sendSessionUpdate(db, tutorTo, 'tutor', msg, [{ name: 'session_live_update', params: [title, msg] }])
+        } catch (e) { console.error('[buttons] change notice to tutor', e) }
+      }
       await say('تمام، وصل طلبك لتغيير الموعد وهنتواصل معاك في أقرب وقت. الحصة لسه قائمة لحد ما نأكد معاك.'); break
     case 'reminder:problem':
       await askChoices(db, { to: from, party: 'student', kind: 'student_problem', body: 'إيه المشكلة؟', sessionId: q.session_id, expiresMin: 120 }); break
