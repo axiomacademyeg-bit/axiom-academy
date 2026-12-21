@@ -166,11 +166,9 @@ export async function listFriendRequests(): Promise<FriendRequestRowData[]> {
   return Array.isArray(rows) ? rows : []
 }
 
-/** Best effort: push an invite link for a group session to friends the student picked. */
-export function inviteFriendsToSession(sessionId: string, friendIds: string[]): void {
-  friendIds.forEach((id) => {
-    void supabase.functions
-      .invoke('friend-notify', { body: { kind: 'group_invite', other_student_id: id, session_id: sessionId } })
-      .catch(() => {})
-  })
+/** The organizer puts picked friends straight into the group class; returns how many were added. */
+export async function addFriendsToSession(sessionId: string, friendIds: string[]): Promise<number> {
+  const { data, error } = await supabase.functions.invoke('group-join', { body: { action: 'add_friends', session_id: sessionId, friend_ids: friendIds } })
+  if (error || !data?.ok) return 0
+  return Array.isArray(data.added) ? data.added.length : 0
 }

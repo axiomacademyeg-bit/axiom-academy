@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { useT } from './data'
+import { useStudent, useT } from './data'
 
 type Pay = { state: 'none' | 'awaiting' | 'proof_submitted' | 'paid' | 'rejected' | 'waived'; amount: number | null; reason: string | null; vodafone_cash: string; instapay: string }
 const EXT = new Set(['png', 'jpg', 'jpeg', 'webp', 'heic', 'pdf'])
@@ -8,6 +8,7 @@ const EXT = new Set(['png', 'jpg', 'jpeg', 'webp', 'heic', 'pdf'])
 /** A friend's own seat payment in a group class: what to pay, where, and the receipt upload. */
 export default function GroupPayment({ sessionId, meId }: { sessionId: string; meId: string }) {
   const { s } = useT()
+  const { reload } = useStudent()
   const [pay, setPay] = useState<Pay | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
@@ -34,6 +35,15 @@ export default function GroupPayment({ sessionId, meId }: { sessionId: string; m
     await load()
   }
 
+  const leave = async () => {
+    if (!window.confirm(s.gpLeaveConfirm)) return
+    setBusy(true); setMsg('')
+    const { data, error } = await supabase.functions.invoke('group-join', { body: { action: 'leave', session_id: sessionId } })
+    setBusy(false)
+    if (error || !data?.ok) { setMsg(s.gpUploadErr); return }
+    await reload()
+  }
+
   if (!pay) return null
   const line = pay.state === 'none' ? s.gpNone : pay.state === 'awaiting' ? s.gpAwaiting.replace('{amount}', String(pay.amount ?? 0))
     : pay.state === 'proof_submitted' ? s.gpProof : pay.state === 'paid' ? s.gpPaid : pay.state === 'waived' ? s.gpWaived : s.gpRejected
@@ -52,6 +62,7 @@ export default function GroupPayment({ sessionId, meId }: { sessionId: string; m
           <input ref={file} type="file" accept=".png,.jpg,.jpeg,.webp,.heic,.pdf,image/*,application/pdf" hidden onChange={(e) => void upload(e.target.files?.[0])} />
         </>
       )}
+      {pay.state !== 'paid' && pay.state !== 'proof_submitted' && <button type="button" className="btn sm ghost" disabled={busy} onClick={() => void leave()}>{s.gpLeave}</button>}
       {msg && <small role="status" className="hint">{msg}</small>}
     </section>
   )

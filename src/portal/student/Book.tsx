@@ -6,7 +6,7 @@ import { Link, navigate } from '../../lib/router'
 import { trackGrowthEvent } from '../../lib/analytics'
 import { LogoMark } from '../Shell'
 import { sizeLabel, useStudent, useT } from './data'
-import { inviteFriendsToSession, listFriends, type FriendRowData } from './friendsApi'
+import { addFriendsToSession, listFriends, type FriendRowData } from './friendsApi'
 import { deviceTimeZone, zoneCity } from '../../lib/time'
 import { useAuth } from '../../lib/auth'
 import PhoneField from '../admin/PhoneField'
@@ -146,7 +146,7 @@ export default function Book() {
       return
     }
     setInviteCode(group ? session.invite_code ?? null : null)
-    if (group && pickedFriends.length) { inviteFriendsToSession(session.id, pickedFriends); setInvitedCount(pickedFriends.length) }
+    if (group && pickedFriends.length) setInvitedCount(await addFriendsToSession(session.id, pickedFriends))
     if (reuse.length) await supabase.from('session_files').insert(reuse.map((file_id) => ({ session_id: session.id, file_id })))
     const failed = files.length ? await uploadAll(files, subjectId, session.id) : []
     if (!files.length) await reload()

@@ -3,6 +3,8 @@
 //     info / join      → what an invite is for; take a seat (join_group_session locks the row, so nobody gets the last seat twice).
 //     pay_info         → my payment state, amount and where to transfer.
 //     upload_receipt   → I uploaded a receipt to session-receipts/<me>/<session>/…; moves my seat to "proof_submitted".
+//     add_friends      → the organizer puts friends they picked straight into the class (each must be an accepted friend); they see it in My sessions at once.
+//     leave            → a friend gives up an unpaid seat (paid / receipt-pending seats need the academy).
 //   Admins:
 //     set_price        → amount for one friend (0 = no charge); sends the friend the transfer details.
 //     receipt_url      → a short-lived link to a friend's receipt.
@@ -119,6 +121,58 @@ Deno.serve(async (req) => {
     if (!done?.length) return json({ error: 'bad_state' }, 409)
     await pushUser(db, stu, { url: '/dashboard/sessions', en: { title: 'Receipt not accepted', body: reason ?? 'Please upload a clearer receipt.' }, ar: { title: 'الإيصال غير مقبول', body: reason ?? 'ارفع إيصال أوضح من فضلك.' } }).catch(() => 0)
     return json({ ok: true, state: 'rejected' })
+  }
+
+  // ───────── Organizer adds picked friends; a friend can leave an unpaid seat ─────────
+  if (action === 'add_friends' || action === 'leave') {
+    if (me?.role !== 'student') return json({ error: 'students_only' }, 403)
+    const sid = String(body.session_id ?? '')
+    if (!UUID.test(sid)) return json({ error: 'invalid_request' }, 400)
+    const { data: g } = await db.from('sessions').select('id, student_id, subject_id, starts_at, status, group_size, is_group, invite_code').eq('id', sid).maybeSingle()
+    if (!g?.is_group || !g.invite_code) return json({ error: 'not_found' }, 404)
+    const { data: subj } = g.subject_id ? await db.from('subjects').select('title').eq('id', g.subject_id).maybeSingle() : { data: null }
+    const label = subj?.title ?? 'Group class'
+    const recount = async () => {
+      const { count } = await db.from('session_participants').select('student_id', { count: 'exact', head: true }).eq('session_id', sid)
+      await db.from('sessions').update({ student_count: Math.max(1, count ?? 1) }).eq('id', sid)
+    }
+
+    if (action === 'leave') {
+      const { data: row } = await db.from('session_participants').select('pay_state').eq('session_id', sid).eq('student_id', user.id).maybeSingle()
+      if (!row || g.student_id === user.id) return json({ error: 'not_found' }, 404)
+      if (['paid', 'proof_submitted'].includes(row.pay_state)) return json({ error: 'paid_or_pending', state: row.pay_state }, 409)
+      const { error } = await db.from('session_participants').delete().eq('session_id', sid).eq('student_id', user.id).eq('pay_state', row.pay_state)
+      if (error) return json({ error: 'save_failed' }, 500)
+      await recount()
+      await pushUser(db, g.student_id, { url: '/dashboard/sessions', en: { title: 'A friend left the group', body: `${first(me.full_name) || 'A friend'} left ${label}.` }, ar: { title: 'صاحبك سيب الجروب', body: `${first(me.full_name) || 'صاحبك'} سيب حصة ${label}.` } })
+      await notifyAdmin(db, `👥 Group session: ${first(me.full_name) || 'a student'} left their seat in ${label}.`).catch(() => {})
+      return json({ ok: true })
+    }
+
+    if (g.student_id !== user.id) return json({ error: 'forbidden' }, 403)
+    const ids = (Array.isArray(body.friend_ids) ? body.friend_ids : []).map(String).filter((x) => UUID.test(x) && x !== user.id).slice(0, 4)
+    if (!ids.length) return json({ error: 'invalid_request' }, 400)
+    const list = ids.join(',')
+    const { data: rows } = await db.from('student_friendships').select('requester_id, addressee_id').eq('status', 'accepted')
+      .or(`and(requester_id.eq.${user.id},addressee_id.in.(${list})),and(addressee_id.eq.${user.id},requester_id.in.(${list}))`)
+    const friends = new Set((rows ?? []).map((r) => (r.requester_id === user.id ? r.addressee_id : r.requester_id)))
+    const price = priceFor(await loadPrices(db), g.group_size)
+    const added: string[] = [], skipped: string[] = []
+    for (const id of ids) {
+      if (!friends.has(id)) { skipped.push(id); continue }
+      const r = await db.rpc('join_group_session', { p_code: g.invite_code, p_student: id })
+      const res = (r.data ?? {}) as { ok?: boolean; already?: boolean; joined?: number; size?: number }
+      if (r.error || !res.ok) { skipped.push(id); continue }
+      added.push(id)
+      if (res.already) continue
+      if (price) {
+        await db.from('session_participants').update({ pay_state: 'awaiting', pay_amount: price, pay_price_at: new Date().toISOString() }).eq('session_id', sid).eq('student_id', id).eq('pay_state', 'none')
+        await askToPay(db, sid, id, price)
+      }
+      await pushUser(db, id, { url: '/dashboard/sessions', en: { title: 'You were added to a group class', body: `${first(me.full_name) || 'A friend'} added you to ${label}. Open My sessions to follow it.` }, ar: { title: 'اتضفت لحصة جروب', body: `${first(me.full_name) || 'صاحبك'} ضافك لحصة ${label}. افتح «جلساتي» وتابعها.` } })
+      await notifyAdmin(db, `👥 Group session: ${first(me.full_name)} added a friend to ${label} (${res.joined}/${res.size}).${price ? ` Asked to pay ${price} EGP.` : " No group price is set, so set this friend's price in the admin."}`).catch(() => {})
+    }
+    return json({ ok: true, added, skipped })
   }
 
   // ───────── Friend payment actions ─────────
