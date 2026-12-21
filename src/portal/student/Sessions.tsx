@@ -1,9 +1,9 @@
 import SessionCoordination from '../SessionCoordination'
 import { showNotes } from '../notes'
-import { WatchRecording } from './RecordingPlayer'
+import { PosterPlay, WatchRecording } from './RecordingPlayer'
 import SessionJourney from '../SessionJourney'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, BookOpen, CalendarPlus, FileText, MessageCircleQuestion, Paperclip, Pencil, PlayCircle, Sparkles, Upload, Video } from 'lucide-react'
+import { ArrowRight, BookOpen, CalendarPlus, FileText, MessageCircleQuestion, Paperclip, Pencil, Play, PlayCircle, Sparkles, Upload, Video } from 'lucide-react'
 import { supabase, filesOfSession, ALLOWED_TYPES, downloadMaterial } from '../../lib/supabase'
 import { Link } from '../../lib/router'
 import type { Session } from '../../lib/database.types'
@@ -203,12 +203,14 @@ function PastSessionCard({ session: x }: { session: Session }) {
 
       <div className="pc-body">
         <div className={`pc-video${hasRecording ? '' : ' none'}`}>
-          <div className="pc-poster" aria-hidden>{hasRecording ? <PlayCircle size={56} strokeWidth={1.25} /> : <Video size={34} strokeWidth={1.25} />}</div>
+          {x.recording_drive_id ? <PosterPlay sessionId={x.id} label={s.watch} />
+            : x.recording_url && !((x.replacement_links ?? 0) > 0) ? <a className="pc-poster play" href={x.recording_url} target="_blank" rel="noreferrer" aria-label={s.watch}><span className="pc-play"><Play size={34} fill="currentColor" /></span></a>
+            : <div className="pc-poster" aria-hidden>{hasRecording ? <PlayCircle size={56} strokeWidth={1.25} /> : <Video size={34} strokeWidth={1.25} />}</div>}
           <div className="pc-video-bar">
             <span className="pc-label"><Video size={14} aria-hidden /> {s.recording}</span>
             {hasRecording ? (
               <>
-                {x.recording_drive_id ? <WatchRecording sessionId={x.id} label={s.watch} /> : (x.replacement_links ?? 0) > 0 ? <RecordingParts sessionId={x.id} label={s.watch} part={s.part} /> : <a className="ink-btn solid" href={x.recording_url!} target="_blank" rel="noreferrer"><PlayCircle size={15} /> {s.watch}</a>}
+                {!x.recording_drive_id && (x.replacement_links ?? 0) > 0 && <RecordingParts sessionId={x.id} label={s.watch} part={s.part} />}
                 {x.recording_url && x.recording_ready_at && <small className="muted">{s.recordingUntil} {fmtDate(new Date(Date.parse(x.recording_ready_at) + 48 * 3600e3).toISOString())}</small>}
               </>
             ) : <small className="muted">{s.noneYet}</small>}

@@ -374,3 +374,9 @@
   .sh-cta { width: 100%; justify-content: center; }
   .sh-cols { grid-template-columns: 1fr; gap: 36px; }
 }
+
+.pc-poster.play { width: 100%; border: 1px solid var(--line); cursor: pointer; padding: 0; text-decoration: none; transition: border-color .2s cubic-bezier(.25,1,.5,1); }
+.pc-poster.play:hover { border-color: #C6F432; }
+.pc-play { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: #C6F432; color: #1C1C1C; padding-inline-start: 5px; transition: transform .2s cubic-bezier(.25,1,.5,1); }
+.pc-poster.play:hover .pc-play { transform: scale(1.08); }
+.pc-poster.play:focus-visible { outline: 2px solid #C6F432; outline-offset: 3px; }

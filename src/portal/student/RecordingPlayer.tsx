@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { PlayCircle, X } from 'lucide-react'
+import { Play, PlayCircle, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 
 const MEDIA = 'https://media.axiomacademyeg.com'
@@ -10,6 +10,17 @@ export function WatchRecording({ sessionId, label }: { sessionId: string; label:
   return (
     <>
       <button type="button" className="ink-btn" onClick={() => setOpen(true)}><PlayCircle size={15} /> {label}</button>
+      {open && <Player sessionId={sessionId} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+/** The big lime play button on a recording poster: one tap plays the video inline in the protected player. */
+export function PosterPlay({ sessionId, label }: { sessionId: string; label: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" className="pc-poster play" aria-label={label} onClick={() => setOpen(true)}><span className="pc-play"><Play size={34} fill="currentColor" /></span></button>
       {open && <Player sessionId={sessionId} onClose={() => setOpen(false)} />}
     </>
   )
