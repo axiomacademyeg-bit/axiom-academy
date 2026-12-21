@@ -173,3 +173,10 @@ Deno.test('Chat commands', () => {
   eq(parseCommand('# BOT +974 5555 1234'), { mode: 'bot', target: '+974 5555 1234' })
   eq(parseCommand('please #stop'), null)
 })
+
+Deno.test('A meeting that closes before the class starts (nobody identified) opens no early-end question', () => {
+  const s = sim()
+  s.zoom({ kind: 'meeting.started', meeting_id: 'm1', at: at(-3) }); s.zoom({ kind: 'joined', meeting_id: 'm1', at: at(-3), role: 'other', participant: 'x' })
+  s.zoom({ kind: 'left', meeting_id: 'm1', at: at(-3) + 20000, role: 'other', participant: 'x' }); s.zoom({ kind: 'meeting.ended', meeting_id: 'm1', at: at(-3) + 20000 })
+  eq(s.incident, null); assert(!lines(s).includes('tutor: ask_problem'))
+})

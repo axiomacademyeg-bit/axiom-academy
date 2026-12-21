@@ -654,6 +654,7 @@ export async function handle(db: SupabaseClient, m: any) {
   }
   await log({ matched: true, session_id: session.id, file_id: fileId })
   await db.from('sessions').update({ notes_received_at: new Date().toISOString(), ...(session.status === 'scheduled' ? { status: 'completed' } : {}) }).eq('id', session.id)
+  await finishSession(db, session.id, 'tutor').catch((e) => console.error('[notes] finish', e))
   if (kind === 'text' && text) await notesToDrive(db, session.id).catch((e) => console.error('[notes] drive', e))
   // Delivered to the student about a minute after the last item (session-reminders), so a burst arrives as one message.
   await opReply('✅ Received and checked — I\'ll send your notes to the student.', 'notes saved')

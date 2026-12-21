@@ -17,6 +17,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { claimTutorSlot, coordinationMaintenance } from '../_shared/session-coordination.ts'
 import { hardFilter, notifyAdmin } from '../_shared/relay.ts'
 import { hasAdminApproval } from '../_shared/session-approval.ts'
+import { finishSession } from '../_shared/session-disruption.ts'
 import { tutorJoinUrl } from '../_shared/zoom-links.ts'
 import { redeemTutorLink, tutorLink } from '../_shared/tutor-access.ts'
 import { availabilityStatus, firstNameOnly, hasTaught, isProblemKind, overlaps, sanitizeAvailability, tutorState, type AvailabilityHint } from '../_shared/tutor-view.ts'
@@ -208,10 +209,10 @@ async function saveNotes(db: SupabaseClient, me: string, body: Row) {
   const merged = mergeDashboardNotes(session.notes, { covered, practise, next })
   const update: Row = { notes: merged }
   if (merged && !session.notes_received_at) update.notes_received_at = new Date().toISOString()
-  // Notes from the dashboard finish the class, the same as notes sent on WhatsApp do (once it has started).
-  if (merged && session.status === 'scheduled' && Date.parse(String(session.starts_at)) <= Date.now()) Object.assign(update, { status: 'completed', lifecycle_state: 'COMPLETED', ...(session.finished_at ? {} : { finished_at: new Date().toISOString() }) })
   const { error } = await db.from('sessions').update(update).eq('id', session.id).eq('tutor_id', me)
   if (error) return json({ error: 'save_failed' }, 500)
+  // Notes from the dashboard finish the class (closes any open early-end question), as notes on WhatsApp do.
+  if (merged && ['scheduled', 'completed'].includes(String(session.status)) && Date.parse(String(session.starts_at)) <= Date.now()) await finishSession(db, session.id as string, 'tutor').catch(() => false)
   return json({ ok: true, notes: merged ? cleanNotesText(merged, clean) : null, has_notes: Boolean(merged) })
 }
 

@@ -823,6 +823,7 @@ export async function brain(db: SupabaseClient, m: Row, line: Line, opts: { dryR
           })
         }
         await db.from('sessions').update({ notes_received_at: new Date().toISOString(), ...(srow.status === 'scheduled' ? { status: 'completed' } : {}) }).eq('id', srow.id)
+        await finishSession(db, srow.id, 'tutor').catch((e) => console.error('[brain] finish', e))
         if (noteText) await notesToDrive(db, srow.id).catch((e) => console.error('[brain] notesToDrive', e))
         return 'saved: session notes saved and will be delivered to the student in 1 minute.'
       }

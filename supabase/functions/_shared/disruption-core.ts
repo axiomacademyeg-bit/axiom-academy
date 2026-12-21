@@ -148,6 +148,8 @@ export function decide(s: State, now: number, c: Cfg = DEFAULT_CFG): Action[] {
     return []
   }
   if (ended) {
+    // The meeting closed before the class even started (someone testing the link): nothing to ask about yet.
+    if (p.lastEnd! < s.start && !p.ever.tutor && !p.ever.student) return []
     if (p.lastEnd! >= s.end - c.near_end_grace_min * MIN) return [{ do: 'finish', reason: 'on_time' }]
     return [{ do: 'open', kind: 'early_end', step: 'asked', due_min: c.reply_wait_min }, ...ask()]
   }
