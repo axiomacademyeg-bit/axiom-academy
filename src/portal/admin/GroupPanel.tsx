@@ -140,7 +140,7 @@ export default function GroupPanel({ session }: { session: Session }) {
               <bdi>{nameOf(p.id)}</bdi>{!friend ? ' ★' : ''}{!phone && <small className="muted"> · {t.noPhone}</small>}
               {friend && (
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 4 }}>
-                  <small className="muted">{t.st[p.pay_state]}{p.pay_amount != null ? ` · ${p.pay_amount} EGP` : ''}</small>
+                  <small className="muted">{t.st[p.pay_state]}{p.pay_amount != null ? ` · ${p.pay_amount} EGP${lang === 'ar' ? ' للفرد' : ' per student'}` : ''}</small>
                   {['none', 'awaiting', 'rejected', 'waived', 'pay_later'].includes(p.pay_state) && (
                     <>
                       <input type="number" min={0} inputMode="numeric" aria-label={t.amountLbl} placeholder={t.amountLbl} style={{ width: 110 }} value={amounts[p.id] ?? ''} onChange={(e) => setAmounts({ ...amounts, [p.id]: e.target.value })} />
