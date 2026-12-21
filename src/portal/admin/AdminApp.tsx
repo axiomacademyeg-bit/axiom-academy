@@ -13,6 +13,7 @@ import Students from './Students'
 import Sessions from './Sessions'
 import Payments from './Payments'
 import Courses from './Courses'
+import { COURSES_ENABLED } from '../../lib/features'
 import FollowUps from './FollowUps'
 import Team from './Team'
 import Chats from './Chats'
@@ -43,7 +44,7 @@ const GROUPS = [
     { href: '/admin/follow-ups', key: 'followUps', icon: ListChecks, Page: FollowUps },
   ] },
   { title: 'navManage', items: [
-    { href: '/admin/courses', key: 'courses', icon: BookOpen, Page: Courses },
+    ...(COURSES_ENABLED ? [{ href: '/admin/courses', key: 'courses' as const, icon: BookOpen, Page: Courses }] : []),
     { href: '/admin/payments', key: 'payments', icon: CreditCard, Page: Payments },
     { href: '/admin/team', key: 'team', icon: UserCog, Page: Team },
     { href: '/admin/posting', key: 'postingNav', icon: Send, Page: Posting },

@@ -27,6 +27,7 @@ cat > "$OUT/_redirects" <<'R'
 /subjects/* / 301
 R
 cp dist/index.html "$OUT/404.html"
-node scripts/course-sitemap.mjs "$OUT/sitemap.xml" "$OUT/portal.html"
+# Recorded courses are parked: their pages and sitemap entries are only built when COURSES_ENABLED=1.
+[ "${COURSES_ENABLED:-0}" = "1" ] && node scripts/course-sitemap.mjs "$OUT/sitemap.xml" "$OUT/portal.html" || true
 set -a; . "$HOME/.config/axiom/cloudflare.env"; set +a
 npx wrangler pages deploy "$OUT" --project-name axiom-academy --branch main --commit-dirty=true

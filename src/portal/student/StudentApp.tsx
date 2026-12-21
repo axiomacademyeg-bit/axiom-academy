@@ -20,6 +20,7 @@ import './student.css'
 import './planner.css'
 import '../axiom.css'
 import './axiom-student.css'
+import { COURSES_ENABLED } from '../../lib/features'
 
 const Learning = lazy(() => import('./Learning'))
 
@@ -34,7 +35,7 @@ const NAV = [
   { href: '/dashboard/profile', key: 'profile', icon: UserRound, Page: ProfilePage },
 ] as const
 
-const VISIBLE_NAV = NAV
+const VISIBLE_NAV = COURSES_ENABLED ? NAV : NAV.filter((n) => n.key !== 'myCourses')
 
 export default function StudentApp() {
   const { lang } = useT()

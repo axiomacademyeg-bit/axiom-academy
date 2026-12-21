@@ -19,13 +19,14 @@ import '../axiom.css'
 import '../student/axiom-student.css'
 import './tutor.css'
 
+import { COURSES_ENABLED } from '../../lib/features'
 const CourseStudio = lazy(() => import('./CourseStudio'))
 
 type Route = 'home' | 'schedule' | 'session' | 'students' | 'questions' | 'profile' | 'courses'
 
 function parseRoute(path: string): { route: Route; id: string | null } {
   if (path === '/tutor/schedule') return { route: 'schedule', id: null }
-  if (path === '/tutor/courses') return { route: 'courses', id: null }
+  if (COURSES_ENABLED && path === '/tutor/courses') return { route: 'courses', id: null }
   const sm = path.match(/^\/tutor\/sessions\/([0-9a-f-]{36})$/i)
   if (sm) return { route: 'session', id: sm[1] }
   const stm = path.match(/^\/tutor\/students\/([0-9a-f-]{36})$/i)
@@ -96,7 +97,7 @@ function Dashboard({ path }: { path: string }) {
   const navItems: { key: 'home' | 'schedule' | 'courses' | 'students' | 'questions' | 'profile'; href: string; icon: typeof HomeIcon; badge?: number }[] = [
     { key: 'home', href: '/tutor', icon: HomeIcon },
     { key: 'schedule', href: '/tutor/schedule', icon: CalendarDays, badge: needsCount || undefined },
-    { key: 'courses', href: '/tutor/courses', icon: BookOpen },
+    ...(COURSES_ENABLED ? [{ key: 'courses' as const, href: '/tutor/courses', icon: BookOpen }] : []),
     { key: 'students', href: '/tutor/students', icon: Users },
     { key: 'questions', href: '/tutor/questions', icon: MessageSquare, badge: unread || undefined },
     { key: 'profile', href: '/tutor/profile', icon: User },

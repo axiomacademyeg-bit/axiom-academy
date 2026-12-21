@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { COURSES_ENABLED } from '../../lib/features'
 import { CalendarClock, ChevronRight, Video } from 'lucide-react'
 import { Link } from '../../lib/router'
 import { useT, type Item } from './api'
@@ -40,7 +41,7 @@ export default function Home({ items, unread }: Props) {
 
   return (
     <div className="tutor-home">
-      <Link href="/tutor/courses" className="btn" style={{ minHeight: 44, justifyContent: 'center' }}>{s.teachCourse}</Link>
+      {COURSES_ENABLED && <Link href="/tutor/courses" className="btn" style={{ minHeight: 44, justifyContent: 'center' }}>{s.teachCourse}</Link>}
       <div className="tutor-kpis">
         <Link href="/tutor/schedule" className={`tutor-kpi${needs.length ? ' warn' : ' muted'}`}>
           <small>{s.needsReplyCard}</small>
