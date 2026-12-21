@@ -1,5 +1,5 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-21 (Group sessions: invite link, seats, per-friend payment, admin panel)_
+_Last updated: 2026-12-21 (Booking attendance choices and material folders)_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
 
@@ -12,6 +12,11 @@ Single source of truth for this repo. Keep it updated in the same commit as any 
 Reminder "change time" button (2026-12-21): the student's press now also messages the tutor (session_live_update template outside the window), besides the admin alert. The session stays as booked until the admin confirms a change. A time edit in the student app on a still-requested booking now calls the `request-edited` function (admin alert, plus the tutor if one is attached).
 
 ## Group sessions (2026-12-21)
+
+## Student booking and material folders (2026-12-21)
+- Step 3 in `Book.tsx` now puts two large attendance choices first, with group size and per-seat explanation revealed for friends. The existing `group`/`groupSize` save payload and `session_files` reuse insert are unchanged.
+- Migration 117 adds `material_folders`, `files.folder_id`, student/admin RLS, cycle and cross-subject guards, and a delete trigger that moves direct files to the deleted folder's parent. Student data loads folders. Materials has nested folder browsing, search, create/delete, breadcrumbs, and uploads continue through the existing Drive flow. SQL coverage: `material_folders_test.sql` and `rls`.
+- Folder rename and move-file UI remain follow-up work; current delete is safe and never deletes files silently. Tutor/session files stay read-only.
 
 Friend payment extras (2026-12-21, migration 116): a friend who is `paid` gets one row in `payments` (package `S-<ref>`, EGP, no `session_id` because of the "payment student must match session" rule). `checkGroupPayments` (in the session-reminders tick) nudges unpaid friends after 6h, and sends a last call plus an admin alert under 12h before class. `mySessionsOr` (in `_shared/group-pay.ts`) makes friends' joined sessions visible to chat/context in `academy.ts`. Admin can release an unpaid seat (`remove` action in group-join, button in GroupPanel); paid seats need a manual refund first. Not done: refunds, per-friend notebooks, readiness reminders for friends.
 Up to 5 friends in ONE class. Owner wants to encourage it. Migration 114, test `group_sessions_test.sql`.

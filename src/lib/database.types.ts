@@ -179,7 +179,9 @@ export type FileRow = Timestamps & {
   session_id: string | null
   assignment_id: string | null
   from_tutor: boolean
+  folder_id: string | null
 }
+export type MaterialFolder = Timestamps & { id: string; student_id: string; subject_id: string; parent_id: string | null; name: string; updated_at: string }
 
 export type LifecycleState =
   | 'NEW_BOOKING'

@@ -1,7 +1,8 @@
 import type { Lang } from '../i18n'
 
 const en = {
-  home: 'Home', book: 'Book a session', sessions: 'My sessions', myCourses: 'My courses', browseCourses: 'Browse courses', ask: 'Ask your tutor', materials: 'My library', payments: 'Payments', profile: 'Profile',
+  selected: 'selected', search: 'Search files', libraryNoFiles: 'No files in this folder', newFolder: 'New folder',
+  home: 'Home', book: 'Book a session', sessions: 'My sessions', myCourses: 'My courses', browseCourses: 'Browse courses', ask: 'Ask your tutor', materials: 'My library', payments: 'Payments', profile: 'Profile', fromMaterials: 'Pick from my materials',
   signOut: 'Sign out', site: 'Back to website', portal: 'Student',
   // home
   tutorSuggested: 'Your tutor suggested a new time', reviewTime: 'Review and reply',
@@ -34,7 +35,7 @@ const en = {
   gpTitle: 'Your seat payment', gpNone: 'The academy will send you the price of your seat soon.', gpAwaiting: 'Transfer {amount} EGP, then upload the receipt.',
   gpProof: 'Receipt received. We are checking it.', gpPaid: 'Paid. Your seat is secured.', gpRejected: 'The receipt was not accepted. Please upload it again.', gpWaived: 'Nothing to pay for your seat.',
   gpUpload: 'Upload receipt (image or PDF)', gpUploading: 'Uploading…', gpUploadErr: 'Could not upload. Use PNG, JPG, WEBP, HEIC or PDF up to 10 MB.', gpUploadOk: 'Receipt uploaded. We will review it shortly.', joinPrice: 'Price per student: {n} EGP',
-  groupWho: 'Who is attending?', soloOpt: 'Just me', groupOpt: 'With friends',
+  groupWho: 'Who is attending?', soloOpt: 'Just me', soloDesc: 'One seat for you.', groupOpt: 'With friends', groupDesc: 'Share one class with 2 to 5 students.',
   groupHint: 'One class for 2 to 5 friends. You get a link to invite them, and each friend takes a seat in the same class.', groupCount: 'Friends in the class (including you)',
   inviteTitle: 'Invite your friends', inviteHint: 'Send this link. Each friend signs in and takes a seat in the same class. Seats close 12 hours before it starts.',
   copyLink: 'Copy link', copied: 'Copied', shareWa: 'Share on WhatsApp', inviteMsg: 'Join me in an Axiom Academy class: {subject}, {when}. Take your seat here: {link}',
@@ -45,7 +46,7 @@ const en = {
   errFile: 'Some files couldn’t be uploaded', notConfigured: 'Booking isn’t open yet. Please message us on WhatsApp.',
   // sessions
   upcoming: 'Upcoming', requests: 'Requests', past: 'Past',
-  editRequest: 'Edit request', recordingUntil: 'Available until', fromTutor: 'From tutor', fromMaterials: 'Or pick from My materials', time: 'Time', saving: 'Saving…',
+  editRequest: 'Edit request', recordingUntil: 'Available until', fromTutor: 'From tutor', time: 'Time', saving: 'Saving…',
   cancel: 'Cancel', cancelConfirm: 'Cancel this session?', yesCancel: 'Yes, cancel', keep: 'Keep it',
   lateCancel: 'Sessions can only be cancelled more than 24 hours ahead. Message us on WhatsApp.',
   addFiles: 'Add files', recording: 'Recording', part: 'part', noSessions: 'Nothing here yet.',
@@ -108,7 +109,8 @@ const en = {
 }
 
 const ar: typeof en = {
-  home: 'الرئيسية', book: 'احجز جلسة', sessions: 'جلساتي', myCourses: 'كورساتي', browseCourses: 'تصفح الكورسات', ask: 'اسأل مدرّسك', materials: 'مكتبتي', payments: 'المدفوعات', profile: 'الملف الشخصي',
+  home: 'الرئيسية', book: 'احجز جلسة', sessions: 'جلساتي', myCourses: 'كورساتي', browseCourses: 'تصفح الكورسات', ask: 'اسأل مدرّسك', materials: 'مكتبتي', payments: 'المدفوعات', profile: 'الملف الشخصي', fromMaterials: 'اختار من مكتبتي',
+  selected: 'مختار', search: 'دوّر في الملفات', libraryNoFiles: 'مفيش ملفات هنا', newFolder: 'مجلد جديد',
   signOut: 'تسجيل الخروج', site: 'العودة للموقع', portal: 'الطالب',
   tutorSuggested: 'المدرّس اقترح ميعادًا جديدًا', reviewTime: 'راجع الميعاد ورد',
   hi: 'أهلاً بعودتك', hiNew: 'أهلاً بك في أكسيوم أكاديمي',
@@ -139,7 +141,7 @@ const ar: typeof en = {
   gpTitle: 'دفع مكانك', gpNone: 'الأكاديمية هتبعتلك سعر مكانك قريبًا.', gpAwaiting: 'حوّل {amount} EGP وارفع الإيصال.',
   gpProof: 'الإيصال وصل وبنراجعه.', gpPaid: 'تم الدفع. مكانك مضمون.', gpRejected: 'الإيصال غير مقبول. ارفعه تاني من فضلك.', gpWaived: 'مفيش مبلغ مطلوب لمكانك.',
   gpUpload: 'ارفع الإيصال (صورة أو PDF)', gpUploading: 'جاري الرفع…', gpUploadErr: 'تعذر الرفع. استخدم PNG أو JPG أو WEBP أو HEIC أو PDF بحد أقصى 10 ميجا.', gpUploadOk: 'الإيصال وصل وهنراجعه قريبًا.', joinPrice: 'السعر للفرد: {n} EGP',
-  groupWho: 'مين هيحضر؟', soloOpt: 'أنا بس', groupOpt: 'مع أصحابي',
+  groupWho: 'مين هيحضر؟', soloOpt: 'أنا بس', soloDesc: 'مكان واحد ليك.', groupOpt: 'مع أصحابي', groupDesc: 'حصة واحدة من 2 لـ 5 طلاب.',
   groupHint: 'حصة واحدة لـ 2 إلى 5 أصحاب. هتاخد رابط تدعوهم بيه، وكل صاحب يحجز مكانه في نفس الحصة.', groupCount: 'عدد الأصحاب في الحصة (معاك)',
   inviteTitle: 'ادعُ أصحابك', inviteHint: 'ابعت الرابط ده. كل صاحب يسجّل دخوله ويحجز مكانه في نفس الحصة. الأماكن بتقفل قبل الحصة بـ 12 ساعة.',
   copyLink: 'نسخ الرابط', copied: 'تم النسخ', shareWa: 'شارك على واتساب', inviteMsg: 'انضم لي في حصة على أكسيوم أكاديمي: {subject}، {when}. احجز مكانك من هنا: {link}',
@@ -149,7 +151,7 @@ const ar: typeof en = {
   joinNotFound: 'رابط الدعوة غير صالح.', joinStudentsOnly: 'الانضمام للحصة متاح لحسابات الطلاب فقط.', joinOwn: 'دي حصتك. شارك الرابط مع أصحابك.', joinOpen: 'افتح جلساتي',
   errFile: 'تعذّر رفع بعض الملفات', notConfigured: 'الحجز غير متاح بعد. راسلنا على واتساب.',
   upcoming: 'القادمة', requests: 'الطلبات', past: 'السابقة',
-  editRequest: 'تعديل الطلب', recordingUntil: 'متاح حتى', fromTutor: 'من المدرّس', fromMaterials: 'أو اختر من ملفاتي', time: 'الوقت', saving: 'جارٍ الحفظ…',
+  editRequest: 'تعديل الطلب', recordingUntil: 'متاح حتى', fromTutor: 'من المدرّس', time: 'الوقت', saving: 'جارٍ الحفظ…',
   cancel: 'إلغاء', cancelConfirm: 'إلغاء هذه الجلسة؟', yesCancel: 'نعم، ألغِ', keep: 'إبقاء',
   lateCancel: 'يمكن الإلغاء قبل 24 ساعة على الأقل. راسلنا على واتساب.',
   addFiles: 'إضافة ملفات', recording: 'التسجيل', part: 'جزء', noSessions: 'لا شيء هنا بعد.',

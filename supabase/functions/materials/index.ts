@@ -111,7 +111,7 @@ Deno.serve(async (req) => {
           // Lets the student's browser PUT the bytes directly to this upload URL (CORS is bound to this origin).
           ...(req.headers.get('Origin') ? { Origin: req.headers.get('Origin')! } : {}),
         },
-        body: JSON.stringify({ name, parents: [parent], appProperties: { student: user.id, ...(subject ? { subject: subject.id } : {}), ...(assignment ? { assignment: assignment.id } : {}) } }),
+        body: JSON.stringify({ name, parents: [parent], appProperties: { student: user.id, ...(subject ? { subject: subject.id } : {}), ...(assignment ? { assignment: assignment.id } : {}), ...(body.folder_id ? { folder: body.folder_id } : {}) } }),
       })
       const uploadUrl = r.headers.get('Location')
       if (!uploadUrl) return json({ error: 'drive_start_failed' }, 502)
@@ -133,10 +133,10 @@ Deno.serve(async (req) => {
         if (error) return json({ error: error.message }, 400)
         return json({ ok: true, file: row })
       }
-      if (meta.appProperties?.student !== user.id || (meta.appProperties?.subject ?? '') !== (body.subject_id ?? '') || (meta.appProperties?.assignment ?? '') !== (body.assignment_id ?? '')) return json({ error: 'not_your_upload' }, 403)
+      if (meta.appProperties?.student !== user.id || (meta.appProperties?.subject ?? '') !== (body.subject_id ?? '') || (meta.appProperties?.assignment ?? '') !== (body.assignment_id ?? '') || (meta.appProperties?.folder ?? '') !== (body.folder_id ?? '')) return json({ error: 'not_your_upload' }, 403)
       const ext = String(meta.name).split('.').pop()?.toLowerCase() ?? ''
       const { data: row, error } = await db.from('files').insert({
-        subject_id: body.subject_id || null, student_id: user.id, session_id: body.session_id || null, assignment_id: body.assignment_id || null,
+        subject_id: body.subject_id || null, student_id: user.id, session_id: body.session_id || null, assignment_id: body.assignment_id || null, folder_id: body.folder_id || null,
         original_name: meta.name, storage_path: `drive:${id}`, mime_type: TYPES[ext] ?? meta.mimeType, size: Number(meta.size),
       }).select().single()
       if (error) return json({ error: error.message }, 400)

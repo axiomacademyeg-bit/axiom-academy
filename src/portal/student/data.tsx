@@ -5,25 +5,26 @@ import { supabase, uploadMaterial, removeMaterials } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import { isNative } from '../../lib/native'
 import { consumePendingReferralCode, requestTrackingAfterAuth, setAnalyticsOptOut } from '../../lib/analytics'
-import type { Assignment, AssignmentMessage, Exam, FileRow, Payment, Profile, Session, SessionFile, Subject } from '../../lib/database.types'
+import type { Assignment, AssignmentMessage, Exam, FileRow, MaterialFolder, Payment, Profile, Session, SessionFile, Subject } from '../../lib/database.types'
 import { useI18n } from '../i18n'
 import { STUDENT_STRINGS } from './strings'
 import { deviceTimeZone } from '../../lib/time'
 
 export type StudentData = {
-  subjects: Subject[]; files: FileRow[]; sessions: Session[]; payments: Payment[]; links: SessionFile[]
+  subjects: Subject[]; files: FileRow[]; folders: MaterialFolder[]; sessions: Session[]; payments: Payment[]; links: SessionFile[]
   tasks: Assignment[]; messages: AssignmentMessage[]; exams: Exam[]
 }
-const EMPTY: StudentData = { subjects: [], files: [], sessions: [], payments: [], links: [], tasks: [], messages: [], exams: [] }
+const EMPTY: StudentData = { subjects: [], files: [], folders: [], sessions: [], payments: [], links: [], tasks: [], messages: [], exams: [] }
 
 async function fetchMine(me: string): Promise<StudentData> {
   // RLS already scopes everything to this student; eq() keeps a tutor/admin's own view personal too.
   // Group sessions a friend invited me to count as mine too (RLS lets members read them).
   const { data: seats } = await supabase.from('session_participants').select('session_id').eq('student_id', me)
   const memberIds = (seats ?? []).map((x) => x.session_id).filter((x) => /^[0-9a-f-]{36}$/.test(x))
-  const [subjects, files, sessions, payments, links, exams] = await Promise.all([
+  const [subjects, files, folders, sessions, payments, links, exams] = await Promise.all([
     supabase.from('subjects').select('*').eq('student_id', me).order('created_at'),
     supabase.from('files').select('*').eq('student_id', me).order('uploaded_at', { ascending: false }),
+    supabase.from('material_folders').select('*').eq('student_id', me).order('name'),
     supabase.from('sessions').select('*').or(memberIds.length ? `student_id.eq.${me},id.in.(${memberIds.join(',')})` : `student_id.eq.${me}`).order('starts_at'),
     supabase.from('payments').select('*').eq('student_id', me).order('created_at', { ascending: false }),
     supabase.from('session_files').select('*'),
@@ -33,7 +34,7 @@ async function fetchMine(me: string): Promise<StudentData> {
   const extra = [...new Set((sessions.data ?? []).filter((x) => x.student_id !== me && x.subject_id).map((x) => x.subject_id as string))]
   const joined = extra.length ? (await supabase.from('subjects').select('*').in('id', extra)).data ?? [] : []
   return {
-    subjects: [...(subjects.data ?? []), ...joined], files: files.data ?? [], sessions: sessions.data ?? [], payments: payments.data ?? [],
+    subjects: [...(subjects.data ?? []), ...joined], files: files.data ?? [], folders: folders.data ?? [], sessions: sessions.data ?? [], payments: payments.data ?? [],
     links: links.data ?? [], tasks: [], messages: [], exams: exams.data ?? [],
   }
 }
@@ -48,7 +49,7 @@ type Ctx = {
   loaded: boolean
   reload: () => Promise<void>
   /** Upload several files; returns the names that failed with a short reason. */
-  uploadAll: (files: File[], subjectId: string, sessionId?: string | null) => Promise<{ name: string; reason: string }[]>
+  uploadAll: (files: File[], subjectId: string, sessionId?: string | null, folderId?: string | null) => Promise<{ name: string; reason: string }[]>
   /** Remove a subject: its stored files first (storage has no cascade), then the row (files rows cascade). */
   deleteSubject: (id: string) => Promise<boolean>
 }
@@ -89,10 +90,10 @@ export function StudentProvider({ children }: { children: ReactNode }) {
     supabase.from('profiles').update(updates).eq('id', me.id).then(() => {})
   }, [me.id, me.timezone, me.analytics_opt_out, me.signup_source])
 
-  const uploadAll = async (files: File[], subjectId: string, sessionId: string | null = null) => {
+  const uploadAll = async (files: File[], subjectId: string, sessionId: string | null = null, folderId: string | null = null) => {
     const failed: { name: string; reason: string }[] = []
     for (const f of files) {
-      try { await uploadMaterial(f, me.id, subjectId, sessionId) } catch (e) { failed.push({ name: f.name, reason: (e as Error).message }) }
+      try { await uploadMaterial(f, me.id, subjectId, sessionId, null, null, folderId) } catch (e) { failed.push({ name: f.name, reason: (e as Error).message }) }
     }
     await reload()
     return failed

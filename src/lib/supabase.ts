@@ -33,19 +33,19 @@ export const ALLOWED_TYPES: Record<string, string> = {
 
 /** Upload one file to Google Drive: the server opens an upload, the browser sends the bytes straight to Google,
  *  then the server verifies it and records the row. Nothing is stored in Supabase Storage. */
-export async function uploadMaterial(file: File, _studentId: string, subjectId: string | null, sessionId: string | null = null, assignmentId: string | null = null, forStudent: string | null = null) {
+export async function uploadMaterial(file: File, _studentId: string, subjectId: string | null, sessionId: string | null = null, assignmentId: string | null = null, forStudent: string | null = null, folderId: string | null = null) {
   const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
   if (!ALLOWED_TYPES[ext]) throw new Error('unsupported_type')
   if (file.size > MAX_FILE_BYTES) throw new Error('too_large')
   const { data: start, error } = await supabase.functions.invoke<{ uploadUrl: string; mime: string }>('materials', {
-    body: { action: 'start', name: file.name, size: file.size, subject_id: subjectId, session_id: sessionId, assignment_id: assignmentId, student_id: forStudent },
+    body: { action: 'start', name: file.name, size: file.size, subject_id: subjectId, session_id: sessionId, assignment_id: assignmentId, student_id: forStudent, folder_id: folderId },
   })
   if (error || !start) throw new Error('upload_failed')
   const put = await fetch(start.uploadUrl, { method: 'PUT', headers: { 'Content-Type': start.mime }, body: file })
   const uploaded = put.ok ? await put.json().catch(() => null) as { id?: string } | null : null
   if (!uploaded?.id) throw new Error('upload_failed')
   const { data: fin, error: finErr } = await supabase.functions.invoke<{ file: { id: string } }>('materials', {
-    body: { action: 'finish', drive_id: uploaded.id, subject_id: subjectId, session_id: sessionId, assignment_id: assignmentId },
+    body: { action: 'finish', drive_id: uploaded.id, subject_id: subjectId, session_id: sessionId, assignment_id: assignmentId, folder_id: folderId },
   })
   if (finErr || !fin) throw new Error('upload_failed')
   return fin.file.id

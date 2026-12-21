@@ -1,5 +1,6 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useMemo, useRef, useState } from 'react'
-import { Check, FileText, Plus, Trash2, UploadCloud, X } from 'lucide-react'
+import { Check, FileText, Folder, Plus, Search, Trash2, UploadCloud, UserRound, Users, X } from 'lucide-react'
 import { supabase, ALLOWED_TYPES, MAX_FILE_BYTES } from '../../lib/supabase'
 import { Link, navigate } from '../../lib/router'
 import { trackGrowthEvent } from '../../lib/analytics'
@@ -54,6 +55,8 @@ export default function Book() {
   const [groupSize, setGroupSize] = useState(3)
   const [inviteCode, setInviteCode] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [libraryFolder, setLibraryFolder] = useState<string | null>(null)
+  const [librarySearch, setLibrarySearch] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [failedUploads, setFailedUploads] = useState<string[]>([])
@@ -321,9 +324,9 @@ export default function Book() {
         {step === 3 && (
           <>
             <h2 className="q">{s.groupWho}</h2>
-            <div className="chips" role="group" aria-label={s.groupWho} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" className={`btn${!group ? ' primary' : ''}`} aria-pressed={!group} onClick={() => setGroup(false)}>{s.soloOpt}</button>
-              <button type="button" className={`btn${group ? ' primary' : ''}`} aria-pressed={group} onClick={() => setGroup(true)}>{s.groupOpt}</button>
+            <div className="attendance-choices" role="group" aria-label={s.groupWho}>
+              <button type="button" className={`attendance-choice${!group ? ' selected' : ''}`} aria-pressed={!group} onClick={() => setGroup(false)}><UserRound size={24} /><strong>{s.soloOpt}</strong><span>{s.soloDesc}</span></button>
+              <button type="button" className={`attendance-choice${group ? ' selected' : ''}`} aria-pressed={group} onClick={() => setGroup(true)}><Users size={24} /><strong>{s.groupOpt}</strong><span>{s.groupDesc}</span></button>
             </div>
             {group && (
               <>
@@ -334,8 +337,6 @@ export default function Book() {
                 </div>
               </>
             )}
-            <h2 className="q" style={{ marginTop: 22 }}>{s.helpWith}</h2>
-            <textarea rows={4} dir="auto" maxLength={2000} placeholder={s.helpPlaceholder} value={note} onChange={(e) => setNote(e.target.value)} />
             <h2 className="q" style={{ marginTop: 22 }}>{s.attach}</h2>
             <div className="drop" role="button" tabIndex={0}
               onClick={() => input.current?.click()} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && input.current?.click()}
@@ -360,26 +361,9 @@ export default function Book() {
               </ul>
             )}
 
-            {data.files.length > 0 && (
-              <>
-                <h2 className="q" style={{ marginTop: 22 }}>{s.fromMaterials}</h2>
-                <ul className="rows compact file-list pick-list">
-                  {[...data.files].sort((a, b) => Number(b.subject_id === subjectId) - Number(a.subject_id === subjectId)).map((f) => {
-                    const on = reuse.includes(f.id)
-                    return (
-                      <li key={f.id} className={on ? 'on' : ''}>
-                        <label>
-                          <input type="checkbox" checked={on} onChange={() => setReuse(on ? reuse.filter((x) => x !== f.id) : [...reuse, f.id])} />
-                          <FileText size={17} className="blue" aria-hidden />
-                          <span className="grow"><b className="truncate" dir="auto">{f.original_name}</b>
-                            <small>{data.subjects.find((x) => x.id === f.subject_id)?.title ?? ''} · {sizeLabel(f.size)}</small></span>
-                        </label>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </>
-            )}
+            <LibraryBrowser subjectId={subjectId} data={data} reuse={reuse} setReuse={setReuse} folderId={libraryFolder} setFolderId={setLibraryFolder} search={librarySearch} setSearch={setLibrarySearch} labels={s} />
+            <h2 className="q" style={{ marginTop: 22 }}>{s.helpWith}</h2>
+            <textarea rows={4} dir="auto" maxLength={2000} placeholder={s.helpPlaceholder} value={note} onChange={(e) => setNote(e.target.value)} />
           </>
         )}
 
@@ -418,4 +402,20 @@ export default function Book() {
       )}
     </>
   )
+}
+
+function LibraryBrowser({ subjectId, data, reuse, setReuse, folderId, setFolderId, search, setSearch, labels }: any) {
+  const subjectFolders = data.folders.filter((f: any) => f.subject_id === subjectId)
+  const visibleFolders = subjectFolders.filter((f: any) => f.parent_id === folderId)
+  const visibleFiles = data.files.filter((f: any) => f.subject_id === subjectId && f.folder_id === folderId && (!search || f.original_name.toLowerCase().includes(search.toLowerCase())))
+  const current = subjectFolders.find((f: any) => f.id === folderId)
+  const crumbs = []; let cursor = current
+  while (cursor) { crumbs.unshift(cursor); cursor = subjectFolders.find((f: any) => f.id === cursor.parent_id) }
+  return <section className="library-browser" aria-label={labels.fromMaterials}>
+    <div className="library-head"><h3>{labels.fromMaterials}</h3><span className="chip">{reuse.length} {labels.selected}</span></div>
+    <div className="library-tools"><select aria-label={labels.subject} value={subjectId} onChange={() => setFolderId(null)}><option value={subjectId}>{data.subjects.find((s: any) => s.id === subjectId)?.title ?? labels.subject}</option>{data.subjects.filter((s: any) => s.id !== subjectId).map((s: any) => <option key={s.id} value={s.id}>{s.title}</option>)}</select><label><Search size={15} /><input aria-label={labels.search} placeholder={labels.search} value={search} onChange={(e) => setSearch(e.target.value)} /></label></div>
+    <div className="library-crumb"><button type="button" onClick={() => setFolderId(null)}>{data.subjects.find((s: any) => s.id === subjectId)?.title ?? labels.subject}</button>{crumbs.map((f: any) => <span key={f.id}> / <button type="button" onClick={() => setFolderId(f.id)}>{f.name}</button></span>)}</div>
+    <ul className="rows compact pick-list">{visibleFolders.map((f: any) => <li key={f.id}><button type="button" className="library-row" onClick={() => setFolderId(f.id)}><Folder size={17} /><b>{f.name}</b></button></li>)}{visibleFiles.map((f: any) => { const on = reuse.includes(f.id); return <li key={f.id} className={on ? 'on' : ''}><label><input type="checkbox" checked={on} onChange={() => setReuse(on ? reuse.filter((x: string) => x !== f.id) : [...reuse, f.id])} /><FileText size={17} /><span className="grow"><b className="truncate" dir="auto">{f.original_name}</b><small>{sizeLabel(f.size)}</small></span></label></li> })}</ul>
+    {!visibleFolders.length && !visibleFiles.length && <p className="hint">{labels.libraryNoFiles}</p>}
+  </section>
 }
