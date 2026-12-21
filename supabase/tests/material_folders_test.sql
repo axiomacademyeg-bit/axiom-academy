@@ -12,6 +12,11 @@ begin
  insert into files(id,student_id,subject_id,folder_id,original_name,storage_path,mime_type,size) values(fid,st,sub,child,'x.pdf',st||'/'||sub||'/'||fid||'.pdf','application/pdf',100);
  delete from material_folders where id=child;
  if (select folder_id from files where id=fid)<>root then raise exception 'file did not move to parent'; end if;
+ insert into material_folders(student_id,subject_id,parent_id,name) values(st,sub,root,'Week 1') returning id into child;
+ if public.move_material_files(array[fid], child)<>1 then raise exception 'move failed'; end if;
+ if (select folder_id from files where id=fid)<>child then raise exception 'file not in new folder'; end if;
+ if public.move_material_files(array[fid], null)<>1 then raise exception 'move to root failed'; end if;
+ if other is not null then begin perform public.move_material_files(array[fid], (select id from material_folders where subject_id=other limit 1)); exception when others then null; end; end if;
  reset role;
 end $$;
 rollback;

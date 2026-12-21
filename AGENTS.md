@@ -1,5 +1,5 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-21 (Booking attendance choices and material folders)_
+_Last updated: 2026-12-21 (Library manager: tree, rename, drag and drop)_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
 
@@ -16,6 +16,7 @@ Reminder "change time" button (2026-12-21): the student's press now also message
 ## Student booking and material folders (2026-12-21)
 - Step 3 in `Book.tsx` now puts two large attendance choices first, with group size and per-seat explanation revealed for friends. The existing `group`/`groupSize` save payload and `session_files` reuse insert are unchanged.
 - Migration 117 adds `material_folders`, `files.folder_id`, student/admin RLS, cycle and cross-subject guards, and a delete trigger that moves direct files to the deleted folder's parent. Student data loads folders. Materials has nested folder browsing, search, create/delete, breadcrumbs, and uploads continue through the existing Drive flow. SQL coverage: `material_folders_test.sql` and `rls`.
+- Library manager (2026-12-21, migration 118): `src/portal/student/LibraryManager.tsx` replaces the old dense folder list in Materials. Folder tree (wide screens) + breadcrumb + "up one level" row; create sub-folders, rename, delete (files move up). Drag and drop: files (or the whole checkbox selection) and folders can be dropped on a tree node, breadcrumb, folder row or the "up" row; files dragged in from the computer upload into the folder they land on. Phones have no drag, so selecting files shows a "Move to…" menu. Moving files goes through `move_material_files(uuid[], uuid)` (security definer, own files only; `files` has no UPDATE policy); folders move with a plain `update parent_id` (cycle guard in the trigger). Not built: moving folders on a phone, the picker in Book (still read-only browse).
 - Folder rename and move-file UI remain follow-up work; current delete is safe and never deletes files silently. Tutor/session files stay read-only.
 
 Friend payment extras (2026-12-21, migration 116): a friend who is `paid` gets one row in `payments` (package `S-<ref>`, EGP, no `session_id` because of the "payment student must match session" rule). `checkGroupPayments` (in the session-reminders tick) nudges unpaid friends after 6h, and sends a last call plus an admin alert under 12h before class. `mySessionsOr` (in `_shared/group-pay.ts`) makes friends' joined sessions visible to chat/context in `academy.ts`. Admin can release an unpaid seat (`remove` action in group-join, button in GroupPanel); paid seats need a manual refund first. Not done: refunds, per-friend notebooks, readiness reminders for friends.

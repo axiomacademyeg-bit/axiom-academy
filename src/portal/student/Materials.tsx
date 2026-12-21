@@ -1,8 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/purity */
 import { useRef, useState, type FormEvent } from 'react'
 import { showNotes } from '../notes'
 import { WatchRecording } from './RecordingPlayer'
-import { CalendarDays, Download, FileText, FolderOpen, Paperclip, PlayCircle, Plus, Search, Trash2, Upload } from 'lucide-react'
+import { CalendarDays, Download, FileText, FolderOpen, Paperclip, PlayCircle, Plus, Trash2, Upload } from 'lucide-react'
 import { supabase, downloadMaterial, removeMaterials, filesOfSession, ALLOWED_TYPES } from '../../lib/supabase'
 import { Link } from '../../lib/router'
 import { trackGrowthEvent } from '../../lib/analytics'
@@ -47,6 +46,7 @@ const STATUS: Record<'en' | 'ar', Record<string, string>> = {
 const WINDOW_DAYS: Record<ExamWindow, number | null> = { this_week: 7, two_weeks: 14, this_month: 30, unsure: null }
 import { Panel } from '../admin/ui'
 import { sizeLabel, useStudent, useT } from './data'
+import LibraryManager from './LibraryManager'
 
 const ACCEPT = Object.keys(ALLOWED_TYPES).map((e) => `.${e}`).join(',')
 
@@ -236,7 +236,7 @@ function SubjectFolder({ subject }: { subject: Subject }) {
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t} <span>{n}</span></button>
         ))}
       </div>
-      {tab === 'mine' && <FolderedFiles subject={subject} files={files} folders={data.folders.filter((f) => f.subject_id === subject.id)} upload={upload} onDelete={remove} reload={reload} />}
+      {tab === 'mine' && <LibraryManager subject={subject} files={files} folders={data.folders.filter((f) => f.subject_id === subject.id)} upload={upload} onDelete={remove} reload={reload} />}
       {tab === 'ours' && (ours.length === 0 ? <p className="folder-empty muted">{w.oursEmpty}</p> : <FileList files={ours} />)}
       {tab === 'sessions' && (sessions.length === 0
         ? <p className="folder-empty muted">{w.sessEmpty} <Link href={`/dashboard/book?subject=${encodeURIComponent(subject.id)}`} className="btn sm">{w.book}</Link></p>
@@ -245,14 +245,6 @@ function SubjectFolder({ subject }: { subject: Subject }) {
   )
 }
 
-function FolderedFiles({ subject, files, folders, upload, onDelete, reload }: { subject: Subject; files: FileRow[]; folders: any[]; upload: (files: FileList | null, folderId?: string | null) => Promise<void>; onDelete: (id: string, path: string) => void; reload: () => Promise<void> }) {
-  const { s } = useT(); const [folderId, setFolderId] = useState<string | null>(null); const [name, setName] = useState(''); const [search, setSearch] = useState('')
-  const current = folders.find((f) => f.id === folderId); const children = folders.filter((f) => f.parent_id === folderId); const shown = files.filter((f) => f.folder_id === folderId && (!search || f.original_name.toLowerCase().includes(search.toLowerCase())))
-  const create = async () => { const clean = name.trim(); if (!clean || clean.length > 80) return; await supabase.from('material_folders').insert({ student_id: subject.student_id, subject_id: subject.id, parent_id: folderId, name: clean } as any); setName(''); await reload() }
-  const removeFolder = async (id: string) => { await supabase.from('material_folders').delete().eq('id', id); if (folderId === id) setFolderId(current?.parent_id ?? null); await reload() }
-  return <div className="library-browser"><div className="library-head"><div className="library-crumb"><button type="button" onClick={() => setFolderId(null)}>{subject.title}</button>{current && <span> / {current.name}</span>}</div><button type="button" className="btn sm" onClick={() => void create()}><Plus size={14} /> {s.newFolder}</button></div><div className="library-tools"><input aria-label={s.newFolder} placeholder={s.newFolder} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /><label><Search size={15} /><input aria-label={s.search} placeholder={s.search} value={search} onChange={(e) => setSearch(e.target.value)} /></label><button className="btn sm" onClick={() => inputClick(subject.id)}>{s.upload}</button></div><ul className="rows compact">{children.map((f) => <li key={f.id}><button type="button" className="library-row" onClick={() => setFolderId(f.id)}><FolderOpen size={17} /><b>{f.name}</b></button><button className="icon" aria-label={s.delete} onClick={() => void removeFolder(f.id)}><Trash2 size={15} /></button></li>)}{shown.map((f) => <li key={f.id}><FileText size={17} /><div className="grow"><b>{f.original_name}</b><small>{sizeLabel(f.size)}</small></div><button className="icon" aria-label={s.delete} onClick={() => onDelete(f.id, f.storage_path)}><Trash2 size={15} /></button></li>)}</ul>{!children.length && !shown.length && <p className="folder-empty" onClick={() => inputClick(subject.id)}>{s.dropHere}</p>}<input id={`folder-upload-${subject.id}`} type="file" multiple accept={ACCEPT} hidden onChange={(e) => void upload(e.target.files, folderId)} /></div>
-  function inputClick(id: string) { document.getElementById(`folder-upload-${id}`)?.click() }
-}
 
 function FileList({ files, onDelete }: { files: FileRow[]; onDelete?: (id: string, path: string) => void }) {
   const { s, fmtDate } = useT()
@@ -314,6 +306,7 @@ function Shelf({ subjects, openId, onOpen, onAdd }: { subjects: Subject[]; openI
     const x = subjects.find((y) => y.id === id)
     const span = x?.exam_window ? WINDOW_DAYS[x.exam_window] : null
     if (!span || !x?.exam_window_set_at) return null
+    // eslint-disable-next-line react-hooks/purity -- reads the clock once per render to count days
     const left = Math.ceil((new Date(x.exam_window_set_at).getTime() + span * 86400000 - Date.now()) / 86400000)
     return left >= 0 ? left : null
   }

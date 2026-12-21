@@ -604,6 +604,7 @@ export type Database = {
       staff_invites: Table<StaffInvite, 'email' | 'role', Gen>
       share_links: Table<ShareLink, 'session_id' | 'payload', Gen>
       session_files: Table<SessionFile, 'session_id' | 'file_id', 'created_at'>
+      material_folders: Table<MaterialFolder, 'student_id' | 'subject_id' | 'name', 'id' | 'created_at'>
       session_participants: Table<SessionParticipant, 'session_id' | 'student_id', 'joined_at' | 'pay_state' | 'pay_amount' | 'pay_price_at' | 'pay_proof_path' | 'pay_proof_at' | 'pay_reject_reason' | 'paid_at' | 'pay_verified_by'>
       session_audit_logs: Table<SessionAuditLog, 'session_id' | 'event', 'id' | 'created_at'>
       assignments: Table<Assignment, 'student_id' | 'title', 'id' | 'ref' | 'created_at' | 'updated_at'>
@@ -634,6 +635,7 @@ export type Database = {
       shared_session: { Args: { p_token: string }; Returns: (SharePayload & { expires_at: string }) | null }
       delete_my_account: { Args: Record<string, never>; Returns: undefined }
       set_session_student_notes: { Args: { p_session: string; p_notes: string }; Returns: undefined }
+      move_material_files: { Args: { p_files: string[]; p_folder: string | null }; Returns: number }
       register_push_token: { Args: { p_token: string; p_platform: string; p_lang?: string }; Returns: undefined }
       unregister_push_token: { Args: { p_token: string }; Returns: undefined }
       claim_referral_code: { Args: { p_code: string }; Returns: { ok?: boolean; error?: string; already_linked?: boolean; referrer_id?: string } }
