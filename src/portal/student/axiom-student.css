@@ -223,3 +223,9 @@
 .ax-player-mark { position: absolute; top: 14px; inset-inline-end: 16px; width: 34px; height: 34px; opacity: .45; pointer-events: none; }
 .ax-player-x { position: absolute; top: 10px; inset-inline-start: 10px; z-index: 2; background: rgba(0,0,0,.5); border: 0; color: #fff; border-radius: 8px; padding: 6px; cursor: pointer; }
 .ax-player-msg { color: #cfd3c9; display: grid; place-items: center; height: 100%; margin: 0; }
+
+/* Traceable playback: the viewer's name drifts over the picture so a leaked recording points back to its owner. */
+.ax-wm { position: absolute; z-index: 3; pointer-events: none; user-select: none; font: 600 clamp(11px, 1.6vw, 15px)/1 'Chakra Petch', monospace; color: rgba(255,255,255,.34); text-shadow: 0 0 3px rgba(0,0,0,.6); white-space: nowrap; animation: ax-wm-a 23s linear infinite alternate; }
+.ax-wm.b { animation-name: ax-wm-b; animation-duration: 31s; }
+@keyframes ax-wm-a { 0% { top: 12%; left: 6%; } 33% { top: 70%; left: 55%; } 66% { top: 38%; left: 30%; } 100% { top: 82%; left: 8%; } }
+@keyframes ax-wm-b { 0% { top: 80%; left: 60%; } 50% { top: 20%; left: 45%; } 100% { top: 55%; left: 5%; } }

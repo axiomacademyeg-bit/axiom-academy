@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Play, PlayCircle, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { useAuth } from '../../lib/auth'
 
 const MEDIA = 'https://media.axiomacademyeg.com'
 
@@ -33,6 +34,8 @@ function Player({ sessionId, onClose }: { sessionId: string; onClose: () => void
   const [part, setPart] = useState<number | null>(null)
   const [err, setErr] = useState(false)
   const expRef = useRef(0)
+  const { profile, user } = useAuth()
+  const tag = `${profile?.full_name ?? user?.email ?? ''} · ${(profile?.phone ?? '').slice(-4)}`.trim()
 
   const fetchUrl = useCallback(async (wantedPart: number | null = part) => {
     const { data: { session } } = await supabase.auth.getSession()
@@ -116,6 +119,8 @@ function Player({ sessionId, onClose }: { sessionId: string; onClose: () => void
             controlsList="nodownload noremoteplayback" disablePictureInPicture disableRemotePlayback
             onError={async () => { try { const v = video.current; const at = v?.currentTime ?? 0; setSrc(await fetchUrl(part)); requestAnimationFrame(() => { if (video.current) video.current.currentTime = at }) } catch { setErr(true) } }} />
         )}
+        {tag && <span className="ax-wm" aria-hidden>{tag}</span>}
+        {tag && <span className="ax-wm b" aria-hidden>{tag}</span>}
         <img className="ax-player-mark" src="/favicon.svg" alt="" aria-hidden draggable={false} />
       </div>
     </div>
