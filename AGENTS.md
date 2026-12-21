@@ -1,5 +1,5 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-21 (Pay later reaches friends, student balance)_
+_Last updated: 2026-12-21 (Dashboard notes complete the class)_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
 
@@ -16,6 +16,7 @@ Reminder "change time" button (2026-12-21): the student's press now also message
 ## Student booking and material folders (2026-12-21)
 - Step 3 in `Book.tsx` now puts two large attendance choices first, with group size and per-seat explanation revealed for friends. The existing `group`/`groupSize` save payload and `session_files` reuse insert are unchanged.
 - Migration 117 adds `material_folders`, `files.folder_id`, student/admin RLS, cycle and cross-subject guards, and a delete trigger that moves direct files to the deleted folder's parent. Student data loads folders. Materials has nested folder browsing, search, create/delete, breadcrumbs, and uploads continue through the existing Drive flow. SQL coverage: `material_folders_test.sql` and `rls`.
+**Dashboard notes complete the class (2026-12-21).** `tutor` `save_notes` now sets status completed (and finished_at) when the class has started, like WhatsApp notes do. Otherwise a class completes 15 min after its Zoom meeting ends (`finalizeEndedSessions`, run each minute by session-reminders).
 **Pay later reaches friends (migration 122, 2026-12-21).** When the admin confirms a group session as Pay later, a trigger moves every friend seat to `pay_state='pay_later'` with the amount (group price for that size if set, else the session amount); friends who join later start in `pay_later` too, and each friend gets a push. `my_balance()` lists what the signed-in student owes (own pay-later classes plus friend seats); it shows on the student Payments page. The admin Owed list and GroupPanel include friend seats (admin can confirm a pay_later seat as paid). A pay_later friend can upload a receipt (`pay_later → proof_submitted`). Reminders ignore pay_later (they only chase `awaiting`). Known gaps: no due date/reminder for owed amounts, no refund flow when a paid friend's class is cancelled, free/trial choices still do not propagate to friends.
 - Tutor session card (2026-12-21): shows who attends ("1 student", or "Group class" with the number and the first names; the `tutor` function returns `is_group`, `seats`, `attendees`). Materials now lists only files attached to THIS session; the rest of the student's library for the course sits behind "Earlier files in this course (N)" (before, everything was mixed in one list and counted).
 - A friend in a group class sees who booked it (2026-12-21): `pay_info` returns the organizer's first name and `GroupPayment.tsx` shows "X booked this class; for a different time talk to X". Only the organizer can edit or negotiate the time.

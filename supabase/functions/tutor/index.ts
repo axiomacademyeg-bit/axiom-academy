@@ -208,6 +208,8 @@ async function saveNotes(db: SupabaseClient, me: string, body: Row) {
   const merged = mergeDashboardNotes(session.notes, { covered, practise, next })
   const update: Row = { notes: merged }
   if (merged && !session.notes_received_at) update.notes_received_at = new Date().toISOString()
+  // Notes from the dashboard finish the class, the same as notes sent on WhatsApp do (once it has started).
+  if (merged && session.status === 'scheduled' && Date.parse(String(session.starts_at)) <= Date.now()) Object.assign(update, { status: 'completed', lifecycle_state: 'COMPLETED', ...(session.finished_at ? {} : { finished_at: new Date().toISOString() }) })
   const { error } = await db.from('sessions').update(update).eq('id', session.id).eq('tutor_id', me)
   if (error) return json({ error: 'save_failed' }, 500)
   return json({ ok: true, notes: merged ? cleanNotesText(merged, clean) : null, has_notes: Boolean(merged) })
