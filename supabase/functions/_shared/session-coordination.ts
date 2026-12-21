@@ -12,6 +12,7 @@ import { askBookingChoice } from './session-payment.ts'
 import { isQuietHours, logSessionAudit } from './session-sla.ts'
 import { sessionCard } from './admin-card.ts'
 import { tutorLanguage } from './tutor-time-picker.ts'
+import { createSessionNotebook } from './session-notebook.ts'
 
 type Thread = { session_id: string; tutor_id: string; student_id: string; expected_party: string; proposed_at: string; revision: number; state: string; updated_at: string; agreed_at?: string | null; review_reason?: string | null }
 const ZONES: Record<string, string> = { 'Africa/Cairo': 'القاهرة', 'Asia/Qatar': 'قطر', 'Asia/Riyadh': 'السعودية', 'Asia/Dubai': 'الإمارات', 'Asia/Kuwait': 'الكويت', 'Asia/Bahrain': 'البحرين', 'Asia/Muscat': 'عُمان', 'Europe/London': 'لندن' }
@@ -133,6 +134,8 @@ export async function coordinationMaintenance(db: SupabaseClient) {
             if (!sent.id && job.whatsapp_error !== sent.error) await notifyAdmin(db, `تأكد الموعد لكن تعذر إخطار أحد الطرفين على واتساب. الحصة: ${c.session_id}`)
           }
         }
+        // Notebook for the tutor to teach from; never blocks or fails the confirmation.
+        await createSessionNotebook(db, c.session_id).catch((e) => console.error('[notebook]', e))
       } else {
         const id = c.expected_party === 'tutor' ? c.tutor_id : c.student_id
         const { data: person } = await db.from('profiles').select('phone,timezone,email').eq('id', id).single()
