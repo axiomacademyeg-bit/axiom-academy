@@ -150,9 +150,8 @@ if (portalHtmlPath && existsSync(portalHtmlPath)) {
   ].join('\n')
   const coursesDir = join(outDir, 'courses')
   mkdirSync(coursesDir, { recursive: true })
-  const coursesChunk = existsSync(join(outDir, 'assets'))
-    ? readdirSync(join(outDir, 'assets')).find((f) => /^CoursesApp-[\w-]+\.js$/.test(f)) ?? null
-    : null
+  const assetFiles = existsSync(join(outDir, 'assets')) ? readdirSync(join(outDir, 'assets')) : []
+  const coursesChunk = assetFiles.find((f) => /^CoursesApp-[\w-]+\.js$/.test(f)) ?? null
   const preloadChunkTag = coursesChunk ? `    <link rel="modulepreload" crossorigin href="/assets/${coursesChunk}" />` : ''
   const seedScriptTag = `<script id="ax-course-seed" type="application/json">${escJsonLd({
     courses: published.map((r) => ({
@@ -168,7 +167,7 @@ if (portalHtmlPath && existsSync(portalHtmlPath)) {
     categories: safeCategories,
   })}</script>`
   const catalogShell = `<div class="co-app" dir="ltr" lang="en"><header class="co-top"><a href="/" class="co-brand">AXIOM<span>ACADEMY</span></a></header><main class="co-wrap"><section class="co-catalog-head"><p class="co-kicker">AXIOM / Courses</p><h1>Learn on your schedule</h1><p>Explore recorded courses built by Axiom tutors.</p></section></main></div>`
-  writeFileSync(join(outDir, 'courses.html'), injectHead(template, catalogTags, catalogShell, preloadChunkTag, seedScriptTag))
+  writeFileSync(join(outDir, 'courses.html'), injectHead(template, catalogTags, catalogShell, '', seedScriptTag))
 
   const nowMs = Date.now()
   for (const row of published) {

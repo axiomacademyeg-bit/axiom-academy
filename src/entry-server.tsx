@@ -7,6 +7,7 @@ import { AuthProvider } from './lib/auth'
 import { setSsrPath } from './lib/router'
 import { getPrerenderRoutes, getRouteMeta } from './lib/seo'
 import { I18nProvider } from './portal/i18n'
+import { LangProvider } from './portal/lang'
 import LegalPage from './portal/LegalPage'
 
 function ServerRoute({ path }: { path: string }) {
@@ -24,11 +25,13 @@ export function renderPublicRoute(rawPath: string) {
   const path = rawPath.replace(/\/+$/, '') || '/'
   setSsrPath(path)
   const html = renderToString(
-    <I18nProvider>
-      <AuthProvider>
-        <ServerRoute path={path} />
-      </AuthProvider>
-    </I18nProvider>,
+    <LangProvider>
+      <I18nProvider>
+        <AuthProvider>
+          <ServerRoute path={path} />
+        </AuthProvider>
+      </I18nProvider>
+    </LangProvider>,
   )
   return {
     html,

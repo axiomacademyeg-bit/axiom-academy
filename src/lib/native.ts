@@ -3,7 +3,6 @@ import { App } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { SplashScreen } from '@capacitor/splash-screen'
-import { supabase } from './supabase'
 import { navigate, safeNext } from './router'
 
 /** True inside the Android/iOS app (Capacitor), false on the website. */
@@ -40,6 +39,7 @@ export function initNative() {
     const code = params.get('code')
     const next = safeNext(params.get('next'))
     if (code) {
+      const { supabase } = await import('./supabase')
       const { error } = await supabase.auth.exchangeCodeForSession(code)
       navigate(error ? '/login?error=link_expired' : `/login${next ? `?next=${encodeURIComponent(next)}` : ''}`)
     } else if (params.get('error') || params.get('error_code')) {

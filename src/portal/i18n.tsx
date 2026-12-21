@@ -1,7 +1,8 @@
 /* eslint-disable react-refresh/only-export-components -- provider + hook live together */
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
+import { useLang, type Lang } from './lang'
 
-export type Lang = 'en' | 'ar'
+export type { Lang }
 
 const en = {
   brand: 'Axiom Academy',
@@ -222,24 +223,13 @@ export const STATUS_LABELS: Record<Lang, Record<string, string>> = {
 type Ctx = { lang: Lang; t: typeof en; toggle: () => void; status: (s: string) => string; fmtDate: (d: string) => string; fmtMoney: (n: number, c: string) => string }
 const I18n = createContext<Ctx | null>(null)
 
-function initialLang(): Lang {
-  try {
-    const saved = localStorage.getItem('pa-lang')
-    if (saved === 'ar' || saved === 'en') return saved
-  } catch { /* storage blocked */ }
-  return navigator.language?.startsWith('ar') ? 'ar' : 'en'
-}
-
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [lang, setLang] = useState<Lang>(initialLang)
-  useEffect(() => {
-    try { localStorage.setItem('pa-lang', lang) } catch { /* ignore */ }
-  }, [lang])
+  const { lang, toggle } = useLang()
   const locale = lang === 'ar' ? 'ar' : 'en-GB'
   const value: Ctx = {
     lang,
     t: lang === 'ar' ? ar : en,
-    toggle: () => setLang((l) => (l === 'ar' ? 'en' : 'ar')),
+    toggle,
     status: (s) => STATUS_LABELS[lang][s] ?? s,
     fmtDate: (d) => new Date(d).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }),
     fmtMoney: (n, c) => new Intl.NumberFormat(locale, { style: 'currency', currency: c }).format(n),
