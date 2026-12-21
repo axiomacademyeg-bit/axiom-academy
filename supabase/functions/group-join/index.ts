@@ -186,7 +186,8 @@ Deno.serve(async (req) => {
     if (!s?.is_group || !row || s.student_id === user.id) return json({ error: 'not_found' }, 404)
     if (action === 'pay_info') {
       const settings = await getPaymentSettings(db)
-      return json({ ok: true, state: row.pay_state, amount: row.pay_amount, reason: row.pay_reject_reason, vodafone_cash: settings.vodafone_cash, instapay: settings.instapay })
+      const { data: org } = await db.from('profiles').select('full_name').eq('id', s.student_id).maybeSingle()
+      return json({ ok: true, state: row.pay_state, amount: row.pay_amount, reason: row.pay_reject_reason, vodafone_cash: settings.vodafone_cash, instapay: settings.instapay, organizer: first(org?.full_name) })
     }
     const path = String(body.path ?? '')
     if (!receiptPathOk(path, user.id, sid)) return json({ error: 'invalid_path' }, 400)
