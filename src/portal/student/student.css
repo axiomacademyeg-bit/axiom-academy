@@ -406,3 +406,7 @@
 @keyframes fr-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.85; } }
 @media (prefers-reduced-motion: reduce) { .fr-skeleton-row { animation: none; } }
 [dir='rtl'] .fr-flip { transform: scaleX(-1); }
+.friend-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.friend-pick { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 14px 4px 6px; padding-inline: 6px 14px; border: 1px solid var(--line); border-radius: 99px; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.friend-pick.on { border-color: var(--teal); background: color-mix(in srgb, var(--teal) 14%, transparent); }
+.fr-searching{opacity:.7;padding-inline:8px}

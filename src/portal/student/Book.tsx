@@ -1,11 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, FileText, Folder, Plus, Search, Trash2, UploadCloud, UserRound, Users, X } from 'lucide-react'
 import { supabase, ALLOWED_TYPES, MAX_FILE_BYTES } from '../../lib/supabase'
 import { Link, navigate } from '../../lib/router'
 import { trackGrowthEvent } from '../../lib/analytics'
 import { LogoMark } from '../Shell'
 import { sizeLabel, useStudent, useT } from './data'
+import { inviteFriendsToSession, listFriends, type FriendRowData } from './friendsApi'
 import { deviceTimeZone, zoneCity } from '../../lib/time'
 import { useAuth } from '../../lib/auth'
 import PhoneField from '../admin/PhoneField'
@@ -54,6 +55,9 @@ export default function Book() {
   const [group, setGroup] = useState(false)
   const [groupSize, setGroupSize] = useState(3)
   const [inviteCode, setInviteCode] = useState<string | null>(null)
+  const [friendList, setFriendList] = useState<FriendRowData[] | null>(null)
+  const [pickedFriends, setPickedFriends] = useState<string[]>([])
+  const [invitedCount, setInvitedCount] = useState(0)
   const [copied, setCopied] = useState(false)
   const [libraryFolder, setLibraryFolder] = useState<string | null>(null)
   const [librarySearch, setLibrarySearch] = useState('')
@@ -108,6 +112,18 @@ export default function Book() {
     if (input.current) input.current.value = ''
   }
 
+  useEffect(() => {
+    if (!group || friendList) return
+    void listFriends().then(setFriendList).catch(() => setFriendList([]))
+  }, [group, friendList])
+
+  const toggleFriend = (id: string) => {
+    if (pickedFriends.includes(id)) return setPickedFriends(pickedFriends.filter((x) => x !== id))
+    if (pickedFriends.length >= 4) return
+    setPickedFriends([...pickedFriends, id])
+    setGroupSize(Math.max(groupSize, pickedFriends.length + 2))
+  }
+
   const submit = async () => {
     if (!slot || !subjectId) return
     if ((askName && !fullName.trim()) || (askPhone && phone.replace(/\D/g, '').length < 8)) return setError(s.errDetails)
@@ -130,6 +146,7 @@ export default function Book() {
       return
     }
     setInviteCode(group ? session.invite_code ?? null : null)
+    if (group && pickedFriends.length) { inviteFriendsToSession(session.id, pickedFriends); setInvitedCount(pickedFriends.length) }
     if (reuse.length) await supabase.from('session_files').insert(reuse.map((file_id) => ({ session_id: session.id, file_id })))
     const failed = files.length ? await uploadAll(files, subjectId, session.id) : []
     if (!files.length) await reload()
@@ -139,7 +156,7 @@ export default function Book() {
     setStep('done')
   }
 
-  const reset = () => { setGroup(false); setInviteCode(null); setStep(1); setTime(''); setNote(''); setFiles([]); setReuse([]); setFailedUploads([]); setError(null) }
+  const reset = () => { setGroup(false); setPickedFriends([]); setInvitedCount(0); setInviteCode(null); setStep(1); setTime(''); setNote(''); setFiles([]); setReuse([]); setFailedUploads([]); setError(null) }
 
   if (step === 'done' && slot) {
     const ref = `AX-${slot.start.getTime().toString(36).slice(-5).toUpperCase()}`
@@ -185,6 +202,7 @@ export default function Book() {
             return (
               <div className="invite-box" style={{ padding: '16px 24px 24px' }}>
                 <p className="slip-kicker">{s.inviteTitle}</p>
+                {invitedCount > 0 && <p className="hint">{s.invitedFriends.replace('{n}', String(invitedCount))}</p>}
                 <p className="hint">{s.inviteHint}</p>
                 <input readOnly dir="ltr" value={link} onFocus={(e) => e.currentTarget.select()} />
                 <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
@@ -331,12 +349,29 @@ export default function Book() {
             {group && (
               <>
                 <p className="hint" style={{ marginTop: 10 }}>{s.groupHint}</p>
-                <small>{s.groupCount}</small>
+                <p className="slip-kicker" style={{ marginTop: 14 }}>{s.pickFriends}</p>
+                {friendList === null ? <p className="hint">…</p> : friendList.length === 0 ? (
+                  <p className="hint">{s.noFriends} <Link href="/dashboard/friends">{s.addFriendsLink}</Link></p>
+                ) : (
+                  <div className="friend-picks" role="group" aria-label={s.pickFriends}>
+                    {friendList.map((f) => {
+                      const on = pickedFriends.includes(f.student_id)
+                      return (
+                        <button key={f.student_id} type="button" className={`friend-pick${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggleFriend(f.student_id)}>
+                          <span className="fr-avatar" aria-hidden>{on ? <Check size={14} /> : f.first_name.charAt(0).toUpperCase()}</span>
+                          <span dir="auto">{f.first_name}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+                <p className="slip-kicker" style={{ marginTop: 14 }}>{s.groupCount}</p>
                 <div className="chips" style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-                  {[2, 3, 4, 5].map((n) => <button key={n} type="button" className={`btn${groupSize === n ? ' primary' : ''}`} aria-pressed={groupSize === n} onClick={() => setGroupSize(n)}>{n}</button>)}
+                  {[2, 3, 4, 5].map((n) => <button key={n} type="button" disabled={n < pickedFriends.length + 1} className={`btn${groupSize === n ? ' primary' : ''}`} aria-pressed={groupSize === n} onClick={() => setGroupSize(n)}>{n}</button>)}
                 </div>
               </>
             )}
+            <LibraryBrowser subjectId={subjectId} data={data} reuse={reuse} setReuse={setReuse} folderId={libraryFolder} setFolderId={setLibraryFolder} search={librarySearch} setSearch={setLibrarySearch} labels={s} />
             <h2 className="q" style={{ marginTop: 22 }}>{s.attach}</h2>
             <div className="drop" role="button" tabIndex={0}
               onClick={() => input.current?.click()} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && input.current?.click()}
@@ -361,7 +396,6 @@ export default function Book() {
               </ul>
             )}
 
-            <LibraryBrowser subjectId={subjectId} data={data} reuse={reuse} setReuse={setReuse} folderId={libraryFolder} setFolderId={setLibraryFolder} search={librarySearch} setSearch={setLibrarySearch} labels={s} />
             <h2 className="q" style={{ marginTop: 22 }}>{s.helpWith}</h2>
             <textarea rows={4} dir="auto" maxLength={2000} placeholder={s.helpPlaceholder} value={note} onChange={(e) => setNote(e.target.value)} />
           </>

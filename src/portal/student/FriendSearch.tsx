@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { Check, Search, UserPlus } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Check, UserPlus } from 'lucide-react'
 import {
   FriendApiError,
   findStudent,
@@ -22,6 +22,13 @@ function isValidQuery(raw: string): boolean {
   return digits.length >= 8
 }
 
+// A finished-looking email or a full phone number: search starts by itself, no button.
+function looksComplete(raw: string): boolean {
+  const t = raw.trim()
+  if (t.includes('@')) return /^[^@\s]+@[^@\s]+\.([a-z]{3,}|eg)$/i.test(t)
+  return t.replace(/\D/g, '').length >= 10
+}
+
 export default function FriendSearch({ incomingRequests, onAcceptIncoming, onMutated }: Props) {
   const s = useT().s.friends
   const [query, setQuery] = useState('')
@@ -31,35 +38,41 @@ export default function FriendSearch({ incomingRequests, onAcceptIncoming, onMut
   const [result, setResult] = useState<StudentSearchResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [actionBusy, setActionBusy] = useState(false)
+  const seq = useRef(0)
+  const lastQuery = useRef('')
 
-  async function handleSearch(e?: FormEvent) {
-    e?.preventDefault()
-    const trimmed = query.trim()
-    setError(null)
-    if (!isValidQuery(trimmed)) {
-      setHint(s.searchInvalidHint)
-      setSearched(false)
-      setResult(null)
-      return
-    }
-    setHint(null)
-    setSearching(true)
+  async function runSearch(trimmed: string) {
+    const mine = ++seq.current
+    lastQuery.current = trimmed
+    setError(null); setHint(null); setSearching(true)
     try {
       const found = await findStudent(trimmed)
-      setResult(found)
-      setSearched(true)
+      if (mine !== seq.current) return
+      setResult(found); setSearched(true)
     } catch (err) {
-      setResult(null)
-      setSearched(false)
-      if (err instanceof FriendApiError && err.code === 'rate_limited') {
-        setError(s.rateLimited)
-      } else {
-        setError(s.genericError)
-      }
+      if (mine !== seq.current) return
+      setResult(null); setSearched(false)
+      setError(err instanceof FriendApiError && err.code === 'rate_limited' ? s.rateLimited : s.genericError)
     } finally {
-      setSearching(false)
+      if (mine === seq.current) setSearching(false)
     }
   }
+
+  // Enter key: search even if the text does not look finished yet.
+  function handleSearch(e?: FormEvent) {
+    e?.preventDefault()
+    const trimmed = query.trim()
+    if (!isValidQuery(trimmed)) { setHint(s.searchInvalidHint); setSearched(false); setResult(null); return }
+    void runSearch(trimmed)
+  }
+
+  useEffect(() => {
+    const q = query.trim()
+    if (!looksComplete(q) || q === lastQuery.current) return
+    const timer = setTimeout(() => { void runSearch(q) }, 600)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query])
 
   async function handleAdd() {
     if (!result || actionBusy) return
@@ -116,24 +129,23 @@ export default function FriendSearch({ incomingRequests, onAcceptIncoming, onMut
           className="fr-search-input"
           value={query}
           onChange={(e) => {
-            setQuery(e.target.value)
-            if (hint) setHint(null)
+            const v = e.target.value
+            setQuery(v)
+            setHint(null); setError(null)
+            if (!looksComplete(v)) { seq.current++; lastQuery.current = ''; setResult(null); setSearched(false); setSearching(false) }
           }}
           placeholder={s.searchPlaceholder}
           aria-label={s.searchLabel}
-          disabled={searching}
+          autoComplete="off"
         />
-        <button type="submit" className="btn primary fr-tap" disabled={searching}>
-          <Search size={16} aria-hidden />
-          <span>{s.searchBtn}</span>
-        </button>
+        {searching && <span className="fr-searching" role="status">…</span>}
       </form>
 
       {hint && <p className="fr-msg fr-hint" role="status">{hint}</p>}
       {error && (
         <div className="fr-msg fr-err" role="alert">
           <span>{error}</span>
-          <button type="button" className="btn sm fr-tap" onClick={() => handleSearch()} disabled={searching}>
+          <button type="button" className="btn sm fr-tap" onClick={() => void runSearch(query.trim())} disabled={searching}>
             {s.retry}
           </button>
         </div>

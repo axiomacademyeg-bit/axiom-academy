@@ -165,3 +165,12 @@ export async function listFriendRequests(): Promise<FriendRequestRowData[]> {
   const rows = await callRpc<FriendRequestRowData[] | null>('list_friend_requests')
   return Array.isArray(rows) ? rows : []
 }
+
+/** Best effort: push an invite link for a group session to friends the student picked. */
+export function inviteFriendsToSession(sessionId: string, friendIds: string[]): void {
+  friendIds.forEach((id) => {
+    void supabase.functions
+      .invoke('friend-notify', { body: { kind: 'group_invite', other_student_id: id, session_id: sessionId } })
+      .catch(() => {})
+  })
+}
