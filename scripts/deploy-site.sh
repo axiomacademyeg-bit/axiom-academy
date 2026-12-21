@@ -15,8 +15,8 @@ cat > "$OUT/_redirects" <<'R'
 /login /portal 200
 /dashboard /portal 200
 /dashboard/* /portal 200
-/courses /portal 200
-/courses/* /portal 200
+/verify /portal 200
+/verify/* /portal 200
 /admin /portal 200
 /tutor /portal 200
 /tutor/* /portal 200
@@ -26,6 +26,7 @@ cat > "$OUT/_redirects" <<'R'
 /subjects / 301
 /subjects/* / 301
 R
+cp dist/index.html "$OUT/404.html"
 node scripts/course-sitemap.mjs "$OUT/sitemap.xml" "$OUT/portal.html"
 set -a; . "$HOME/.config/axiom/cloudflare.env"; set +a
 npx wrangler pages deploy "$OUT" --project-name axiom-academy --branch main --commit-dirty=true

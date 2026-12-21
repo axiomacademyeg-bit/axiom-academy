@@ -16,7 +16,8 @@ const LegalPage = lazy(() => import('./portal/LegalPage'))
 const CoursesApp = lazy(() => import('./portal/courses/CoursesApp'))
 
 function Routes() {
-  const path = usePath()
+  const rawPath = usePath()
+  const path = rawPath.replace(/\/+$/, '') || '/'
   usePageMeta(path)
   const share = path.match(/^\/share\/([0-9a-f-]{36})$/)
   if (share) return <Suspense fallback={null}><SharePage token={share[1]} /></Suspense>

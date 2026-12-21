@@ -135,7 +135,7 @@ if (portalHtmlPath && existsSync(portalHtmlPath)) {
   ].join('\n')
   const coursesDir = join(outDir, 'courses')
   mkdirSync(coursesDir, { recursive: true })
-  writeFileSync(join(coursesDir, 'index.html'), injectHead(template, catalogTags))
+  writeFileSync(join(outDir, 'courses.html'), injectHead(template, catalogTags))
 
   const nowMs = Date.now()
   for (const row of published) {
@@ -205,9 +205,7 @@ if (portalHtmlPath && existsSync(portalHtmlPath)) {
       `    <script type="application/ld+json">${escJsonLd(courseSchema)}</script>`,
       `    <script type="application/ld+json">${escJsonLd(breadcrumbSchema)}</script>`,
     ].join('\n')
-    const dir = join(coursesDir, row.slug)
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, 'index.html'), injectHead(template, courseTags))
+    writeFileSync(join(coursesDir, `${row.slug}.html`), injectHead(template, courseTags))
   }
   console.log(`Course SEO shells: 1 catalog + ${published.length} course page(s)`)
 }

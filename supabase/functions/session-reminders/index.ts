@@ -248,8 +248,12 @@ async function deliverNotes(db: SupabaseClient) {
     ])
     const title = subject?.title ?? 'your'
     const body = [fresh, links.length ? `📎 ${links.join('\n')}` : ''].filter(Boolean).join('\n\n')
+    const { data: recapCfg } = await db.from('assistant_state').select('key, value').in('key', ['course_recap_link_enabled', 'course_recap_url'])
+    const recapEnabled = recapCfg?.find((r) => r.key === 'course_recap_link_enabled')?.value === 'true'
+    const recapUrl = recapCfg?.find((r) => r.key === 'course_recap_url')?.value?.trim() || 'https://axiomacademyeg.com/courses'
+    const courseLine = recapEnabled ? `\n\nكورس مسجل ممكن يفيدك: ${recapUrl}` : ''
     const to = toWa(st?.phone ?? null)
-    const sent = to ? await sendSessionUpdate(db, to, 'student', `📝 ملاحظات المدرّس عن حصة ${title}:\n\n${body}\n\nموجودة كمان في حسابك: https://axiomacademyeg.com/dashboard/sessions`,
+    const sent = to ? await sendSessionUpdate(db, to, 'student', `📝 ملاحظات المدرّس عن حصة ${title}:\n\n${body}\n\nموجودة كمان في حسابك: https://axiomacademyeg.com/dashboard/sessions${courseLine}`,
       [{ name: 'session_notes_ready', params: [title, body] }]) : { id: null }
     if (!sent.id) await notifyAdmin(db, `⚠️ Notes for ${st?.full_name ?? 'a student'} (${title}) could not be sent on WhatsApp — email and app still have them.`)
     if (st?.email && env('RESEND_API_KEY')) {
