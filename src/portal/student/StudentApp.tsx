@@ -1,5 +1,5 @@
-import { Suspense, lazy, useState } from 'react'
-import { CalendarPlus, CalendarDays, CreditCard, ExternalLink, Globe, Library, MessageCircleQuestion, Home as HomeIcon, LogOut, Menu, UserRound, BookOpen } from 'lucide-react'
+import { Suspense, lazy, useEffect, useState } from 'react'
+import { CalendarPlus, CalendarDays, CreditCard, ExternalLink, Globe, Library, MessageCircleQuestion, Home as HomeIcon, LogOut, Menu, UserRound, BookOpen, Users } from 'lucide-react'
 import { Link, usePath } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
 import { isNative } from '../../lib/native'
@@ -22,8 +22,11 @@ import '../axiom.css'
 import './axiom-student.css'
 import { COURSES_ENABLED } from '../../lib/features'
 
+import { FRIENDS_UPDATED_EVENT, listFriendRequests } from './friendsApi'
+
 const Learning = lazy(() => import('./Learning'))
 const JoinGroup = lazy(() => import('./JoinGroup'))
+const Friends = lazy(() => import('./Friends'))
 
 const NAV = [
   { href: '/dashboard', key: 'home', icon: HomeIcon, Page: Home },
@@ -32,6 +35,7 @@ const NAV = [
   { href: '/dashboard/learning', key: 'myCourses', icon: BookOpen, Page: Learning },
   { href: '/dashboard/ask', key: 'ask', icon: MessageCircleQuestion, Page: Ask },
   { href: '/dashboard/materials', key: 'materials', icon: Library, Page: Materials },
+  { href: '/dashboard/friends', key: 'friendsNav', icon: Users, Page: Friends },
   { href: '/dashboard/payments', key: 'payments', icon: CreditCard, Page: Payments },
   { href: '/dashboard/profile', key: 'profile', icon: UserRound, Page: ProfilePage },
 ] as const
@@ -58,6 +62,24 @@ function Layout() {
   const path = usePath()
   const [menuOpen, setMenuOpen] = useState(false)
   const [tour, setTour] = useState(() => !tourDone())
+  const [incomingFriendsCount, setIncomingFriendsCount] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    const refresh = () => {
+      void listFriendRequests()
+        .then((rows) => {
+          if (active) setIncomingFriendsCount(rows.filter((r) => r.direction === 'incoming').length)
+        })
+        .catch(() => {})
+    }
+    refresh()
+    window.addEventListener(FRIENDS_UPDATED_EVENT, refresh)
+    return () => {
+      active = false
+      window.removeEventListener(FRIENDS_UPDATED_EVENT, refresh)
+    }
+  }, [])
 
   const current = VISIBLE_NAV.find((n) => n.href !== '/dashboard' && path.startsWith(n.href)) ?? VISIBLE_NAV[0]
   const Page = current.Page
@@ -83,6 +105,7 @@ function Layout() {
               <Icon size={18} aria-hidden />
               <span>{s[key]}</span>
               {key === 'sessions' && (waiting.length || pending) > 0 && <em>{waiting.length || pending}</em>}
+              {key === 'friendsNav' && incomingFriendsCount > 0 && <em>{incomingFriendsCount}</em>}
             </Link>
           ))}
         </nav>
