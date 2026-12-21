@@ -5,6 +5,12 @@ export function orderTransition(action: string, status: string, hasReceipt: bool
   return null
 }
 
+export function courseVisibilityTransition(action: string, status: string): 'archived' | 'published' | null {
+  if (action === 'archive_course' && status === 'published') return 'archived'
+  if (action === 'unarchive_course' && status === 'archived') return 'published'
+  return null
+}
+
 export function nextCourseProgress(input: {
   type: 'video' | 'pdf' | 'text'; duration: number; position: number; complete: boolean;
   previousPosition: number; previousWatched: number; elapsedSeconds: number; alreadyCompleted: boolean;

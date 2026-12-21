@@ -1,7 +1,7 @@
 import { courseRequest, reply, uuid } from '../_shared/course-api.ts'
 import { adminCard } from '../_shared/admin-card.ts'
 import { notifyAdmin } from '../_shared/relay.ts'
-import { orderTransition } from '../_shared/course-rules.ts'
+import { courseVisibilityTransition, orderTransition } from '../_shared/course-rules.ts'
 
 Deno.serve(async (req) => {
   const auth = await courseRequest(req)
@@ -21,6 +21,17 @@ Deno.serve(async (req) => {
     return reply({ ok: true })
   }
   if (auth.role !== 'admin') return reply({ error: 'forbidden' }, 403)
+  if (['archive_course', 'unarchive_course'].includes(action)) {
+    if (!uuid(input.course_id)) return reply({ error: 'invalid_input' }, 400)
+    const { data: course } = await auth.db.from('courses').select('id,status').eq('id', input.course_id).maybeSingle()
+    const target = courseVisibilityTransition(action, course?.status ?? '')
+    if (!target) return reply({ error: 'invalid_state' }, 409)
+    const { data: changed, error } = await auth.db.from('courses').update({ status: target, updated_at: new Date().toISOString() })
+      .eq('id', input.course_id).eq('status', course!.status).select('id')
+    if (error || !changed?.length) return reply({ error: 'update_failed' }, 409)
+    await auth.db.from('course_audit_logs').insert({ course_id: input.course_id, actor_id: auth.userId, event: target })
+    return reply({ ok: true })
+  }
   if (['approve_order', 'reject_order', 'refund_order'].includes(action)) {
     if (!uuid(input.order_id)) return reply({ error: 'invalid_input' }, 400)
     const { data: order } = await auth.db.from('course_orders').select('id,course_id,student_id,status,receipt_path,amount_egp').eq('id', input.order_id).maybeSingle()

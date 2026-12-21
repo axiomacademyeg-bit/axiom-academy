@@ -1,5 +1,12 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts'
-import { nextCourseProgress, orderTransition } from '../functions/_shared/course-rules.ts'
+import { courseVisibilityTransition, nextCourseProgress, orderTransition } from '../functions/_shared/course-rules.ts'
+
+Deno.test('only a published course can be archived and restored', () => {
+  assertEquals(courseVisibilityTransition('archive_course', 'published'), 'archived')
+  assertEquals(courseVisibilityTransition('unarchive_course', 'archived'), 'published')
+  assertEquals(courseVisibilityTransition('archive_course', 'draft'), null)
+  assertEquals(courseVisibilityTransition('unarchive_course', 'in_review'), null)
+})
 
 Deno.test('admin cannot approve an unreviewed course order', () => {
   assertEquals(orderTransition('approve_order', 'pending', false), null)
