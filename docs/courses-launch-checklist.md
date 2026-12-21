@@ -41,15 +41,90 @@ Follow these steps in order before publicly announcing recorded courses on Axiom
 - Only delete it from the database after checking there are no test orders or enrollments you want to keep.
 - Run `bash scripts/deploy-site.sh` after archiving so static SEO shells and `sitemap.xml` update immediately.
 
-## 7. Run one real end-to-end purchase test
-- Use a real test purchase with a real small transfer and receipt:
-  1. Open `/courses/<slug>` (test with `?ref=<code>` too if testing tutor referral attribution).
-  2. Sign in as a student, start checkout, upload the receipt.
-  3. Confirm the admin WhatsApp receipt alert arrives.
-  4. Approve the order at `/admin/courses` -> **Orders**.
-  5. Verify the student can open `/dashboard/learning/<slug>`, watch video (moving `ax-wm` watermark visible), post a Q&A question (and confirm contact/price words are blocked), leave a review after 20%, download the PDF certificate at 100%, and verify it at `/verify/<code>`.
-  6. Confirm the instructor sees the pending earning at `/tutor/courses` and the admin sees it at `/admin/payments` -> **Course instructor payables**.
-  7. Optionally record a test payout or mark the test order refunded and confirm earning reversal.
+## 7. Real purchase test (15-minute runbook)
+Run this once with your real accounts before announcing. Replace `<SLUG>` with your test course slug.
+
+### Step A — Create a 5 EGP test course (Tutor view)
+1. Open `/tutor/courses`, create a draft course (e.g. title `Launch Test Course`, slug `launch-test-5egp`), add a 16:9 cover, description, learning points, and suggested price `5`.
+2. Add one section with:
+   - Lesson 1 (**Text**): check **Free preview**.
+   - Lesson 2 (**Video**, short MP4): leave **Free preview** unchecked.
+3. Click **Submit for review**.
+- **Screen should show:** Course status `in_review`; WhatsApp admin alert arrives for the new course.
+
+### Step B — Approve & set final price/share (Admin view)
+1. Open `/admin/courses` -> **Review**, click **Approve**.
+2. Switch to **All courses**, set **Price (EGP)** = `5` and **Instructor share %** = `70`, click **Save**.
+- **Screen should show:** Status `published`, `5 EGP`.
+- **DB proof (read-only):**
+  ```bash
+  bash scripts/ops/sql.sh "select id, slug, status, price_egp, instructor_share_percent from courses where slug='<SLUG>';"
+  ```
+
+### Step C — Anonymous preview check (Incognito, logged out)
+1. Open `https://axiomacademyeg.com/courses/<SLUG>`.
+2. Confirm Lesson 1 shows **Free preview** and opens without login.
+3. Confirm Lesson 2 has no preview button and cannot be opened logged out.
+
+### Step D — Buy with a real 5 EGP receipt (Student view)
+1. Sign in as a student and open `/courses/<SLUG>`.
+2. Click **Buy this course**.
+   - **Screen should show:** `5 EGP`, Vodafone Cash / InstaPay transfer details, and the receipt upload field.
+3. Transfer 5 EGP, upload the real receipt screenshot, and submit.
+   - **Screen should show:** `Your receipt is awaiting review. We will unlock the course after approval.` Admin receives a WhatsApp receipt alert.
+- **DB proof (read-only):**
+  ```bash
+  bash scripts/ops/sql.sh "select o.id, o.status, o.amount_egp, o.payment_method, o.receipt_path is not null as has_receipt from course_orders o join courses c on c.id=o.course_id where c.slug='<SLUG>' order by o.created_at desc limit 1;"
+  ```
+
+### Step E — Approve receipt & check earnings (Admin + Tutor view)
+1. Open `/admin/courses` -> **Orders**, click **View receipt**, verify the image opens, then click **Approve**.
+   - **Admin screen should show:** Order status `paid`.
+   - **Tutor screen (`/tutor/courses`) should show:** `Earned: 3.50 EGP`, `Pending: 3.50 EGP`, `Paid out: 0.00 EGP`.
+   - **Admin `/admin/payments` should show:** `3.50 EGP` pending under **Course instructor payables**.
+- **DB proof (read-only):**
+  ```bash
+  bash scripts/ops/sql.sh "select o.status as order_status, e.source as enroll_source, p.status as payment_status, p.amount, ce.net_egp, ce.status as earning_status
+  from course_orders o
+  join courses c on c.id=o.course_id
+  left join enrollments e on e.order_id=o.id
+  left join payments p on p.package='COURSE-'||o.id::text
+  left join course_earnings ce on ce.order_id=o.id
+  where c.slug='<SLUG>' order by o.created_at desc limit 1;"
+  ```
+
+### Step F — Watch, complete, and download certificate (Student view)
+1. Open `/dashboard/learning/<SLUG>`.
+2. Open Lesson 1 (text) and Lesson 2 (video). Confirm video plays, seeks (`Range` 206), and shows the moving `ax-wm` watermark.
+3. Complete both lessons (100%). Click **Open PDF certificate**.
+   - **Screen should show:** Signed PDF opens with your name properly rendered (Arabic or English), course title, and code; `/verify/<code>` shows **Verified Certificate**.
+
+### Step G — Refund & confirm access revoked (exercises migration 112 DELETE fix)
+1. Open `/admin/courses` -> **Orders**, click **Mark refunded and revoke** on the 5 EGP test order.
+   - **Admin screen should show:** Order status `refunded`.
+   - **Student screen (`/dashboard/learning/<SLUG>`) should show:** Access is revoked (`You have no courses yet.` after reload).
+   - **Tutor screen (`/tutor/courses`) should show:** Pending drops back to `0.00 EGP`.
+   - **Admin `/admin/payments` should show:** Payment row is `refunded`, earning row is `reversed`.
+- **DB proof (read-only — `enrollment_rows` MUST be `0`):**
+  ```bash
+  bash scripts/ops/sql.sh "select o.status as order_status,
+    (select count(*) from enrollments e where e.order_id=o.id) as enrollment_rows,
+    p.status as payment_status,
+    ce.status as earning_status
+  from course_orders o
+  join courses c on c.id=o.course_id
+  left join payments p on p.package='COURSE-'||o.id::text
+  left join course_earnings ce on ce.order_id=o.id
+  where c.slug='<SLUG>' order by o.created_at desc limit 1;"
+  ```
+
+### Step H — Archive test courses & run launch check script
+1. In `/admin/courses` -> **All courses**, click **Archive** on both `<SLUG>` and `demo-study-skills-delete-anytime`.
+2. Run `bash scripts/deploy-site.sh` so static SEO shells and `sitemap.xml` update.
+3. Run the read-only summary script:
+   ```bash
+   bash scripts/ops/course-launch-check.sh
+   ```
 
 ## 8. Approve WhatsApp template drafts at Meta (optional)
 - Review `docs/courses-whatsapp-templates.md` (`course_new_launch` and `course_discount_offer`, AR & EN).
