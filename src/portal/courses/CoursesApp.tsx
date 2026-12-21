@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
-import { ArrowLeft, ArrowRight, BookOpen, Check, Search } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, Check, Copy, Play, Share2, Search } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Link, navigate, usePath } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
@@ -31,7 +31,7 @@ function Preview({ lectureId, label }: { lectureId: string; label: string }) {
     const timer = setInterval(() => { void fetchToken().catch(() => {}) }, 8 * 60_000)
     return () => { live = false; clearInterval(timer) }
   }, [lectureId, open])
-  return <div className="co-preview">{open ? src ? <video src={src} controls controlsList="nodownload" disablePictureInPicture onContextMenu={(e) => e.preventDefault()} aria-label={label} /> : <p>{error ? label : '…'}</p> : <button type="button" onClick={() => setOpen(true)} aria-label={label}><span>▶</span>{label}</button>}<div className="ax-wm">AXIOM</div></div>
+  return <div className="co-preview">{open ? src ? <video src={src} controls controlsList="nodownload" disablePictureInPicture onContextMenu={(e) => e.preventDefault()} aria-label={label} /> : <p>{error ? label : '...'}</p> : <button type="button" onClick={() => setOpen(true)} aria-label={label}><Play size={34} aria-hidden /><span>{label}</span></button>}<div className="ax-wm">AXIOM</div></div>
 }
 
 export default function CoursesApp() {
@@ -54,14 +54,58 @@ export default function CoursesApp() {
   }, [version])
   useEffect(() => {
     const course = slug ? courses.find((c) => c.slug === slug) : null
-    document.title = course ? `${course.title} | Axiom Academy` : `${t.catalog} | Axiom Academy`
+    const origin = 'https://axiomacademyeg.com'
+    const url = course ? `${origin}/courses/${course.slug}` : `${origin}/courses`
+    const priceLabel = course ? (course.price_egp > 0 ? `${course.price_egp} EGP` : 'Free') : ''
+    const title = course ? `${course.title} | ${priceLabel} | Axiom Academy` : `${t.catalog} | Axiom Academy`
     const description = course?.subtitle || t.explore
-    let meta = document.querySelector<HTMLMetaElement>('meta[name="description"]')
-    if (!meta) { meta = document.createElement('meta'); meta.name = 'description'; document.head.append(meta) }
-    meta.content = description
-    let og = document.querySelector<HTMLMetaElement>('meta[property="og:title"]')
-    if (!og) { og = document.createElement('meta'); og.setAttribute('property', 'og:title'); document.head.append(og) }
-    og.content = document.title
+    const image = course?.cover_path ? supabase.storage.from('course-covers').getPublicUrl(course.cover_path).data.publicUrl : `${origin}/images/og-cover.png`
+    document.title = title
+    const setMeta = (selector: string, attrs: Record<string, string>, content: string) => {
+      let el = document.querySelector<HTMLMetaElement>(selector)
+      if (!el) { el = document.createElement('meta'); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); document.head.append(el) }
+      el.content = content
+    }
+    const setLink = (selector: string, attrs: Record<string, string>, href: string) => {
+      let el = document.querySelector<HTMLLinkElement>(selector)
+      if (!el) { el = document.createElement('link'); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); document.head.append(el) }
+      el.href = href
+    }
+    setMeta('meta[name="robots"]', { name: 'robots' }, 'index, follow')
+    setMeta('meta[name="description"]', { name: 'description' }, description)
+    setLink('link[rel="canonical"]', { rel: 'canonical' }, url)
+    setLink('link[rel="alternate"][hreflang="en"]', { rel: 'alternate', hreflang: 'en' }, url)
+    setLink('link[rel="alternate"][hreflang="ar"]', { rel: 'alternate', hreflang: 'ar' }, url)
+    setMeta('meta[property="og:title"]', { property: 'og:title' }, title)
+    setMeta('meta[property="og:description"]', { property: 'og:description' }, description)
+    setMeta('meta[property="og:url"]', { property: 'og:url' }, url)
+    setMeta('meta[property="og:image"]', { property: 'og:image' }, image)
+    setMeta('meta[name="twitter:card"]', { name: 'twitter:card' }, 'summary_large_image')
+    setMeta('meta[name="twitter:title"]', { name: 'twitter:title' }, title)
+    setMeta('meta[name="twitter:description"]', { name: 'twitter:description' }, description)
+    setMeta('meta[name="twitter:image"]', { name: 'twitter:image' }, image)
+    const ldId = 'co-jsonld'
+    let ld = document.getElementById(ldId) as HTMLScriptElement | null
+    if (!ld) { ld = document.createElement('script'); ld.id = ldId; ld.type = 'application/ld+json'; document.head.append(ld) }
+    const schema = course ? [
+      {
+        '@context': 'https://schema.org', '@type': 'Course', name: course.title, description, url, inLanguage: course.language, image,
+        provider: { '@type': 'Organization', name: 'Axiom Academy', sameAs: origin },
+        instructor: { '@type': 'Person', name: course.instructor_display_name || 'Axiom instructor' },
+        offers: { '@type': 'Offer', price: course.price_egp, priceCurrency: 'EGP', availability: 'https://schema.org/InStock', url },
+      },
+      {
+        '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Axiom Academy', item: `${origin}/` },
+          { '@type': 'ListItem', position: 2, name: 'Courses', item: `${origin}/courses` },
+          { '@type': 'ListItem', position: 3, name: course.title, item: url },
+        ],
+      },
+    ] : {
+      '@context': 'https://schema.org', '@type': 'CollectionPage', name: title, description, url,
+    }
+    ld.textContent = JSON.stringify(schema)
   }, [slug, courses, t])
   return <div className="co-app" dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang}>
     <header className="co-top"><Link href="/" className="co-brand">AXIOM<span>ACADEMY</span></Link><nav><Link href="/courses">{t.catalog}</Link><Link href="/dashboard/learning">{t.continue}</Link><button onClick={toggle}>{t.languageSwitch}</button></nav></header>
@@ -83,6 +127,7 @@ function CourseDetail({ course, categories }: { course: Course | null; categorie
   const [order, setOrder] = useState<CourseOrder | null>(null); const [enrolled, setEnrolled] = useState(false)
   const [coupon, setCoupon] = useState(''); const [payInfo, setPayInfo] = useState<{ vodafone_cash: string; instapay: string } | null>(null)
   const [method, setMethod] = useState<'vodafone_cash' | 'instapay'>('vodafone_cash'); const [busy, setBusy] = useState(false); const [message, setMessage] = useState('')
+  const [copied, setCopied] = useState(false)
   useEffect(() => { if (!course) return; let live = true; Promise.all([
     supabase.from('course_sections').select('*').eq('course_id', course.id).order('position'),
     supabase.from('lectures').select('id,section_id,course_id,title,type,position,duration_seconds,is_preview,created_at,updated_at').eq('course_id', course.id).order('position'),
@@ -95,7 +140,12 @@ function CourseDetail({ course, categories }: { course: Course | null; categorie
   const category = categories.find((c) => c.id === course.category_id)
   const preview = lectures.find((l) => l.id === course.trailer_lecture_id) ?? lectures.find((l) => l.is_preview && l.type === 'video')
   const duration = lectures.reduce((n, l) => n + l.duration_seconds, 0)
+  const shareUrl = `https://axiomacademyeg.com/courses/${course.slug}`
+  const shareText = lang === 'ar'
+    ? `شوف كورس ${course.title} على أكسيوم أكاديمي (${course.price_egp > 0 ? `${money(course.price_egp, 'ar')} جنيه` : 'مجاني'}): ${shareUrl}`
+    : `Check out ${course.title} on Axiom Academy (${course.price_egp > 0 ? `${money(course.price_egp, 'en')} EGP` : 'Free'}): ${shareUrl}`
+  const copyShare = async () => { try { await navigator.clipboard.writeText(shareUrl); setCopied(true); setTimeout(() => setCopied(false), 2000) } catch { setMessage(shareUrl) } }
   const checkout = async () => { if (!session) { navigate(`/login?next=${encodeURIComponent(`/courses/${course.slug}`)}`); return }; setBusy(true); setMessage(''); const { data, error } = await supabase.functions.invoke<{ order_id: string; amount_egp: number; status: string; payment: { vodafone_cash: string; instapay: string } | null }>('course-checkout', { body: { course_id: course.id, coupon_code: coupon } }); setBusy(false); if (error || !data) { setMessage(t.invalidCoupon); return } if (data.status === 'paid') { setEnrolled(true); return }; setOrder({ id: data.order_id, amount_egp: data.amount_egp, status: 'pending' } as CourseOrder); setPayInfo(data.payment) }
   const upload = async (e: ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; if (!file || !session || !order) return; if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.type) || file.size > 10 * 1024 * 1024) { setMessage(t.error); return }; setBusy(true); setMessage(''); const path = `${session.user.id}/${order.id}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]/g, '_')}`; const sent = await supabase.storage.from('course-receipts').upload(path, file, { contentType: file.type }); if (sent.error) { setMessage(t.error); setBusy(false); return }; const { error } = await supabase.functions.invoke('course-receipt', { body: { order_id: order.id, receipt_path: path, payment_method: method } }); setBusy(false); setMessage(error ? t.error : t.success); if (!error) setOrder({ ...order, status: 'awaiting_receipt' }) }
-  return <main className="co-wrap"><Link className="co-back" href="/courses">{lang === 'ar' ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}{t.back}</Link><div className="co-detail"><div><p className="co-kicker">{category?.[lang === 'ar' ? 'name_ar' : 'name_en'] ?? t.catalog}</p><h1 dir="auto">{course.title}</h1><p className="co-lead">{course.subtitle}</p><div className="co-facts"><span>{course.students_count} {t.students}</span><span>{course.language.toUpperCase()}</span><span>{course.level}</span></div><div className="co-mobile-preview">{preview ? <Preview lectureId={preview.id} label={t.preview} /> : <div className="co-preview co-placeholder">{t.noPreview}</div>}</div><section><h2>{t.learn}</h2><ul className="co-points">{course.learning_points.map((x) => <li key={x}><Check size={16} />{x}</li>)}</ul></section><section><h2>{t.curriculum}</h2><p>{lectures.length} {t.lessons} · {Math.round(duration / 60)} {t.minutes}</p><div className="co-outline">{sections.map((s) => <details key={s.id} open><summary>{s.title}</summary>{lectures.filter((l) => l.section_id === s.id).map((l) => <div key={l.id} className="co-lesson"><span>{l.title}</span><small>{t[l.type]} {l.is_preview && `· ${t.preview}`}</small></div>)}</details>)}</div></section><section><h2>{t.requirements}</h2><ul>{course.requirements.map((x) => <li key={x}>{x}</li>)}</ul></section><section><h2>{t.description}</h2><p className="co-description">{course.description}</p></section></div><aside id="buy" className="co-buy">{preview ? <Preview lectureId={preview.id} label={t.preview} /> : <div className="co-preview co-placeholder">{t.noPreview}</div>}<div className="co-buy-inner"><div className="co-price">{course.price_egp ? `${money(course.price_egp, lang)} ${t.egp}` : t.free}{course.compare_at_price_egp && <del>{money(course.compare_at_price_egp, lang)} {t.egp}</del>}</div>{enrolled ? <Link href={`/dashboard/learning/${course.slug}`} className="co-button">{t.access}</Link> : order?.status === 'awaiting_receipt' ? <p role="status">{t.pending}</p> : <><label className="co-coupon">{t.coupon}<input value={coupon} onChange={(e) => setCoupon(e.target.value)} /></label><button className="co-button" disabled={busy} onClick={() => void checkout()}>{busy ? t.loading : session ? t.buy : t.needLogin}</button>{order && <div className="co-payment"><h3>{t.pay}</h3><p>{t.amount}: {money(order.amount_egp, lang)} {t.egp}</p><label>{t.chooseMethod}<select value={method} onChange={(e) => setMethod(e.target.value as 'vodafone_cash' | 'instapay')}><option value="vodafone_cash">Vodafone Cash</option><option value="instapay">InstaPay</option></select></label><p dir="ltr">{method === 'vodafone_cash' ? payInfo?.vodafone_cash : payInfo?.instapay}</p><label className="co-upload">{busy ? t.upload : t.receipt}<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => void upload(e)} disabled={busy} /></label></div>}</>}{message && <p role="status">{message}</p>}<small>{course.price_egp === 0 ? t.freeAccess : t.noGuarantee}</small></div></aside></div>{!enrolled && <div className="co-mobile-buy"><strong>{money(course.price_egp, lang)} {t.egp}</strong><a href="#buy">{t.buy}</a></div>}</main>
+  return <main className="co-wrap"><Link className="co-back" href="/courses">{lang === 'ar' ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}{t.back}</Link><div className="co-detail"><div><p className="co-kicker">{category?.[lang === 'ar' ? 'name_ar' : 'name_en'] ?? t.catalog}</p><h1 dir="auto">{course.title}</h1><p className="co-lead">{course.subtitle}</p><div className="co-facts"><span>{course.students_count} {t.students}</span><span>{course.language.toUpperCase()}</span><span>{course.level}</span><span>{t.instructor}: {course.instructor_display_name}</span></div><div className="co-share"><button type="button" onClick={() => void copyShare()}><Copy size={16} aria-hidden />{copied ? t.shareCopied : t.shareCopy}</button><a href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener noreferrer"><Share2 size={16} aria-hidden />{t.shareWhatsApp}</a></div><div className="co-mobile-preview">{preview ? <Preview lectureId={preview.id} label={t.preview} /> : <div className="co-preview co-placeholder">{t.noPreview}</div>}</div><section><h2>{t.learn}</h2><ul className="co-points">{course.learning_points.map((x) => <li key={x}><Check size={16} />{x}</li>)}</ul></section><section><h2>{t.curriculum}</h2><p>{lectures.length} {t.lessons} · {Math.round(duration / 60)} {t.minutes}</p><div className="co-outline">{sections.map((s) => <details key={s.id} open><summary>{s.title}</summary>{lectures.filter((l) => l.section_id === s.id).map((l) => <div key={l.id} className="co-lesson"><span>{l.title}</span><small>{t[l.type]} {l.is_preview && `· ${t.preview}`}</small></div>)}</details>)}</div></section><section><h2>{t.requirements}</h2><ul>{course.requirements.map((x) => <li key={x}>{x}</li>)}</ul></section><section><h2>{t.description}</h2><p className="co-description">{course.description}</p></section></div><aside id="buy" className="co-buy">{preview ? <Preview lectureId={preview.id} label={t.preview} /> : <div className="co-preview co-placeholder">{t.noPreview}</div>}<div className="co-buy-inner"><div className="co-price">{course.price_egp ? `${money(course.price_egp, lang)} ${t.egp}` : t.free}{course.compare_at_price_egp && <del>{money(course.compare_at_price_egp, lang)} {t.egp}</del>}</div>{enrolled ? <Link href={`/dashboard/learning/${course.slug}`} className="co-button">{t.access}</Link> : order?.status === 'awaiting_receipt' ? <p role="status">{t.pending}</p> : <><label className="co-coupon">{t.coupon}<input value={coupon} onChange={(e) => setCoupon(e.target.value)} /></label><button className="co-button" disabled={busy} onClick={() => void checkout()}>{busy ? t.loading : session ? t.buy : t.needLogin}</button>{order && <div className="co-payment"><h3>{t.pay}</h3><p>{t.amount}: {money(order.amount_egp, lang)} {t.egp}</p><label>{t.chooseMethod}<select value={method} onChange={(e) => setMethod(e.target.value as 'vodafone_cash' | 'instapay')}><option value="vodafone_cash">Vodafone Cash</option><option value="instapay">InstaPay</option></select></label><p dir="ltr">{method === 'vodafone_cash' ? payInfo?.vodafone_cash : payInfo?.instapay}</p><label className="co-upload">{busy ? t.upload : t.receipt}<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => void upload(e)} disabled={busy} /></label></div>}</>}{message && <p role="status">{message}</p>}<small>{course.price_egp === 0 ? t.freeAccess : t.noGuarantee}</small></div></aside></div>{!enrolled && <div className="co-mobile-buy"><strong>{money(course.price_egp, lang)} {t.egp}</strong><a href="#buy">{t.buy}</a></div>}</main>
 }
