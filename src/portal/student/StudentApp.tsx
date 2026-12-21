@@ -128,7 +128,7 @@ function Layout() {
 
       <div className="main">
         <div className="mobile-bar">
-          <button className="icon" onClick={() => setMenuOpen(true)} aria-label="Menu"><Menu size={20} /></button>
+          <button className="icon menu-btn" onClick={() => setMenuOpen(true)} aria-label="Menu"><Menu size={20} />{incomingFriendsCount > 0 && <i className="menu-dot" aria-hidden />}</button>
           <b>{s[current.key]}</b>
           <Link href="/dashboard/book" className="btn sm primary" aria-label={s.book}><CalendarPlus size={15} /></Link>
         </div>

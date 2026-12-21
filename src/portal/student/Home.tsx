@@ -7,6 +7,7 @@ import { Pill } from '../admin/ui'
 import { useStudent, useT } from './data'
 import { supabase } from '../../lib/supabase'
 import type { Course } from '../../lib/database.types'
+import FriendRequestsBanner from './FriendRequestsBanner'
 
 /** Live "starts in" label, ticking each minute. */
 function useNow(stepMs = 60000) {
@@ -61,6 +62,7 @@ export default function Home() {
         <span className="sh-date">{new Date(now).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
         <h1>{data.sessions.length ? s.hi : s.hiNew}{first ? `${lang === 'ar' ? '، ' : ', '}${first}` : ''}</h1>
       </header>
+      <FriendRequestsBanner />
 
       {waiting.map((w) => (
         <section key={w.session_id} className="time-banner" role="status">

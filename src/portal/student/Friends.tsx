@@ -195,6 +195,22 @@ export default function Friends() {
         </div>
       </header>
 
+      {incoming.length > 0 && (
+        <section className="fr-incoming-top" role="alert" aria-live="polite">
+          <h2>{s.incomingTop.replace('{n}', String(incoming.length))}</h2>
+          <ul>
+            {incoming.map((req) => (
+              <li key={req.request_id}>
+                <span className="fr-avatar" aria-hidden>{req.first_name?.trim().charAt(0).toUpperCase() || '?'}</span>
+                <div className="fr-person-meta"><b>{req.first_name}</b>{req.university && <small>{req.university}</small>}</div>
+                <button type="button" className="btn primary fr-tap" disabled={busyId === req.request_id} onClick={() => void handleRespond(req, true)}>{s.accept}</button>
+                <button type="button" className="btn fr-tap" disabled={busyId === req.request_id} onClick={() => void handleRespond(req, false)}>{s.decline}</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <FriendSearch
         incomingRequests={incoming}
         onAcceptIncoming={(req) => handleRespond(req, true)}
