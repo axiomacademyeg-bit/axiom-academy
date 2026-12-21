@@ -1,7 +1,13 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-21_
+_Last updated: 2026-12-21 (Courses schema slice)_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
+
+## Courses build (2026-12-21)
+
+- Migration 099 adds the initial Courses tables, private course receipt/PDF buckets, public cover bucket, RLS, and a paid-order trigger that creates one enrollment and one `payments` ledger row. `src/lib/database.types.ts` maps every new table. SQL coverage: `bash scripts/ops/test-sql.sh courses_core`.
+- This is the schema slice only. The checkout, receipt, admin, playback, site, and studio flows remain pending. Do not expose checkout until server-side coupon and amount validation is in place.
+- Lecture `video_key`, PDF path, and text body have no client column grant. Serve protected content from a trusted function or the media Worker after checking enrollment or preview. Course video currently has no storage provider implementation; use an isolated provider module before offering uploads.
 
 ## Start here (handover, checked against the live system 2026-12-20)
 Read this section first; the dated notes further down are the history and the reasons. If they disagree, this section wins.
