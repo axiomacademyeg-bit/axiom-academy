@@ -6,11 +6,11 @@ create table public.material_folders (
  name text not null check (name = btrim(name) and char_length(name) between 1 and 80),
  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
-create unique index material_folders_name_unique on public.material_folders(student_id,parent_id,lower(name));
+create unique index material_folders_name_unique on public.material_folders(student_id,subject_id,coalesce(parent_id,'00000000-0000-0000-0000-000000000000'::uuid),lower(name));
 alter table public.files add column folder_id uuid references public.material_folders(id) on delete set null;
 alter table public.material_folders enable row level security;
 grant select,insert,update,delete on public.material_folders to authenticated;
-grant select,update on public.files to authenticated;
+
 create policy material_folders_read on public.material_folders for select to authenticated using(student_id=auth.uid() or public.is_admin());
 create policy material_folders_insert on public.material_folders for insert to authenticated with check(student_id=auth.uid() and (public.is_admin() or exists(select 1 from subjects s where s.id=subject_id and s.student_id=auth.uid())));
 create policy material_folders_update on public.material_folders for update to authenticated using(student_id=auth.uid() or public.is_admin()) with check(student_id=auth.uid() or public.is_admin());
