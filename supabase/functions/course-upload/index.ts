@@ -1,4 +1,5 @@
 import { courseRequest, reply, uuid } from '../_shared/course-api.ts'
+import { courseDriveFolder, courseVideoBelongsToFolder } from '../_shared/course-drive.ts'
 
 async function driveToken() {
   const response = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({
@@ -8,16 +9,6 @@ async function driveToken() {
   if (!data.access_token) throw new Error('drive_auth')
   return data.access_token
 }
-async function courseFolder(token: string) {
-  const headers = { Authorization: `Bearer ${token}` }
-  const q = "name = 'Axiom Courses' and mimeType = 'application/vnd.google-apps.folder' and trashed = false and 'root' in parents"
-  const found = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id)&pageSize=1`, { headers })
-  const data = await found.json() as { files?: { id: string }[] }
-  if (data.files?.[0]?.id) return data.files[0].id
-  const made = await fetch('https://www.googleapis.com/drive/v3/files?fields=id', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Axiom Courses', mimeType: 'application/vnd.google-apps.folder' }) })
-  return ((await made.json()) as { id: string }).id
-}
-
 Deno.serve(async (req) => {
   const auth = await courseRequest(req)
   if (auth instanceof Response) return auth
@@ -44,7 +35,7 @@ Deno.serve(async (req) => {
       const name = String(input.name ?? '').slice(0, 200)
       const size = Number(input.size)
       if (!/\.mp4$/i.test(name) || !Number.isFinite(size) || size <= 0 || size > 5 * 1024 ** 3) return reply({ error: 'invalid_video' }, 400)
-      const token = await driveToken(); const parent = await courseFolder(token)
+      const token = await driveToken(); const parent = await courseDriveFolder(token, course.id)
       const response = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', { method: 'POST', headers: {
         Authorization: `Bearer ${token}`, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'video/mp4', 'X-Upload-Content-Length': String(size),
         ...(req.headers.get('Origin') ? { Origin: req.headers.get('Origin')! } : {}),
@@ -57,10 +48,10 @@ Deno.serve(async (req) => {
       const id = String(input.drive_id ?? '')
       if (!/^[A-Za-z0-9_-]{10,}$/.test(id)) return reply({ error: 'invalid_id' }, 400)
       const token = await driveToken()
-      const response = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=id,size,mimeType,appProperties`, { headers: { Authorization: `Bearer ${token}` } })
+      const response = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=id,size,mimeType,appProperties,parents`, { headers: { Authorization: `Bearer ${token}` } })
       if (!response.ok) return reply({ error: 'file_missing' }, 404)
-      const meta = await response.json() as { id?: string; size?: string; mimeType?: string; appProperties?: Record<string,string> }
-      if (meta.appProperties?.course !== course.id || meta.appProperties?.lecture !== lecture.id || meta.appProperties?.instructor !== auth.userId || meta.mimeType !== 'video/mp4' || !Number(meta.size)) return reply({ error: 'not_your_upload' }, 403)
+      const meta = await response.json() as { id?: string; size?: string; mimeType?: string; appProperties?: Record<string,string>; parents?: string[] }
+      if (meta.appProperties?.course !== course.id || meta.appProperties?.lecture !== lecture.id || meta.appProperties?.instructor !== auth.userId || meta.mimeType !== 'video/mp4' || !Number(meta.size) || !(await courseVideoBelongsToFolder(token, course.id, meta))) return reply({ error: 'not_your_upload' }, 403)
       const { error } = await auth.db.from('lectures').update({ video_key: id }).eq('id', lecture.id)
       return reply(error ? { error: 'save_failed' } : { ok: true }, error ? 500 : 200)
     }
