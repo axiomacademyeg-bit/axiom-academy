@@ -20,5 +20,9 @@ begin
  begin perform create_course_order(st,cid,null);raise exception 'enrolled again';exception when raise_exception then
   if sqlerrm='enrolled again' then raise;end if;
  end;
+ insert into courses(slug,title,instructor_id,status,price_egp,published_at) values('free-course-test','Free',tut,'published',0,now()) returning id into cid;
+ select order_id,amount_egp,order_status into oid,price,state from create_course_order(st,cid,null);
+ if price<>0 or state<>'paid' then raise exception 'free checkout failed';end if;
+ if (select source from enrollments where order_id=oid)<>'free' then raise exception 'free source wrong';end if;
 end $$;
 rollback;

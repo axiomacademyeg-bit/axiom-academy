@@ -10,6 +10,10 @@ Deno.serve(async (req) => {
   const action = input.action
   if (action === 'submit_course') {
     if (auth.role !== 'tutor' || !uuid(input.course_id)) return reply({ error: 'forbidden' }, 403)
+    const { data: draft } = await auth.db.from('courses').select('id,title,description,learning_points,cover_path').eq('id', input.course_id).eq('instructor_id', auth.userId).eq('status', 'draft').maybeSingle()
+    if (!draft || !draft.description?.trim() || !draft.learning_points?.length || !draft.cover_path) return reply({ error: 'course_incomplete' }, 400)
+    const { data: lessons } = await auth.db.from('lectures').select('id,type,video_key,file_path,body').eq('course_id', input.course_id)
+    if (!lessons?.length || lessons.some((l) => l.type === 'video' && !l.video_key || l.type === 'pdf' && !l.file_path || l.type === 'text' && !l.body?.trim())) return reply({ error: 'lessons_incomplete' }, 400)
     const { data: course, error } = await auth.db.from('courses').update({ status: 'in_review', rejection_note: null, updated_at: new Date().toISOString() }).eq('id', input.course_id).eq('instructor_id', auth.userId).eq('status', 'draft').select('id,title').maybeSingle()
     if (error || !course) return reply({ error: 'submit_failed' }, 409)
     await auth.db.from('course_audit_logs').insert({ course_id: course.id, actor_id: auth.userId, event: 'submitted' })

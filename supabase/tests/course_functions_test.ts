@@ -12,10 +12,10 @@ Deno.test('admin cannot approve an unreviewed course order', () => {
 Deno.test('video progress does not complete from a single position jump', () => {
   const first = nextCourseProgress({ type: 'video', duration: 100, position: 95, complete: true, previousPosition: 0,
     previousWatched: 0, elapsedSeconds: 15, alreadyCompleted: false })
-  assertEquals(first, { position: 95, watched: 15, completed: false })
+  assertEquals(first, { position: 95, watched: 0, completed: false })
   const later = nextCourseProgress({ type: 'video', duration: 100, position: 95, complete: false, previousPosition: 95,
-    previousWatched: 15, elapsedSeconds: 30, alreadyCompleted: false })
-  assertEquals(later.watched, 15)
+    previousWatched: 0, elapsedSeconds: 30, alreadyCompleted: false })
+  assertEquals(later.watched, 0)
 })
 
 Deno.test('text and PDF lectures require explicit completion', () => {

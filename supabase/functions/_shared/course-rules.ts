@@ -10,8 +10,9 @@ export function nextCourseProgress(input: {
   previousPosition: number; previousWatched: number; elapsedSeconds: number; alreadyCompleted: boolean;
 }) {
   const position = Math.min(Math.round(input.position), input.duration || 86_400)
-  const increment = input.type === 'video'
-    ? Math.min(Math.max(0, Math.abs(position - input.previousPosition)), Math.max(0, Math.min(input.elapsedSeconds, 30)))
+  const delta = position - input.previousPosition
+  const increment = input.type === 'video' && delta > 0 && delta <= input.elapsedSeconds * 1.5
+    ? Math.min(delta, Math.max(0, Math.min(input.elapsedSeconds, 30)))
     : 0
   const watched = Math.round(input.previousWatched + increment)
   const completed = input.alreadyCompleted || (input.type === 'video'
