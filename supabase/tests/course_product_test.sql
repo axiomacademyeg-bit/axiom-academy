@@ -160,9 +160,15 @@ update public.course_orders set status = 'refunded' where id = '33333333-3333-33
 do $$
 declare
   v_status text;
+  v_deleted integer;
 begin
   select status into v_status from public.course_earnings where order_id = '33333333-3333-3333-3333-333333333301';
   if v_status <> 'reversed' then raise exception 'expected earning status reversed, got %', v_status; end if;
+
+  -- Regression test (migration 112): server-side DELETE must return OLD, not silently cancel with NEW=NULL.
+  delete from public.enrollments where course_id = '22222222-2222-2222-2222-222222222201' and student_id = '11111111-1111-1111-1111-111111111104';
+  get diagnostics v_deleted = row_count;
+  if v_deleted <> 1 then raise exception 'expected 1 enrollment deleted, got %', v_deleted; end if;
 end $$;
 
 rollback;
