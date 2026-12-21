@@ -1,17 +1,19 @@
 // Axiom media worker: Zoom cloud recordings → Google Drive (cron), and protected playback for students.
 // Inbox: WhatsApp voice notes and photos live in R2 (bucket axiom-inbox); /inbox/* is written by Supabase (INBOX_KEY) and read with signed links.
 // Video bytes pass through Cloudflare only; Supabase is used for small reads/writes (sessions, recording_transfers).
+import { driveCourseVideo } from './course-provider'
 export interface Env {
   SUPABASE_URL: string; SITE_ORIGIN: string; SUPABASE_SERVICE_KEY: string; SIGNING_KEY: string
   ZOOM_ACCOUNT_ID: string; ZOOM_CLIENT_ID: string; ZOOM_CLIENT_SECRET: string
   GOOGLE_DRIVE_CLIENT_ID: string; GOOGLE_DRIVE_CLIENT_SECRET: string; GOOGLE_DRIVE_REFRESH_TOKEN: string
   INBOX: R2Bucket; INBOX_KEY: string
 }
-// deno-lint-ignore no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any
 
 const CHUNK = 64 * 1024 * 1024 // multiple of 256 KiB (Drive resumable rule)
 const TOKEN_TTL = 10 * 60      // seconds; the player renews it while watching
+const courseTokenRequests = new Map<string, { count: number; reset: number }>()
 const BUDGET_MS = 10 * 60_000  // per cron run
 
 // ── Supabase (service role, REST) ─────────────────────────────
@@ -218,6 +220,49 @@ async function issueToken(req: Request, env: Env) {
   return Response.json({ url, exp, parts, part: chosenPart }, { headers: cors(env, { 'Cache-Control': 'no-store' }) })
 }
 
+/** Course tokens require a fresh JWT and a fresh enrollment or preview decision. */
+async function issueCourseToken(req: Request, env: Env) {
+  const jwt = req.headers.get('Authorization') ?? ''
+  const auth = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: jwt } })
+  if (!auth.ok) return Response.json({ error: 'unauthorized' }, { status: 401, headers: cors(env) })
+  const user: Any = await auth.json()
+  const { lecture_id } = (await req.json().catch(() => ({}))) as Any
+  if (!/^[0-9a-f-]{36}$/.test(String(lecture_id))) return Response.json({ error: 'bad_lecture' }, { status: 400, headers: cors(env) })
+  const now = Date.now()
+  const key = `${user.id}:${lecture_id}`
+  const rate = courseTokenRequests.get(key)
+  if (rate && rate.reset > now && rate.count >= 30) return Response.json({ error: 'rate_limited' }, { status: 429, headers: cors(env) })
+  courseTokenRequests.set(key, rate && rate.reset > now ? { ...rate, count: rate.count + 1 } : { count: 1, reset: now + 60_000 })
+  const db = sb(env)
+  const [[lecture], [profile]] = await Promise.all([
+    db.get(`lectures?select=id,course_id,is_preview,type,video_key&id=eq.${lecture_id}`),
+    db.get(`profiles?select=role&id=eq.${user.id}`),
+  ])
+  if (!lecture || lecture.type !== 'video' || !lecture.video_key) return Response.json({ error: 'not_found' }, { status: 404, headers: cors(env) })
+  const [course] = await db.get(`courses?select=id,status,instructor_id&id=eq.${lecture.course_id}`)
+  if (!course) return Response.json({ error: 'not_found' }, { status: 404, headers: cors(env) })
+  const staff = profile?.role === 'admin' || course.instructor_id === user.id
+  const enrolled = staff ? true : (await db.get(`enrollments?select=id&student_id=eq.${user.id}&course_id=eq.${course.id}&limit=1`)).length > 0
+  if (!staff && !(course.status === 'published' && (lecture.is_preview || enrolled))) return Response.json({ error: 'not_found' }, { status: 404, headers: cors(env) })
+  const exp = Math.floor(now / 1000) + TOKEN_TTL
+  const payload = `${lecture.id}.${user.id}.${exp}`
+  const sig = await hmac(env, `course:${payload}`)
+  return Response.json({ url: `${new URL(req.url).origin}/course-v/${payload}.${sig}`, exp }, { headers: cors(env, { 'Cache-Control': 'no-store' }) })
+}
+
+async function streamCourse(req: Request, env: Env, token: string) {
+  const parts = token.split('.')
+  if (parts.length !== 4) return new Response('not allowed', { status: 403 })
+  const [lectureId, userId, exp, sig] = parts
+  if (!/^[0-9a-f-]{36}$/.test(lectureId) || !/^[0-9a-f-]{36}$/.test(userId) || !/^\d+$/.test(exp)) return new Response('not allowed', { status: 403 })
+  if (Number(exp) < Date.now() / 1000 || !safeEq(sig, await hmac(env, `course:${lectureId}.${userId}.${exp}`))) return new Response('not allowed', { status: 403 })
+  const ref = req.headers.get('Referer') ?? ''
+  if (ref && !ref.startsWith(env.SITE_ORIGIN) && !ref.startsWith('capacitor://') && !ref.startsWith('https://localhost')) return new Response('not allowed', { status: 403 })
+  const [lecture] = await sb(env).get(`lectures?select=video_key&id=eq.${lectureId}`)
+  if (!lecture?.video_key) return new Response('not found', { status: 404 })
+  return driveCourseVideo.stream(lecture.video_key, req.headers.get('Range'), await driveToken(env))
+}
+
 /** GET /v/<session>.<user>.<exp>.<sig>[.<part>] → the video, Range-aware, streamed from Drive. */
 async function stream(req: Request, env: Env, tok: string) {
   const parts = tok.split('.')
@@ -280,6 +325,8 @@ export default {
     const url = new URL(req.url)
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(env) })
     if (req.method === 'POST' && url.pathname === '/token') return issueToken(req, env)
+    if (req.method === 'POST' && url.pathname === '/course-token') return issueCourseToken(req, env)
+    if (req.method === 'GET' && url.pathname.startsWith('/course-v/')) return streamCourse(req, env, url.pathname.slice(10))
     if (url.pathname.startsWith('/inbox/') && (req.method === 'GET' || req.method === 'PUT')) return inbox(req, env, url.pathname.slice(7), url)
     if (req.method === 'GET' && url.pathname.startsWith('/v/')) return stream(req, env, url.pathname.slice(3))
     return new Response('not found', { status: 404 })

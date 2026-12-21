@@ -7,7 +7,7 @@ Single source of truth for this repo. Keep it updated in the same commit as any 
 
 - Migration 099 adds the initial Courses tables, private course receipt/PDF buckets, public cover bucket, RLS, and a paid-order trigger that creates one enrollment and one `payments` ledger row. `src/lib/database.types.ts` maps every new table. SQL coverage: `bash scripts/ops/test-sql.sh courses_core`.
 - This is the schema slice only. The checkout, receipt, admin, playback, site, and studio flows remain pending. Do not expose checkout until server-side coupon and amount validation is in place.
-- Lecture `video_key`, PDF path, and text body have no client column grant. Serve protected content from a trusted function or the media Worker after checking enrollment or preview. Course video currently has no storage provider implementation; use an isolated provider module before offering uploads.
+- Lecture `video_key`, PDF path, and text body have no client column grant. `axiom-media` now has `POST /course-token {lecture_id}` and signed `GET /course-v/<token>` routes. A fresh JWT is checked on each token request; published preview, enrollment, course instructor, or admin access is required. The short-lived URL streams Range requests from the private Google Drive file id stored in `video_key`. `workers/media/src/course-provider.ts` isolates Drive access so Cloudflare Stream can replace it later. Token throttling is per Worker isolate (30/min/account/lecture), not a global quota. Upload and content management are still pending; do not expose them yet.
 
 ## Start here (handover, checked against the live system 2026-12-20)
 Read this section first; the dated notes further down are the history and the reasons. If they disagree, this section wins.
