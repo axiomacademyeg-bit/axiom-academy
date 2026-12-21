@@ -26,14 +26,6 @@ cat > "$OUT/_redirects" <<'R'
 /subjects / 301
 /subjects/* / 301
 R
-cat > "$OUT/sitemap.xml" <<'X'
-<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://axiomacademyeg.com/</loc><priority>1.0</priority></url>
-<url><loc>https://axiomacademyeg.com/courses</loc><priority>0.8</priority></url>
-<url><loc>https://axiomacademyeg.com/privacy</loc><priority>0.3</priority></url>
-<url><loc>https://axiomacademyeg.com/terms.html</loc><priority>0.3</priority></url>
-</urlset>
-X
+node scripts/course-sitemap.mjs "$OUT/sitemap.xml"
 set -a; . "$HOME/.config/axiom/cloudflare.env"; set +a
 npx wrangler pages deploy "$OUT" --project-name axiom-academy --branch main --commit-dirty=true
