@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { showNotes } from '../notes'
 import { ArrowRight, CalendarClock, CalendarPlus, Check, Clock, FolderUp, PlayCircle, Video } from 'lucide-react'
 import { Link } from '../../lib/router'
-import { Empty, Kpi, Panel, Pill } from '../admin/ui'
+import { Pill } from '../admin/ui'
 import { useStudent, useT } from './data'
 
 /** Live "starts in" label, ticking each minute. */
@@ -33,7 +33,6 @@ export default function Home() {
   const requested = future.filter((x) => x.status === 'requested')
   const completed = data.sessions.filter((x) => x.status === 'completed')
   const hours = Math.round(completed.reduce((a, x) => a + x.duration, 0) / 6) / 10
-  const recordings = data.sessions.filter((x) => x.recording_url || showNotes(x.notes)).slice(-4).reverse()
 
   const steps = [
     { done: Boolean(me.phone && me.university), label: s.stepProfile, href: '/dashboard/profile' },
@@ -43,14 +42,20 @@ export default function Home() {
   const onboarding = steps.some((x) => !x.done)
   const first = me.full_name?.split(' ')[0]
 
+  const log = [...completed].sort((x, y) => Date.parse(y.starts_at) - Date.parse(x.starts_at)).slice(0, 5)
+  const nextStart = next ? new Date(next.starts_at) : null
+  const canJoin = next && (next.student_join_url ?? next.zoom_link) && next.admin_approval_status === 'APPROVED' && next.schedule_state === 'confirmed' && (next.links_dispatched_at || new Date(next.starts_at).getTime() - now <= 5 * 60000)
+  const figures: [string, number][] = [
+    [s.statDone, completed.length], [s.statHours, hours],
+    [s.statUpcoming, future.filter((x) => x.status !== 'cancelled').length], [s.statFiles, data.files.length],
+  ]
+
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>{data.sessions.length ? s.hi : s.hiNew}{first ? `${lang === 'ar' ? '، ' : ', '}${first}` : ''}</h1>
-          <p>{new Date(now).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        </div>
-      </div>
+      <header className="sh-head">
+        <span className="sh-date">{new Date(now).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+        <h1>{data.sessions.length ? s.hi : s.hiNew}{first ? `${lang === 'ar' ? '، ' : ', '}${first}` : ''}</h1>
+      </header>
 
       {waiting.map((w) => (
         <section key={w.session_id} className="time-banner" role="status">
@@ -60,95 +65,90 @@ export default function Home() {
         </section>
       ))}
 
-      {/* Next session hero */}
-      <section className="hero-card">
-        {next ? (
-          <>
-            <div className="hero-main">
-              <span className="eyebrow">{s.nextSession}</span>
+      <section className="sh-next">
+        <span className="sh-label">{s.nextSession}</span>
+        {next && nextStart ? (
+          <div className="sh-next-body">
+            <div className="sh-clock" dir="ltr">
+              <b>{nextStart.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</b>
+              <span>{nextStart.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'short' })}</span>
+            </div>
+            <div className="sh-what">
               <h2 dir="auto">{subjectOf(next.subject_id)}</h2>
-              <p>{fmtDate(next.starts_at)} · {next.duration} {s.minutesShort}</p>
+              <p>{next.duration} {s.minutesShort} · {s.startsIn} <b>{until(new Date(next.starts_at).getTime() - now, lang)}</b></p>
             </div>
-            <div className="hero-side">
-              <div className="countdown"><small>{s.startsIn}</small><b>{until(new Date(next.starts_at).getTime() - now, lang)}</b></div>
-              {(next.student_join_url ?? next.zoom_link) && next.admin_approval_status === 'APPROVED' && next.schedule_state === 'confirmed' && (next.links_dispatched_at || new Date(next.starts_at).getTime() - now <= 5 * 60000)
-                ? <a className="btn hero-btn" href={(next.student_join_url ?? next.zoom_link)!} target="_blank" rel="noreferrer"><Video size={17} /> {s.join}</a>
-                : <small className="hero-hint">{next.admin_approval_status === 'APPROVED' ? s.joinTMinus5 : s.joinSoon}</small>}
+            <div className="sh-act">
+              {canJoin
+                ? <a className="sh-cta" href={(next.student_join_url ?? next.zoom_link)!} target="_blank" rel="noreferrer"><Video size={18} /> {s.join}</a>
+                : <small>{next.admin_approval_status === 'APPROVED' ? s.joinTMinus5 : s.joinSoon}</small>}
             </div>
-          </>
+          </div>
         ) : (
-          <>
-            <div className="hero-main">
-              <span className="eyebrow">{s.nextSession}</span>
-              <h2>{s.noNext}</h2>
-              <p>{s.noNextHint}</p>
-            </div>
-            <div className="hero-side">
-              <Link href="/dashboard/book" className="btn hero-btn"><CalendarPlus size={17} /> {s.bookNow}</Link>
-            </div>
-          </>
+          <div className="sh-next-body none">
+            <div className="sh-what"><h2>{s.noNext}</h2><p>{s.noNextHint}</p></div>
+            <div className="sh-act"><Link href="/dashboard/book" className="sh-cta"><CalendarPlus size={18} /> {s.bookNow}</Link></div>
+          </div>
         )}
       </section>
 
       {onboarding && (
-        <Panel title={s.onboarding}>
-          <ol className="steps">
-            {steps.map((x, i) => (
-              <li key={x.label} className={x.done ? 'done' : ''}>
-                <span className="dot">{x.done ? <Check size={14} /> : i + 1}</span>
-                {x.done ? <span>{x.label}</span> : <Link href={x.href}>{x.label} <ArrowRight size={14} className="flip" /></Link>}
-              </li>
-            ))}
-          </ol>
-        </Panel>
+        <ol className="sh-steps" aria-label={s.onboarding}>
+          {steps.map((x, i) => (
+            <li key={x.label} className={x.done ? 'done' : ''}>
+              <span className="dot">{x.done ? <Check size={13} /> : i + 1}</span>
+              {x.done ? <span>{x.label}</span> : <Link href={x.href}>{x.label} <ArrowRight size={14} className="flip" /></Link>}
+            </li>
+          ))}
+        </ol>
       )}
 
-      <div className="kpis">
-        <Kpi label={s.statUpcoming} value={future.filter((x) => x.status !== 'cancelled').length} />
-        <Kpi label={s.statDone} value={completed.length} />
-        <Kpi label={s.statHours} value={hours} />
-        <Kpi label={s.statFiles} value={data.files.length} />
-      </div>
-
-      <div className="grid-2">
-        <Panel title={s.waiting} action={<Link href="/dashboard/sessions" className="more">{s.sessions} <ArrowRight size={14} className="flip" /></Link>}>
-          {requested.length === 0 ? <Empty>{s.noSessions}</Empty> : (
-            <>
-              <ul className="rows">
-                {requested.map((x) => (
+      <div className="sh-cols">
+        <section className="sh-log">
+          <div className="sh-sec-head"><span className="sh-label">{s.recent}</span><Link href="/dashboard/sessions" className="more">{s.sessions} <ArrowRight size={14} className="flip" /></Link></div>
+          {log.length === 0 ? (
+            <div className="sh-empty">
+              <p>{s.noNextHint}</p>
+              <div className="quick">
+                <Link href="/dashboard/book" className="quick-btn"><CalendarPlus size={20} /><span>{s.bookNow}</span></Link>
+                <Link href="/dashboard/materials" className="quick-btn"><FolderUp size={20} /><span>{s.uploadNow}</span></Link>
+              </div>
+            </div>
+          ) : (
+            <ul>
+              {log.map((x) => {
+                const d = new Date(x.starts_at)
+                const line = x.study_summary?.summary?.trim() || showNotes(x.notes)
+                return (
                   <li key={x.id}>
-                    <Clock size={16} className="amber" aria-hidden />
-                    <div className="grow"><b dir="auto">{subjectOf(x.subject_id)}</b><small>{fmtDate(x.starts_at)}</small></div>
-                    <Pill value="requested" />
+                    <time dir="ltr"><b>{d.getDate()}</b><span>{d.toLocaleDateString('en-GB', { month: 'short' })}</span></time>
+                    <div>
+                      <Link href="/dashboard/sessions" dir="auto">{subjectOf(x.subject_id)}</Link>
+                      {line && <small dir="auto">{line.slice(0, 110)}</small>}
+                    </div>
+                    {(x.recording_drive_id || x.recording_url) && <Link href="/dashboard/sessions" className="sh-play" aria-label={s.watch}><PlayCircle size={22} strokeWidth={1.5} /></Link>}
                   </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+
+        <aside className="sh-side">
+          <dl className="sh-figures">
+            {figures.map(([k, v]) => <div key={k}><dd dir="ltr">{v}</dd><dt>{k}</dt></div>)}
+          </dl>
+          {requested.length > 0 && (
+            <div className="sh-wait">
+              <span className="sh-label">{s.waiting}</span>
+              <ul>
+                {requested.map((x) => (
+                  <li key={x.id}><Clock size={15} aria-hidden /><div><b dir="auto">{subjectOf(x.subject_id)}</b><small>{fmtDate(x.starts_at)}</small></div><Pill value="requested" /></li>
                 ))}
               </ul>
               <p className="hint">{s.waitingHint}</p>
-            </>
-          )}
-        </Panel>
-
-        <Panel title={s.recent}>
-          {recordings.length === 0 ? (
-            <div className="quick">
-              <Link href="/dashboard/book" className="quick-btn"><CalendarPlus size={20} /><span>{s.bookNow}</span></Link>
-              <Link href="/dashboard/materials" className="quick-btn"><FolderUp size={20} /><span>{s.uploadNow}</span></Link>
             </div>
-          ) : (
-            <ul className="rows">
-              {recordings.map((x) => (
-                <li key={x.id}>
-                  <PlayCircle size={18} className="blue" aria-hidden />
-                  <div className="grow">
-                    <b dir="auto">{subjectOf(x.subject_id)}</b>
-                    <small>{fmtDate(x.starts_at)}{showNotes(x.notes) && <> · <span dir="auto">{showNotes(x.notes).slice(0, 60)}</span></>}</small>
-                  </div>
-                  {x.recording_url && <a className="btn sm" href={x.recording_url} target="_blank" rel="noreferrer">{s.watch}</a>}
-                </li>
-              ))}
-            </ul>
           )}
-        </Panel>
+        </aside>
       </div>
     </>
   )

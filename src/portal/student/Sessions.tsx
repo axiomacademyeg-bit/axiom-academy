@@ -3,7 +3,7 @@ import { showNotes } from '../notes'
 import { WatchRecording } from './RecordingPlayer'
 import SessionJourney from '../SessionJourney'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { BookOpen, CalendarPlus, FileText, MessageCircleQuestion, Paperclip, Pencil, PlayCircle, Sparkles, Upload, Video } from 'lucide-react'
+import { ArrowRight, BookOpen, CalendarPlus, FileText, MessageCircleQuestion, Paperclip, Pencil, PlayCircle, Sparkles, Upload, Video } from 'lucide-react'
 import { supabase, filesOfSession, ALLOWED_TYPES, downloadMaterial } from '../../lib/supabase'
 import { Link } from '../../lib/router'
 import type { Session } from '../../lib/database.types'
@@ -178,53 +178,59 @@ function PastSessionCard({ session: x }: { session: Session }) {
   const topics = x.study_summary?.topics ?? []
   const hasRecording = Boolean(x.recording_drive_id || x.recording_url)
   const fileList = (list: typeof files) => list.length ? (
-    <ul className="paper-tags">
+    <ul className="pc-list">
       {list.map((f) => <li key={f.id}><button onClick={() => downloadMaterial(f)} title={s.download}><Paperclip size={14} aria-hidden /><span className="truncate" dir="auto">{f.original_name}</span><small>{sizeLabel(f.size)}</small></button></li>)}
     </ul>
   ) : null
   return (
-    <article className="past-card">
-      <header className="past-head">
-        <div>
+    <article className="pc">
+      <header className="pc-head">
+        <time className="pc-date" aria-hidden><b>{start.getDate()}</b><span>{start.toLocaleDateString(locale, { month: 'short' })}</span></time>
+        <div className="pc-title">
           <h3 dir="auto">{subject?.title ?? '—'}</h3>
-          <span>{start.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })} · {start.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })} · {x.duration} {s.minutesShort}</span>
+          <span>{start.toLocaleDateString(locale, { weekday: 'long' })} · {start.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })} · {x.duration} {s.minutesShort}</span>
         </div>
         <Stamp value={x.status} />
       </header>
 
       {(recap || topics.length > 0) && (
-        <section className="past-recap">
-          <b><Sparkles size={15} aria-hidden /> {s.coveredTitle}</b>
+        <div className="pc-recap">
+          <span className="pc-label"><Sparkles size={14} aria-hidden /> {s.coveredTitle}</span>
           {recap && <p dir="auto">{recap}</p>}
-          {topics.length > 0 && <ul className="topic-chips">{topics.map((tp) => <li key={tp} dir="auto">{tp}</li>)}</ul>}
-        </section>
+          {topics.length > 0 && <p className="pc-topics" dir="auto">{topics.join('  ·  ')}</p>}
+        </div>
       )}
 
-      <div className="past-grid">
-        <section className="past-tile tutor">
-          <b><FileText size={16} aria-hidden /> {s.notesFromTutor}</b>
-          {note && <p dir="auto">{note}</p>}
-          {fileList(fromTutor)}
-          {!note && fromTutor.length === 0 && <small className="muted">{s.noneYet}</small>}
-        </section>
-        <section className="past-tile lecture">
-          <b><BookOpen size={16} aria-hidden /> {s.lectureNotes}</b>
-          {fileList(lectures)}
-          {lectures.length === 0 && <small className="muted">{s.noneYet}</small>}
-        </section>
-        <section className={`past-tile video${hasRecording ? '' : ' empty'}`}>
-          <b><Video size={16} aria-hidden /> {s.recording}</b>
-          {hasRecording ? (
-            <div className="video-card">
-              <div className="video-poster" aria-hidden><PlayCircle size={46} /></div>
-              {x.recording_drive_id ? <WatchRecording sessionId={x.id} label={s.watch} /> : (x.replacement_links ?? 0) > 0 ? <RecordingParts sessionId={x.id} label={s.watch} part={s.part} /> : <a className="ink-btn solid" href={x.recording_url!} target="_blank" rel="noreferrer"><PlayCircle size={15} /> {s.watch}</a>}
-              {x.recording_url && x.recording_ready_at && <small className="muted">{s.recordingUntil} {fmtDate(new Date(Date.parse(x.recording_ready_at) + 48 * 3600e3).toISOString())}</small>}
-            </div>
-          ) : <small className="muted">{s.noneYet}</small>}
-        </section>
+      <div className="pc-body">
+        <div className={`pc-video${hasRecording ? '' : ' none'}`}>
+          <div className="pc-poster" aria-hidden>{hasRecording ? <PlayCircle size={56} strokeWidth={1.25} /> : <Video size={34} strokeWidth={1.25} />}</div>
+          <div className="pc-video-bar">
+            <span className="pc-label"><Video size={14} aria-hidden /> {s.recording}</span>
+            {hasRecording ? (
+              <>
+                {x.recording_drive_id ? <WatchRecording sessionId={x.id} label={s.watch} /> : (x.replacement_links ?? 0) > 0 ? <RecordingParts sessionId={x.id} label={s.watch} part={s.part} /> : <a className="ink-btn solid" href={x.recording_url!} target="_blank" rel="noreferrer"><PlayCircle size={15} /> {s.watch}</a>}
+                {x.recording_url && x.recording_ready_at && <small className="muted">{s.recordingUntil} {fmtDate(new Date(Date.parse(x.recording_ready_at) + 48 * 3600e3).toISOString())}</small>}
+              </>
+            ) : <small className="muted">{s.noneYet}</small>}
+          </div>
+        </div>
+
+        <div className="pc-files">
+          <section>
+            <h4><FileText size={14} aria-hidden /> {s.notesFromTutor}</h4>
+            {note && <p dir="auto">{note}</p>}
+            {fileList(fromTutor)}
+            {!note && fromTutor.length === 0 && <small className="muted">{s.noneYet}</small>}
+          </section>
+          <section>
+            <h4><BookOpen size={14} aria-hidden /> {s.lectureNotes}</h4>
+            {fileList(lectures)}
+            {lectures.length === 0 && <small className="muted">{s.noneYet}</small>}
+          </section>
+        </div>
       </div>
 
-      {x.tutor_id && <Link href="/dashboard/ask" className="ask-tutor-cta"><MessageCircleQuestion size={20} aria-hidden /><span><b>{s.ask}</b><small>{s.askHint}</small></span></Link>}
+      {x.tutor_id && <Link href="/dashboard/ask" className="pc-ask"><MessageCircleQuestion size={20} aria-hidden /><span><b>{s.ask}</b><small>{s.askHint}</small></span><ArrowRight size={18} className="flip" aria-hidden /></Link>}
     </article>
   )
 }

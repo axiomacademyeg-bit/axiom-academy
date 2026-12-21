@@ -807,3 +807,26 @@
 .rm-head svg { transition: transform .15s; }
 .rm-head svg.up { transform: rotate(180deg); }
 .rm-detail { margin: 8px 0 0; padding: 10px 12px; list-style: none; background: var(--bg, #1C1C1C); border-radius: 3px; display: grid; gap: 6px; font-size: var(--fs-sm); }
+
+/* ── Team: people grouped by role, forms tucked away ── */
+.tm-group + .tm-group { margin-block-start: 8px; }
+.tm-group-head { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 18px 18px 10px; font: 500 12px/1 'Chakra Petch', monospace; letter-spacing: .14em; text-transform: uppercase; color: #C6F432; }
+.tm-group-head b { color: #8A8A85; font-weight: 500; }
+.tm-list { list-style: none; margin: 0; padding: 0; }
+.tm { display: grid; grid-template-columns: auto minmax(160px, 1.1fr) minmax(220px, 1.4fr) auto auto; gap: 14px 20px; align-items: center; padding: 14px 18px; border-block-start: 1px solid var(--line-2); }
+.tm-id { display: grid; gap: 2px; min-width: 0; }
+.tm-id b, .tm-id small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-contact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.tm-actions { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.tm-actions .icon { width: 36px; height: 36px; }
+.tm .role-select { min-width: 96px; }
+.tm-fold { border: 1px solid var(--line); border-radius: 4px; margin-block-end: 14px; background: #232322; }
+.tm-fold > summary { cursor: pointer; padding: 14px 18px; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 10px; }
+.tm-fold > summary::after { content: '+'; margin-inline-start: auto; color: #C6F432; font: 600 20px/1 'Chakra Petch', monospace; }
+.tm-fold[open] > summary::after { content: '–'; }
+.tm-fold > :not(summary) { margin-inline: 18px; margin-block-end: 18px; }
+@media (max-width: 980px) {
+  .tm { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .tm-contact { grid-column: 2 / -1; grid-row: 2; }
+  .tm-actions { grid-column: 1 / -1; grid-row: 3; }
+}

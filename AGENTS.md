@@ -1,5 +1,5 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-20_
+_Last updated: 2026-12-21_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
 
@@ -310,3 +310,9 @@ Phases 1 to 3 (copy, website, Egypt backend) are live. Phase 4 (native apps) has
 - **Roadmap** (`admin/Roadmap.tsx`) on top of every open booking: Request → Tutor chosen → Time discussion (who proposed/accepted, expandable) → Time agreed → Payment (+state, amount) → Confirmed → Session day, with the next step highlighted. Reads `session_coordination_events` (admin RLS). The drawer is wider (760 px).
 - Completed bookings get a Recording button (`WatchRecording`, admin allowed by the media worker). "Enable Test Simulator" now sits in its own collapsed "Test tools (for development only)" fold with an explanation.
 - `suggestTutors` (ai.ts) now sees each tutor's major/university and the owner-approved tutor memory and is told to pick only with real evidence (empty list if nobody clearly matches); the booking reader is told never to invent topics.
+
+### 2026-12-21 — Student dashboard redesign + Team page
+- Student Home (`student/Home.tsx`, `sh-*` classes in `planner.css`): one big next-session block (huge time, subject, join), a study log (recent finished sessions with AI recap line + recording), quiet figures, no KPI tiles.
+- Finished session card (`PastSessionCard`, `pc-*`): date + subject header, plain recap, big recording poster beside two file lists (tutor notes, lecture notes), full-width lime "Ask your tutor". No boxed tiles.
+- Admin Team (`admin/Team.tsx`, `tm-*` in `crm.css`): members first, grouped Admin / Tutor, each row = person | contact | actions | role; add-tutor and invite forms are collapsible.
+- Still to do from the owner's list: Students page redesign, Student support page (empty), tutor pay rate/ledger in Payments.
