@@ -13,6 +13,7 @@ import { env, GRAPH, digits, waPost, waDownload, MIME_EXT, notifyAdmin, claudeEr
 import { sendSessionUpdate } from './session-messaging.ts'
 import { downloadVoice, transcribeVoice } from './voice.ts'
 import { alertFolderOnce, receiveBrief, saveIntake } from './intake.ts'
+import { mySessionsOr } from './group-pay.ts'
 import { bookingIntent, bookingMessages, finishChatAssignment, formSentRecently, submitChatAssignment } from './chat-assignment.ts'
 import { applyStudentAction, awaitingProof, isDecline, plainQuoteAnswer, receivePaymentProof, replyPricesOk, studentAudience, workerPrompt } from './worker.ts'
 
@@ -207,9 +208,10 @@ async function identify(db: SupabaseClient, number: string, profileName: string 
 export async function studentContext(db: SupabaseClient, id: string) {
   const now = new Date().toISOString()
   const week = new Date(Date.now() - 7 * 864e5).toISOString()
+  const mine = await mySessionsOr(db, id)
   const [{ data: upcoming }, { data: recent }, { data: tasks }, { data: asked }] = await Promise.all([
-    db.from('sessions').select('ref, subject_id, tutor_id, starts_at, duration, status, schedule_state, zoom_link').eq('student_id', id).gte('starts_at', now).in('status', ['requested', 'scheduled']).order('starts_at').limit(5),
-    db.from('sessions').select('id, ref, subject_id, tutor_id, starts_at, notes, notes_drive_id, recording_url, recording_ready_at').eq('student_id', id).lt('starts_at', now).gte('starts_at', week).in('status', ['scheduled', 'completed']).order('starts_at', { ascending: false }).limit(4),
+    db.from('sessions').select('ref, subject_id, tutor_id, starts_at, duration, status, schedule_state, zoom_link').or(mine).gte('starts_at', now).in('status', ['requested', 'scheduled']).order('starts_at').limit(5),
+    db.from('sessions').select('id, ref, subject_id, tutor_id, starts_at, notes, notes_drive_id, recording_url, recording_ready_at').or(mine).lt('starts_at', now).gte('starts_at', week).in('status', ['scheduled', 'completed']).order('starts_at', { ascending: false }).limit(4),
     db.from('assignments').select('ref, title, status, due_at').eq('student_id', id).in('status', ['requested', 'assigned', 'in_progress', 'delivered']).order('created_at', { ascending: false }).limit(5),
     db.from('session_relays').select('question, answer, answered_at, created_at, session_id').eq('student_id', id).gte('created_at', week).order('created_at', { ascending: false }).limit(5),
   ])
@@ -235,7 +237,7 @@ export async function studentContext(db: SupabaseClient, id: string) {
 export async function askTutor(db: SupabaseClient, studentId: string, code: string | null, question: string) {
   if (moneyTalk(question)) return false                                  // price questions are for the admin, never the tutor
   const ref = Number(code?.match(/\d+/)?.[0])
-  let q = db.from('sessions').select('id, ref, tutor_id, subject_id').eq('student_id', studentId).not('tutor_id', 'is', null).in('status', ['scheduled', 'completed'])
+  let q = db.from('sessions').select('id, ref, tutor_id, subject_id').or(await mySessionsOr(db, studentId)).not('tutor_id', 'is', null).in('status', ['scheduled', 'completed'])
   q = ref ? q.eq('ref', ref) : q.lte('starts_at', new Date(Date.now() + 864e5).toISOString()).gte('starts_at', new Date(Date.now() - 14 * 864e5).toISOString()).order('starts_at', { ascending: false })
   const { data: s } = await q.limit(1).maybeSingle()
   if (!s?.tutor_id) return false

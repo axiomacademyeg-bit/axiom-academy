@@ -1,7 +1,8 @@
 // Group sessions: the friends who joined (not the organizer, who gets the normal flow) receive the same session messages.
 // Everything here is best effort: a failure for one friend never blocks the organizer or the session.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
-import { waNumber } from './relay.ts'
+import { notifyAdmin, waNumber } from './relay.ts'
+import { reminderDue } from './group-pay.ts'
 import { sendSessionUpdate } from './session-messaging.ts'
 import { pushUser } from './push.ts'
 import { zoomButton } from './zoom-links.ts'
@@ -72,6 +73,39 @@ export async function notifyGroupNotes(db: SupabaseClient, s: { id: string; stud
       const r = await sendSessionUpdate(db, to, 'student', `📝 ملاحظات المدرّس عن حصة ${title}:\n\n${body}\n\nموجودة كمان في حسابك: https://axiomacademyeg.com/dashboard/sessions`, [{ name: 'session_notes_ready', params: [title, body] }])
       if (r.id) sent++
     } catch (e) { console.error('[group] notes notice', e) }
+  }
+  return sent
+}
+
+/** Each minute: a friend who has not paid gets one nudge after 6h and one last call under 12h before the class; the admin hears about the last call. */
+export async function checkGroupPayments(db: SupabaseClient, now = Date.now()) {
+  const { data: rows } = await db.from('session_participants').select('session_id, student_id, pay_amount, pay_price_at, pay_reminder_at, pay_overdue_alerted_at')
+    .eq('pay_state', 'awaiting').not('pay_price_at', 'is', null).limit(100)
+  let sent = 0
+  for (const r of rows ?? []) {
+    try {
+      const { data: s } = await db.from('sessions').select('id, ref, student_id, subject_id, starts_at, status, is_test').eq('id', r.session_id).maybeSingle()
+      if (!s || s.is_test || !['requested', 'scheduled'].includes(String(s.status)) || s.student_id === r.student_id) continue
+      const due = reminderDue(now, { priceAt: r.pay_price_at, remindedAt: r.pay_reminder_at, alertedAt: r.pay_overdue_alerted_at }, s.starts_at)
+      if (!due) continue
+      const stamp = due === 'first' ? { pay_reminder_at: new Date(now).toISOString() } : { pay_overdue_alerted_at: new Date(now).toISOString() }
+      const { data: claimed } = await db.from('session_participants').update(stamp).eq('session_id', r.session_id).eq('student_id', r.student_id).eq('pay_state', 'awaiting')
+        .is(due === 'first' ? 'pay_reminder_at' : 'pay_overdue_alerted_at', null).select('student_id')
+      if (!claimed?.length) continue
+      const [{ data: p }, { data: subject }] = await Promise.all([
+        db.from('profiles').select('full_name, phone').eq('id', r.student_id).maybeSingle(),
+        s.subject_id ? db.from('subjects').select('title').eq('id', s.subject_id).maybeSingle() : Promise.resolve({ data: null }),
+      ])
+      const title = subject?.title ?? 'Group class'
+      const text = due === 'first'
+        ? `⏰ تذكير: مكانك في حصة الجروب (${title}) لسه ما اتدفعش. حوّل ${r.pay_amount} EGP وارفع الإيصال من «جلساتي».`
+        : `⚠️ آخر تذكير: حصة الجروب (${title}) هتبدأ بعد أقل من 12 ساعة ومكانك لسه ما اتدفعش. ارفع الإيصال من «جلساتي» أو كلمنا.`
+      await pushUser(db, r.student_id, { url: '/dashboard/sessions', en: { title: `⏰ ${title}`, body: `Your seat (${r.pay_amount} EGP) is not paid yet. Upload your receipt.` }, ar: { title: `⏰ ${title}`, body: `مكانك (${r.pay_amount} EGP) لسه ما اتدفعش. ارفع الإيصال.` } }).catch(() => 0)
+      const to = waNumber(p?.phone)
+      if (to) await sendSessionUpdate(db, to, 'student', text, []).catch(() => ({ id: null }))
+      if (due === 'last') await notifyAdmin(db, `⏳ Group class ${title}: ${String(p?.full_name ?? 'a friend').split(' ')[0]} still has not paid (${r.pay_amount} EGP) and the class is under 12 hours away. Chase them or release the seat.\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`).catch(() => {})
+      sent++
+    } catch (e) { console.error('[group] payment reminder', e) }
   }
   return sent
 }

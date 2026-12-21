@@ -28,6 +28,14 @@ begin
  update sessions set is_group=true, group_size=4 where id='00000000-0000-0000-0000-0000000000aa';
  if (select invite_code from sessions where id='00000000-0000-0000-0000-0000000000aa') is null then raise exception 'no code after conversion'; end if;
  if (select count(*) from session_participants where session_id='00000000-0000-0000-0000-0000000000aa')<>1 then raise exception 'organizer not seated after conversion'; end if;
+ -- a friend's confirmed seat payment lands in payments once, under the friend's own account
+ update session_participants set pay_state='awaiting', pay_amount=150 where session_id=sid and student_id=a and false;
+ delete from session_participants where session_id=sid and student_id=b;
+ insert into session_participants(session_id,student_id,pay_state,pay_amount) values(sid,b,'proof_submitted',150);
+ update session_participants set pay_state='paid', paid_at=now() where session_id=sid and student_id=b;
+ update session_participants set pay_state='paid' where session_id=sid and student_id=b;
+ if (select count(*) from payments where student_id=b and amount=150 and status='paid' and package like 'S-%')<>1 then raise exception 'friend payment not recorded exactly once'; end if;
+ if (select count(*) from payments where student_id=a and amount=150)<>0 then raise exception 'organizer must not get a friend payment'; end if;
  -- invalid sizes are rejected
  begin insert into sessions(student_id,starts_at,duration,status,is_group,group_size) values(a,now()+interval '9 days',60,'requested',true,9); raise exception 'size 9 accepted';
  exception when check_violation then null; end;

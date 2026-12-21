@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
   const { data: me } = await db.from('profiles').select('role, full_name').eq('id', user.id).maybeSingle()
 
   // ───────── Admin actions ─────────
-  if (['set_price', 'receipt_url', 'verify', 'reject', 'prices_get', 'prices_save'].includes(action)) {
+  if (['set_price', 'receipt_url', 'verify', 'reject', 'remove', 'prices_get', 'prices_save'].includes(action)) {
     if (me?.role !== 'admin') return json({ error: 'forbidden' }, 403)
     if (action === 'prices_get') return json({ ok: true, prices: await loadPrices(db) })
     if (action === 'prices_save') {
@@ -101,6 +101,16 @@ Deno.serve(async (req) => {
       if (!done?.length) return json({ error: 'bad_state' }, 409)
       await pushUser(db, stu, { url: '/dashboard/sessions', en: { title: 'Payment confirmed', body: 'Your seat in the group class is paid.' }, ar: { title: 'تم تأكيد الدفع', body: 'مكانك في حصة الجروب اتدفع.' } }).catch(() => 0)
       return json({ ok: true, state: 'paid' })
+    }
+    if (action === 'remove') {
+      // Release an unpaid seat. A paid seat needs a refund first, which is done by hand, so it is refused here.
+      if (['paid', 'proof_submitted'].includes(state)) return json({ error: 'paid_or_pending', state }, 409)
+      const { error } = await db.from('session_participants').delete().eq('session_id', sid).eq('student_id', stu).eq('pay_state', state)
+      if (error) return json({ error: 'save_failed' }, 500)
+      const { count } = await db.from('session_participants').select('student_id', { count: 'exact', head: true }).eq('session_id', sid)
+      await db.from('sessions').update({ student_count: Math.max(1, count ?? 1) }).eq('id', sid)
+      await pushUser(db, stu, { url: '/dashboard/sessions', en: { title: 'Seat released', body: 'Your seat in the group class was released. Contact us if this is a mistake.' }, ar: { title: 'تم إلغاء مكانك', body: 'مكانك في حصة الجروب اتلغى. كلمنا لو ده بالغلط.' } }).catch(() => 0)
+      return json({ ok: true })
     }
     // reject
     if (!canMove(state, 'rejected')) return json({ error: 'bad_state', state }, 409)

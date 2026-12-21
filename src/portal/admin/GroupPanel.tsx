@@ -17,7 +17,7 @@ const TX = {
     sizeWarn: 'Seats cannot go below the students already in.',
     st: { none: 'No price yet', awaiting: 'Waiting for payment', proof_submitted: 'Receipt to check', paid: 'Paid', rejected: 'Receipt rejected', waived: 'No charge' },
     sendPrice: 'Send price', amountLbl: 'Amount (EGP)', viewReceipt: 'View receipt', confirmPay: 'Confirm payment', rejectPay: 'Reject', rejectWhy: 'Why is the receipt rejected? (the friend will see this)',
-    unpaid: '{names}: seat not paid yet.', allPaid: 'All friends have paid.', actionFail: 'That did not work. Reload and try again.',
+    release: 'Release seat', releaseAsk: 'Release this friend\'s seat? They lose their place in the class.', unpaid: '{names}: seat not paid yet.', allPaid: 'All friends have paid.', actionFail: 'That did not work. Reload and try again.',
   },
   ar: {
     title: 'حصة جروب', make: 'حوّلها لحصة جروب', seatsLabel: 'عدد الأماكن (مع صاحب الحجز)', save: 'حفظ', copy: 'نسخ الرابط', copied: 'تم النسخ',
@@ -32,7 +32,7 @@ const TX = {
     sizeWarn: 'عدد الأماكن ما ينفعش يبقى أقل من الطلبة اللي دخلوا.',
     st: { none: 'مفيش سعر لسه', awaiting: 'مستني الدفع', proof_submitted: 'إيصال للمراجعة', paid: 'مدفوع', rejected: 'الإيصال مرفوض', waived: 'بدون رسوم' },
     sendPrice: 'ابعت السعر', amountLbl: 'المبلغ (EGP)', viewReceipt: 'شوف الإيصال', confirmPay: 'أكّد الدفع', rejectPay: 'ارفض', rejectWhy: 'سبب رفض الإيصال؟ (الطالب هيشوفه)',
-    unpaid: '{names}: لسه ما دفعوش مكانهم.', allPaid: 'كل الأصحاب دفعوا.', actionFail: 'ما نفعش. حدّث الصفحة وجرّب تاني.',
+    release: 'إلغاء المكان', releaseAsk: 'تلغي مكان الصاحب ده؟ هيفقد مكانه في الحصة.', unpaid: '{names}: لسه ما دفعوش مكانهم.', allPaid: 'كل الأصحاب دفعوا.', actionFail: 'ما نفعش. حدّث الصفحة وجرّب تاني.',
   },
 }
 
@@ -148,6 +148,7 @@ export default function GroupPanel({ session }: { session: Session }) {
                     </>
                   )}
                   {['proof_submitted', 'rejected', 'paid'].includes(p.pay_state) && p.pay_state !== 'paid' && <button type="button" className="btn sm" disabled={busy} onClick={() => viewReceipt(p.id)}>{t.viewReceipt}</button>}
+                  {['none', 'awaiting', 'rejected'].includes(p.pay_state) && <button type="button" className="btn sm" disabled={busy} onClick={() => { if (window.confirm(t.releaseAsk)) void act({ action: 'remove', student_id: p.id }) }}>{t.release}</button>}
                   {p.pay_state === 'proof_submitted' && (
                     <>
                       <button type="button" className="btn sm primary" disabled={busy} onClick={() => act({ action: 'verify', student_id: p.id })}>{t.confirmPay}</button>

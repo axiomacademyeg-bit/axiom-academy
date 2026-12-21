@@ -14,7 +14,7 @@ import { snapshot, snapshotText } from '../_shared/agent.ts'
 import { academySetup } from '../_shared/academy.ts'
 import { sendSessionUpdate } from '../_shared/session-messaging.ts'
 import { vetTutorFiles } from '../_shared/session-notebook.ts'
-import { notifyGroupNotes } from '../_shared/group-notices.ts'
+import { notifyGroupNotes, checkGroupPayments } from '../_shared/group-notices.ts'
 import { ensureSessionTemplates } from '../_shared/session-templates.ts'
 import { alertNewRequests } from '../_shared/session-intake.ts'
 import { zoomPlanCheck } from '../_shared/zoom-links.ts'
@@ -49,6 +49,7 @@ Deno.serve(async (req) => {
   await coordinationMaintenance(db)
   try { await checkTutorOfferSla(db) } catch (e) { console.error('[reminders] offer sla', e) }
   try { await checkSessionPayments(db) } catch (e) { console.error('[reminders] payments', e) }
+  try { await checkGroupPayments(db) } catch (e) { console.error('[reminders] group payments', e) }
   try { await checkTrialSessions(db) } catch (e) { console.error('[reminders] trials', e) }
   try { await notifyReadyRecordings(db) } catch (e) { console.error('[reminders] recording notify', e) }
   try { await checkRecordingTransfers(db) } catch (e) { console.error('[reminders] recording transfers', e) }
