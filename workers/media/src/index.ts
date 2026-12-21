@@ -13,7 +13,6 @@ type Any = any
 
 const CHUNK = 64 * 1024 * 1024 // multiple of 256 KiB (Drive resumable rule)
 const TOKEN_TTL = 10 * 60      // seconds; the player renews it while watching
-const courseTokenRequests = new Map<string, { count: number; reset: number }>()
 const BUDGET_MS = 10 * 60_000  // per cron run
 
 // ── Supabase (service role, REST) ─────────────────────────────
@@ -229,10 +228,6 @@ async function issueCourseToken(req: Request, env: Env) {
   const { lecture_id } = (await req.json().catch(() => ({}))) as Any
   if (!/^[0-9a-f-]{36}$/.test(String(lecture_id))) return Response.json({ error: 'bad_lecture' }, { status: 400, headers: cors(env) })
   const now = Date.now()
-  const key = `${user.id}:${lecture_id}`
-  const rate = courseTokenRequests.get(key)
-  if (rate && rate.reset > now && rate.count >= 30) return Response.json({ error: 'rate_limited' }, { status: 429, headers: cors(env) })
-  courseTokenRequests.set(key, rate && rate.reset > now ? { ...rate, count: rate.count + 1 } : { count: 1, reset: now + 60_000 })
   const db = sb(env)
   const [[lecture], [profile]] = await Promise.all([
     db.get(`lectures?select=id,course_id,is_preview,type,video_key&id=eq.${lecture_id}`),
@@ -244,6 +239,13 @@ async function issueCourseToken(req: Request, env: Env) {
   const staff = profile?.role === 'admin' || course.instructor_id === user.id
   const enrolled = staff ? true : (await db.get(`enrollments?select=id&student_id=eq.${user.id}&course_id=eq.${course.id}&limit=1`)).length > 0
   if (!staff && !(course.status === 'published' && (lecture.is_preview || enrolled))) return Response.json({ error: 'not_found' }, { status: 404, headers: cors(env) })
+  // Fail closed if Supabase cannot enforce the shared 30/minute quota.
+  const claim = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/claim_course_token`, {
+    method: 'POST', headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_user: user.id, p_lecture: lecture_id }),
+  }).catch(() => null)
+  if (!claim?.ok) return Response.json({ error: 'rate_check_unavailable' }, { status: 503, headers: cors(env) })
+  if (await claim.json() !== true) return Response.json({ error: 'rate_limited' }, { status: 429, headers: cors(env) })
   const exp = Math.floor(now / 1000) + TOKEN_TTL
   const payload = `${lecture.id}.${user.id}.${exp}`
   const sig = await hmac(env, `course:${payload}`)

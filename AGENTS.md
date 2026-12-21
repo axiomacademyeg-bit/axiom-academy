@@ -1,5 +1,5 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-21 (Courses order expiry repair)_
+_Last updated: 2026-12-21 (Courses durable token quota)_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
 
@@ -8,6 +8,7 @@ Single source of truth for this repo. Keep it updated in the same commit as any 
 - Migration 105 removes `authenticated` table-level insert/update on `courses`. Tutors can create drafts and edit content plus a suggested EGP price, but cannot write publishing state, metrics, instructor share, or timestamps. Admin `course-admin` uses service role and retains full edits. SQL proof: `course_column_grants_test.sql`.
 - `course-upload` now saves MP4 files inside Google Drive `Axiom Academy/Courses/<course id>` and verifies that parent at finish. It never creates a separate course folder at Drive root. Folder logic has a mocked Drive test.
 - Migration 106 releases reserved coupon capacity when an open order is rejected/cancelled and after a paid order is refunded. `cancel_course_order` is a student-scoped, service-only action in `course-checkout`; `expire_course_orders` rejects pending orders older than 48 hours during the existing Cairo morning job. Awaiting-receipt orders need manual review and do not auto-expire. SQL test: `course_order_expiry_test.sql`.
+- Migration 107 adds `course_token_limits` and atomic `claim_course_token` (30 tokens per user/lecture per UTC minute, shared by all Worker isolates). The Worker fails closed with 503 if the quota check is unavailable. The existing Cairo morning job removes quota rows older than one day. SQL test: `course_token_limit_test.sql`.
 
 - Migration 099 adds the initial Courses tables, private course receipt/PDF buckets, public cover bucket, RLS, and a paid-order trigger that creates one enrollment and one `payments` ledger row. `src/lib/database.types.ts` maps every new table. SQL coverage: `bash scripts/ops/test-sql.sh courses_core`.
 - This is the schema slice only. The checkout, receipt, admin, playback, site, and studio flows remain pending. Do not expose checkout until server-side coupon and amount validation is in place.
