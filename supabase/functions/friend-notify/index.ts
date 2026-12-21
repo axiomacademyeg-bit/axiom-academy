@@ -10,7 +10,7 @@ Deno.serve(async (req) => {
   if (!['request', 'accepted'].includes(body.kind ?? '') || !body.other_student_id) return json({ error: 'bad_request' }, 400)
   const db = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')
   const { data: friendship } = await db.from('student_friendships').select('requester_id,addressee_id,status').or(`and(requester_id.eq.${me.id},addressee_id.eq.${body.other_student_id}),and(requester_id.eq.${body.other_student_id},addressee_id.eq.${me.id})`).maybeSingle()
-  if (!friendship || (body.kind === 'request' && friendship.status !== 'pending') || (body.kind === 'accepted' && friendship.status !== 'accepted')) return json({ error: 'not_found' }, 404)
+  if (!friendship || (body.kind === 'request' && (friendship.status !== 'pending' || friendship.requester_id !== me.id)) || (body.kind === 'accepted' && (friendship.status !== 'accepted' || friendship.addressee_id !== me.id))) return json({ error: 'not_found' }, 404)
   const recipient = friendship.requester_id === me.id ? friendship.addressee_id : friendship.requester_id
   const { data: profile } = await db.from('profiles').select('full_name').eq('id', me.id).maybeSingle()
   const first = String(profile?.full_name ?? 'A student').trim().split(/\s+/)[0]
