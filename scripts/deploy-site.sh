@@ -27,7 +27,14 @@ cat > "$OUT/_redirects" <<'R'
 /subjects/* / 301
 R
 cp dist/index.html "$OUT/404.html"
-# Recorded courses are parked: their pages and sitemap entries are only built when COURSES_ENABLED=1.
-[ "${COURSES_ENABLED:-0}" = "1" ] && node scripts/course-sitemap.mjs "$OUT/sitemap.xml" "$OUT/portal.html" || true
+# Recorded courses are parked: their pages and sitemap entries are only built when COURSES_ENABLED=1; otherwise a plain sitemap (home, privacy, terms) is written.
+if [ "${COURSES_ENABLED:-0}" = "1" ]; then
+  node scripts/course-sitemap.mjs "$OUT/sitemap.xml" "$OUT/portal.html"
+else
+  D=$(date +%F)
+  { echo '<?xml version="1.0" encoding="UTF-8"?>'; echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+    for u in "" privacy terms.html; do echo "<url><loc>https://axiomacademyeg.com/$u</loc><lastmod>$D</lastmod></url>"; done
+    echo '</urlset>'; } > "$OUT/sitemap.xml"
+fi
 set -a; . "$HOME/.config/axiom/cloudflare.env"; set +a
 npx wrangler pages deploy "$OUT" --project-name axiom-academy --branch main --commit-dirty=true
