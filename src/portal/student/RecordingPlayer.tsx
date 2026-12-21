@@ -34,8 +34,8 @@ function Player({ sessionId, onClose }: { sessionId: string; onClose: () => void
   const [part, setPart] = useState<number | null>(null)
   const [err, setErr] = useState(false)
   const expRef = useRef(0)
-  const { profile, user } = useAuth()
-  const tag = `${profile?.full_name ?? user?.email ?? ''} · ${(profile?.phone ?? '').slice(-4)}`.trim()
+  const { profile } = useAuth()
+  const tag = `${profile?.full_name ?? profile?.email ?? ''} · ${(profile?.phone ?? '').slice(-4)}`.trim()
 
   const fetchUrl = useCallback(async (wantedPart: number | null = part) => {
     const { data: { session } } = await supabase.auth.getSession()
