@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CalendarDays, Globe, Home as HomeIcon, LogOut, MessageSquare, RefreshCw, User, Users } from 'lucide-react'
+import { BookOpen, CalendarDays, Globe, Home as HomeIcon, LogOut, MessageSquare, RefreshCw, User, Users } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import { Link, navigate, usePath } from '../../lib/router'
 import Guard from '../Guard'
@@ -12,6 +12,7 @@ import Schedule from './Schedule'
 import SessionPage from './SessionPage'
 import Students from './Students'
 import Profile from './Profile'
+import CourseStudio from './CourseStudio'
 import '../admin/crm.css'
 import '../student/student.css'
 import '../student/planner.css'
@@ -19,10 +20,11 @@ import '../axiom.css'
 import '../student/axiom-student.css'
 import './tutor.css'
 
-type Route = 'home' | 'schedule' | 'session' | 'students' | 'questions' | 'profile'
+type Route = 'home' | 'schedule' | 'session' | 'students' | 'questions' | 'profile' | 'courses'
 
 function parseRoute(path: string): { route: Route; id: string | null } {
   if (path === '/tutor/schedule') return { route: 'schedule', id: null }
+  if (path === '/tutor/courses') return { route: 'courses', id: null }
   const sm = path.match(/^\/tutor\/sessions\/([0-9a-f-]{36})$/i)
   if (sm) return { route: 'session', id: sm[1] }
   const stm = path.match(/^\/tutor\/students\/([0-9a-f-]{36})$/i)
@@ -86,13 +88,14 @@ function Dashboard({ path }: { path: string }) {
   const needsCount = (items ?? []).filter((x) => x.state === 'respond' || x.state === 'suggest').length
   const waiting = needsCount + unread
   useEffect(() => {
-    const pageTitle = route === 'home' ? s.homeTitle : route === 'schedule' || route === 'session' ? s.title : route === 'students' ? s.studentsTitle : route === 'questions' ? s.questions : s.profileTitle
+    const pageTitle = route === 'home' ? s.homeTitle : route === 'schedule' || route === 'session' ? s.title : route === 'courses' ? s.nav.courses : route === 'students' ? s.studentsTitle : route === 'questions' ? s.questions : s.profileTitle
     document.title = `${waiting ? `(${waiting}) ` : ''}${pageTitle}`
   }, [waiting, route, s])
 
-  const navItems: { key: 'home' | 'schedule' | 'students' | 'questions' | 'profile'; href: string; icon: typeof HomeIcon; badge?: number }[] = [
+  const navItems: { key: 'home' | 'schedule' | 'courses' | 'students' | 'questions' | 'profile'; href: string; icon: typeof HomeIcon; badge?: number }[] = [
     { key: 'home', href: '/tutor', icon: HomeIcon },
     { key: 'schedule', href: '/tutor/schedule', icon: CalendarDays, badge: needsCount || undefined },
+    { key: 'courses', href: '/tutor/courses', icon: BookOpen },
     { key: 'students', href: '/tutor/students', icon: Users },
     { key: 'questions', href: '/tutor/questions', icon: MessageSquare, badge: unread || undefined },
     { key: 'profile', href: '/tutor/profile', icon: User },
@@ -140,7 +143,7 @@ function Dashboard({ path }: { path: string }) {
           {route !== 'questions' && route !== 'session' && (
             <div className="page-head">
               <div>
-                <h1>{route === 'home' ? s.homeTitle : route === 'schedule' ? s.title : route === 'students' ? s.studentsTitle : s.profileTitle}</h1>
+                <h1>{route === 'home' ? s.homeTitle : route === 'schedule' ? s.title : route === 'courses' ? s.nav.courses : route === 'students' ? s.studentsTitle : s.profileTitle}</h1>
                 <p>{new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })} · {s.yourTime}</p>
               </div>
               <button className="icon" onClick={() => void load()} aria-label={s.refresh} title={s.refresh}><RefreshCw size={17} /></button>
@@ -160,6 +163,7 @@ function Dashboard({ path }: { path: string }) {
 
           {route !== 'questions' && (
             route === 'profile' ? <Profile />
+              : route === 'courses' ? <CourseStudio />
               : route === 'students' ? <Students studentId={id} />
                 : items === null ? (!failed && <p className="tutor-empty">{s.loading}</p>)
                   : route === 'home' ? <Home items={items} unread={unread} />

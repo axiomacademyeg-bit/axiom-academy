@@ -16,7 +16,7 @@ const en = {
   agentSend: 'Send message', agentThinking: 'Working on it…', agentLoadError: 'Could not load the conversation.', agentSendError: 'Could not complete the request. Check the conversation before trying again.',
   agentExpired: 'This approval expired or was already used. Review the latest conversation.', agentConfirm: 'Confirm action', agentCancel: 'Cancel action', agentRetry: 'Reload conversation',
   agentYou: 'You', agentResult: 'Action result', agentOpen: 'Open AI assistant', agentClose: 'Close AI assistant',
-  overview: 'Overview', leads: 'Leads', students: 'Students', sessions: 'Sessions', payments: 'Payments', paymentSession: 'Tutoring session (optional; link only this booking’s payment)',
+  overview: 'Overview', leads: 'Leads', students: 'Students', sessions: 'Sessions', courses: 'Courses', payments: 'Payments', paymentSession: 'Tutoring session (optional; link only this booking’s payment)',
   followUps: 'Follow-ups', team: 'Team', search: 'Search…', all: 'All', signOut: 'Sign out', site: 'View website',
   // overview
   hello: 'Good to see you', today: 'Today',
@@ -193,7 +193,7 @@ const ar: typeof en = {
   agentSend: 'إرسال الرسالة', agentThinking: 'براجع طلبك…', agentLoadError: 'تعذّر تحميل المحادثة.', agentSendError: 'تعذّر إكمال الطلب. راجع المحادثة قبل المحاولة تاني.',
   agentExpired: 'التأكيد ده انتهى أو اتستخدم قبل كده. راجع آخر المحادثة.', agentConfirm: 'تأكيد التنفيذ', agentCancel: 'إلغاء الإجراء', agentRetry: 'تحديث المحادثة',
   agentYou: 'أنت', agentResult: 'نتيجة التنفيذ', agentOpen: 'فتح المساعد الذكي', agentClose: 'إغلاق المساعد الذكي',
-  overview: 'نظرة عامة', leads: 'العملاء المحتملون', students: 'الطلاب', sessions: 'الجلسات', payments: 'المدفوعات', paymentSession: 'الحصة (اختياري؛ اربط دفعة الحصة دي فقط)',
+  overview: 'نظرة عامة', leads: 'العملاء المحتملون', students: 'الطلاب', sessions: 'الجلسات', courses: 'الكورسات', payments: 'المدفوعات', paymentSession: 'الحصة (اختياري؛ اربط دفعة الحصة دي فقط)',
   followUps: 'المتابعات', team: 'الفريق', search: 'بحث…', all: 'الكل', signOut: 'تسجيل الخروج', site: 'عرض الموقع',
   hello: 'أهلاً بعودتك', today: 'اليوم',
   kLeads: 'عملاء جدد (30 يومًا)', kConv: 'نسبة التحويل للدفع', kSessions: 'جلسات هذا الأسبوع', kRevenue: 'إيرادات هذا الشهر', kStudents: 'الطلاب النشطون',
