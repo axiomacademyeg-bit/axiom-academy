@@ -166,9 +166,9 @@ export async function listFriendRequests(): Promise<FriendRequestRowData[]> {
   return Array.isArray(rows) ? rows : []
 }
 
-/** The organizer puts picked friends straight into the group class; returns how many were added. */
-export async function addFriendsToSession(sessionId: string, friendIds: string[]): Promise<number> {
+/** The organizer puts picked friends straight into the group class. */
+export async function addFriendsToSession(sessionId: string, friendIds: string[]): Promise<{ added: number; skipped: number }> {
   const { data, error } = await supabase.functions.invoke('group-join', { body: { action: 'add_friends', session_id: sessionId, friend_ids: friendIds } })
-  if (error || !data?.ok) return 0
-  return Array.isArray(data.added) ? data.added.length : 0
+  if (error || !data?.ok) return { added: 0, skipped: friendIds.length }
+  return { added: Array.isArray(data.added) ? data.added.length : 0, skipped: Array.isArray(data.skipped) ? data.skipped.length : 0 }
 }

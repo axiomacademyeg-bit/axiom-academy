@@ -58,6 +58,7 @@ export default function Book() {
   const [friendList, setFriendList] = useState<FriendRowData[] | null>(null)
   const [pickedFriends, setPickedFriends] = useState<string[]>([])
   const [invitedCount, setInvitedCount] = useState(0)
+  const [skippedCount, setSkippedCount] = useState(0)
   const [copied, setCopied] = useState(false)
   const [libraryFolder, setLibraryFolder] = useState<string | null>(null)
   const [librarySearch, setLibrarySearch] = useState('')
@@ -146,7 +147,7 @@ export default function Book() {
       return
     }
     setInviteCode(group ? session.invite_code ?? null : null)
-    if (group && pickedFriends.length) setInvitedCount(await addFriendsToSession(session.id, pickedFriends))
+    if (group && pickedFriends.length) { const r = await addFriendsToSession(session.id, pickedFriends); setInvitedCount(r.added); setSkippedCount(r.skipped) }
     if (reuse.length) await supabase.from('session_files').insert(reuse.map((file_id) => ({ session_id: session.id, file_id })))
     const failed = files.length ? await uploadAll(files, subjectId, session.id) : []
     if (!files.length) await reload()
@@ -156,7 +157,7 @@ export default function Book() {
     setStep('done')
   }
 
-  const reset = () => { setGroup(false); setPickedFriends([]); setInvitedCount(0); setInviteCode(null); setStep(1); setTime(''); setNote(''); setFiles([]); setReuse([]); setFailedUploads([]); setError(null) }
+  const reset = () => { setGroup(false); setPickedFriends([]); setInvitedCount(0); setSkippedCount(0); setInviteCode(null); setStep(1); setTime(''); setNote(''); setFiles([]); setReuse([]); setFailedUploads([]); setError(null) }
 
   if (step === 'done' && slot) {
     const ref = `AX-${slot.start.getTime().toString(36).slice(-5).toUpperCase()}`
@@ -203,6 +204,7 @@ export default function Book() {
               <div className="invite-box" style={{ padding: '16px 24px 24px' }}>
                 <p className="slip-kicker">{s.inviteTitle}</p>
                 {invitedCount > 0 && <p className="hint">{s.invitedFriends.replace('{n}', String(invitedCount))}</p>}
+                {skippedCount > 0 && <p className="hint red" role="alert">{s.friendsNotAdded.replace('{n}', String(skippedCount))}</p>}
                 <p className="hint">{s.inviteHint}</p>
                 <input readOnly dir="ltr" value={link} onFocus={(e) => e.currentTarget.select()} />
                 <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>

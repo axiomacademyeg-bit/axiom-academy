@@ -23,6 +23,12 @@ begin
  update sessions set starts_at=now()+interval '6 hours' where id=sid;
  delete from session_participants where session_id=sid and student_id=b;
  if join_group_session(code,b)->>'error'<>'closed' then raise exception 'closed expected'; end if;
+ -- the organizer may still add a friend inside the 12 hours, but never after the class started
+ if not (join_group_session(code,b,true)->>'ok')::bool then raise exception 'organizer add inside 12h refused'; end if;
+ delete from session_participants where session_id=sid and student_id=b;
+ update sessions set starts_at=now()-interval '5 minutes' where id=sid;
+ if join_group_session(code,b,true)->>'error'<>'closed' then raise exception 'organizer add after start allowed'; end if;
+ update sessions set starts_at=now()+interval '6 hours' where id=sid;
  -- turning a solo session into a group (admin path) makes the code and seats the organizer
  insert into sessions(id,student_id,starts_at,duration,status) values('00000000-0000-0000-0000-0000000000aa',a,now()+interval '7 days',60,'requested');
  update sessions set is_group=true, group_size=4 where id='00000000-0000-0000-0000-0000000000aa';

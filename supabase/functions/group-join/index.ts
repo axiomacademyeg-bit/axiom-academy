@@ -158,11 +158,12 @@ Deno.serve(async (req) => {
     const friends = new Set((rows ?? []).map((r) => (r.requester_id === user.id ? r.addressee_id : r.requester_id)))
     const price = priceFor(await loadPrices(db), g.group_size)
     const added: string[] = [], skipped: string[] = []
+    let reason = ''
     for (const id of ids) {
       if (!friends.has(id)) { skipped.push(id); continue }
-      const r = await db.rpc('join_group_session', { p_code: g.invite_code, p_student: id })
-      const res = (r.data ?? {}) as { ok?: boolean; already?: boolean; joined?: number; size?: number }
-      if (r.error || !res.ok) { skipped.push(id); continue }
+      const r = await db.rpc('join_group_session', { p_code: g.invite_code, p_student: id, p_by_organizer: true })
+      const res = (r.data ?? {}) as { ok?: boolean; error?: string; already?: boolean; joined?: number; size?: number }
+      if (r.error || !res.ok) { skipped.push(id); reason = res.error ?? 'failed'; continue }
       added.push(id)
       if (res.already) continue
       if (price) {
@@ -172,7 +173,7 @@ Deno.serve(async (req) => {
       await pushUser(db, id, { url: '/dashboard/sessions', en: { title: 'You were added to a group class', body: `${first(me.full_name) || 'A friend'} added you to ${label}. Open My sessions to follow it.` }, ar: { title: 'اتضفت لحصة جروب', body: `${first(me.full_name) || 'صاحبك'} ضافك لحصة ${label}. افتح «جلساتي» وتابعها.` } })
       await notifyAdmin(db, `👥 Group session: ${first(me.full_name)} added a friend to ${label} (${res.joined}/${res.size}).${price ? ` Asked to pay ${price} EGP.` : " No group price is set, so set this friend's price in the admin."}`).catch(() => {})
     }
-    return json({ ok: true, added, skipped })
+    return json({ ok: true, added, skipped, reason })
   }
 
   // ───────── Friend payment actions ─────────
