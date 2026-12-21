@@ -9,7 +9,7 @@ Single source of truth for this repo. Keep it updated in the same commit as any 
 - Not done yet: a Meta template with a DOCUMENT header to deliver outside the 24h window (owner submits at Meta). The return path after the session already exists (tutor uploads the filled file on the dashboard or replies on WhatsApp; it attaches to the session).
 - **Returned notebook check (2026-12-21):** the generated PDF carries a hidden tag (`axiom-notebook:<session id>` in its Keywords). When session-reminders `deliverNotes` sends the tutor's files to the student, `vetTutorFiles` (`_shared/session-notebook.ts`) downloads each PDF and checks it: same session = sent; another session's notebook, an unreadable notebook, or a notebook-named file with no tag and a changed name = NOT sent, and the admin gets a WhatsApp alert to check it in Drive and forward by hand. Other PDFs pass untouched. Limit: a wrong file still sits in the session's file list in the dashboard.
 
-Reminder "change time" button (2026-12-21): the student's press now also messages the tutor (session_live_update template outside the window), besides the admin alert. The session stays as booked until the admin confirms a change. A time edit in the student app on a still-requested booking sends nothing by itself (only the insert emails admins).
+Reminder "change time" button (2026-12-21): the student's press now also messages the tutor (session_live_update template outside the window), besides the admin alert. The session stays as booked until the admin confirms a change. A time edit in the student app on a still-requested booking now calls the `request-edited` function (admin alert, plus the tutor if one is attached).
 
 ## Group sessions (2026-12-21)
 

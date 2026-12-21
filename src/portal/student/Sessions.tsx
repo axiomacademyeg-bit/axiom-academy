@@ -270,6 +270,7 @@ function EditRequest({ session: x, onDone }: { session: Session; onDone: () => v
     }).eq('id', x.id)
     setBusy(false)
     if (error) return setErr(error.message.includes('in_past') ? s.errSoon : s.errGeneric)
+    void supabase.functions.invoke('request-edited', { body: { session_id: x.id } })   // tells the admin (and the tutor, if attached)
     onDone()
   }
 
