@@ -16,7 +16,7 @@ begin
 
  perform set_config('request.jwt.claims',json_build_object('sub',st,'role','authenticated')::text,true); set local role authenticated;
  if (select count(*) from courses where id=cid)<>1 then raise exception 'published course hidden'; end if;
- if (select count(*) from lectures where id=lec)<>0 then raise exception 'locked lecture visible'; end if;
+ if (select count(*) from lectures where id=lec)<>1 then raise exception 'published outline hidden'; end if;
  if has_column_privilege('authenticated','public.lectures','video_key','select') then raise exception 'raw video key exposed'; end if;
  if (select count(*) from coupons)<>0 then raise exception 'coupon exposed'; end if;
  denied:=false;begin update course_orders set status='paid' where id=oid; exception when others then denied:=true;end;
@@ -33,7 +33,7 @@ begin
  if (select count(*) from enrollments where student_id=st and course_id=cid)<>1 then raise exception 'own enrollment hidden';end if;
  reset role;
  perform set_config('request.jwt.claims',json_build_object('sub',other_st,'role','authenticated')::text,true); set local role authenticated;
- if (select count(*) from lectures where id=lec)<>0 then raise exception 'other student sees lecture';end if;
+ if (select count(*) from lectures where id=lec)<>1 then raise exception 'public outline hidden from other student';end if;
  if (select count(*) from course_orders where id=oid)<>0 then raise exception 'other student sees order';end if;
  reset role;
  perform set_config('request.jwt.claims',json_build_object('sub',tut,'role','authenticated')::text,true); set local role authenticated;
