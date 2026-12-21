@@ -26,6 +26,7 @@ export default function Payments() {
     <>
       <PageHeader title={s.payments} actions={<button className="btn primary" onClick={() => setEditing('new')}><Plus size={16} /> {s.record}</button>} />
       <PaymentSettingsCard />
+      <GroupPricesCard />
       <CoursePayablesCard />
       <section className="panel" style={{ padding: 16, marginBottom: 16 }}>
         <h2>{lang === 'ar' ? 'المستحقات' : 'Owed'}</h2>
@@ -115,6 +116,46 @@ function PaymentSettingsCard() {
         <button className="btn primary" disabled={saving}>
           {saving ? (lang === 'ar' ? 'جاري الحفظ…' : 'Saving…') : (lang === 'ar' ? 'حفظ' : 'Save')}
         </button>
+      </form>
+      {msg && <p role="status" className="hint" style={{ marginTop: 8 }}>{msg}</p>}
+    </section>
+  )
+}
+
+function GroupPricesCard() {
+  const { lang } = useS()
+  const [prices, setPrices] = useState<Record<string, string>>({ '2': '', '3': '', '4': '', '5': '' })
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    void supabase.functions.invoke<{ prices?: Record<string, number> }>('group-join', { body: { action: 'prices_get' } }).then(({ data }) => {
+      if (!alive || !data?.prices) return
+      setPrices({ '2': '', '3': '', '4': '', '5': '', ...Object.fromEntries(Object.entries(data.prices).map(([k, v]) => [k, String(v)])) })
+    })
+    return () => { alive = false }
+  }, [])
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    setSaving(true); setMsg('')
+    const { data, error } = await supabase.functions.invoke('group-join', { body: { action: 'prices_save', prices } })
+    setSaving(false)
+    setMsg(error || !data?.ok ? (lang === 'ar' ? 'تعذر الحفظ.' : 'Could not save prices.') : (lang === 'ar' ? 'تم حفظ أسعار الجروب.' : 'Group prices saved.'))
+  }
+
+  return (
+    <section className="panel" style={{ padding: 16, marginBottom: 16 }}>
+      <h2 style={{ fontSize: 'var(--fs-base)', marginBottom: 4 }}>{lang === 'ar' ? 'أسعار حصص الجروب (للفرد بالجنيه)' : 'Group class prices (EGP per student)'}</h2>
+      <p className="hint" style={{ marginBottom: 10 }}>{lang === 'ar' ? 'سيب الخانة فاضية لو السعر لسه ما اتحددش: الصاحب اللي ينضم مش هيتطلب منه دفع تلقائي، وهتحدد له سعره من الحصة.' : 'Leave a size empty until the price is decided: a friend who joins is not asked to pay automatically, and you set their price from the session.'}</p>
+      <form onSubmit={save} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
+        {['2', '3', '4', '5'].map((n) => (
+          <Field key={n} label={lang === 'ar' ? `${n} أصحاب` : `${n} students`}>
+            <input type="number" min={0} inputMode="numeric" dir="ltr" value={prices[n]} onChange={(e) => setPrices({ ...prices, [n]: e.target.value })} placeholder="—" />
+          </Field>
+        ))}
+        <button className="btn primary" disabled={saving}>{saving ? (lang === 'ar' ? 'جاري الحفظ…' : 'Saving…') : (lang === 'ar' ? 'حفظ' : 'Save')}</button>
       </form>
       {msg && <p role="status" className="hint" style={{ marginTop: 8 }}>{msg}</p>}
     </section>

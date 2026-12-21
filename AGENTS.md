@@ -1,5 +1,5 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-21 (Group sessions: invite link, seats, admin panel)_
+_Last updated: 2026-12-21 (Group sessions: invite link, seats, per-friend payment, admin panel)_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
 
@@ -16,7 +16,8 @@ Up to 5 friends in ONE class. Owner wants to encourage it. Migration 114, test `
 - Friends see the session in "My sessions" (RLS via `is_session_member`); they cannot edit or cancel it. Their notices: `_shared/group-notices.ts` (confirmation after the `finish` job, Zoom link at T-5 in `dispatchZoomLinks`, tutor notes in `deliverNotes`), no price wording. The tutor sees first names only as before.
 - Admin: `admin/GroupPanel.tsx` inside the session drawer: make a solo session a group, change seats, invite link with copy and "send on WhatsApp", who is in (missing WhatsApp number flagged), and a checklist of what is left (seats, link deadline, tutor, time, payment, phones).
 - Notebook: one per group class, student label "<first> & friends"; the returned-copy check is unchanged.
-- NOT done: group prices and charging per friend (payment stays with the organizer; owner must give EGP prices per size); readiness reminder and recording notices for friends; per-friend notebooks; the button templates for friends.
+- Payments per friend (migration 115, `_shared/group-pay.ts`, test `group_pay_test.ts`): each friend's seat row has `pay_state` (none, awaiting, proof_submitted, paid, rejected, waived), `pay_amount`, receipt path. The ORGANIZER pays through the normal session payment, which is what confirms the class; friends' payments never block confirmation or the Zoom link, they only show in the admin checklist. Flow: owner's price for the class size (`assistant_state` keys `group_price_2..5`, set in /admin/payments "Group class prices", EMPTY until the owner decides) → friend is asked to pay on join; with no price set the admin types the friend's amount in the session drawer ("Send price", 0 = no charge) → friend sees `student/GroupPayment.tsx` in My sessions (transfer details + receipt upload to the `session-receipts` bucket) → admin sees "Receipt to check" and confirms or rejects (reason shown to the friend). All through edge function `group-join` (actions pay_info, upload_receipt, set_price, receipt_url, verify, reject, prices_get, prices_save).
+- NOT done: payment reminders or a deadline for friends; refunds when a friend leaves; readiness reminder and recording notices for friends; per-friend notebooks; the button templates for friends; group-aware revenue reports (friends' payments are not in the `payments` table yet).
 
 ## Recorded courses are PARKED (2026-12-21)
 Owner decision: hide recorded courses from the website and apps until we decide whether to run them. Code, tables, functions and docs below stay.

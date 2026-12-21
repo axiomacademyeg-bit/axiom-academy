@@ -9,6 +9,7 @@ import { Link } from '../../lib/router'
 import type { Session } from '../../lib/database.types'
 import { Empty } from '../admin/ui'
 import GroupInvite from './GroupInvite'
+import GroupPayment from './GroupPayment'
 import { deviceTimeZone } from '../../lib/time'
 import LateNote from '../LateNote'
 import Stamp from './Stamp'
@@ -104,7 +105,8 @@ function SessionCard({ session: x, past }: { session: Session; past: boolean }) 
 
       <div className="entry-main">
         {!past && owner && <SessionCoordination key={waiting.find((w) => w.session_id === x.id)?.revision ?? 0} id={x.id} state={x.schedule_state} minutes={x.duration} onChanged={reload} />}
-        {!past && <SessionJourney session={x} onChanged={reload} />}
+        {!past && owner && <SessionJourney session={x} onChanged={reload} />}
+        {!past && !owner && x.is_group && <GroupPayment sessionId={x.id} meId={me.id} />}
         <div className="entry-time">{t(start)} — {t(end)} · {x.duration} {s.minutesShort}</div>
         <h3 dir="auto">{subject?.title ?? '—'}{x.is_group && <small className="muted"> · {s.groupBadge} {x.student_count ?? 1}/{x.group_size}</small>}</h3>
         {x.is_group && owner && x.invite_code && !past && <GroupInvite code={x.invite_code} subject={subject?.title ?? ''} start={start} />}

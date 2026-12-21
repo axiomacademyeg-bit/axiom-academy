@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { Link } from '../../lib/router'
 import { useStudent, useT } from './data'
 
-type Info = { subject: string | null; starts_at: string; duration: number; organizer: string; seats: number; taken: number; left: number; closed: boolean; joined: boolean; is_organizer: boolean }
+type Info = { price?: number | null; subject: string | null; starts_at: string; duration: number; organizer: string; seats: number; taken: number; left: number; closed: boolean; joined: boolean; is_organizer: boolean }
 
 /** /dashboard/join/<code>: a friend's invite to a group class. Signing in is handled by the dashboard guard (?next= keeps the link). */
 export default function JoinGroup({ code }: { code: string }) {
@@ -53,6 +53,7 @@ export default function JoinGroup({ code }: { code: string }) {
           <b dir="auto" style={{ fontSize: 20 }}>{info.subject ?? '—'}</b>
           <span>{when}</span>
           {info.organizer && <small>{s.joinBy.replace('{name}', info.organizer)}</small>}
+          {info.price ? <small>{s.joinPrice.replace('{n}', String(info.price))}</small> : null}
           <small>{s.seatsLine.replace('{taken}', String(info.taken)).replace('{size}', String(info.seats))}{info.left > 0 && !info.closed ? ` · ${s.joinLeft.replace('{n}', String(info.left))}` : ''}</small>
           {info.is_organizer ? <p className="hint">{s.joinOwn}</p>
             : done ? <><p className="hint">{s.joinedOk}</p><Link href="/dashboard/sessions" className="btn primary">{s.joinOpen}</Link></>

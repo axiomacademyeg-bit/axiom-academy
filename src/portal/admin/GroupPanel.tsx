@@ -15,6 +15,9 @@ const TX = {
     payNo: 'Payment is not set: choose how to charge (the organizer pays first; set the price in EGP, group prices are decided by the owner).', payOk: 'Payment handled.',
     phoneNo: '{names}: no WhatsApp number, so class messages cannot reach them. Ask for the number and add it in Students.', phonesOk: 'Everyone has a WhatsApp number.',
     sizeWarn: 'Seats cannot go below the students already in.',
+    st: { none: 'No price yet', awaiting: 'Waiting for payment', proof_submitted: 'Receipt to check', paid: 'Paid', rejected: 'Receipt rejected', waived: 'No charge' },
+    sendPrice: 'Send price', amountLbl: 'Amount (EGP)', viewReceipt: 'View receipt', confirmPay: 'Confirm payment', rejectPay: 'Reject', rejectWhy: 'Why is the receipt rejected? (the friend will see this)',
+    unpaid: '{names}: seat not paid yet.', allPaid: 'All friends have paid.', actionFail: 'That did not work. Reload and try again.',
   },
   ar: {
     title: 'حصة جروب', make: 'حوّلها لحصة جروب', seatsLabel: 'عدد الأماكن (مع صاحب الحجز)', save: 'حفظ', copy: 'نسخ الرابط', copied: 'تم النسخ',
@@ -27,10 +30,14 @@ const TX = {
     payNo: 'الدفع لسه ما اتحددش: اختار طريقة الدفع (صاحب الحجز بيدفع الأول، وحدد السعر بالجنيه، أسعار الجروب بيحددها المالك).', payOk: 'الدفع تمام.',
     phoneNo: '{names}: مفيش رقم واتساب، فرسايل الحصة مش هتوصلهم. اطلب الرقم وضيفه من صفحة الطلبة.', phonesOk: 'كل المشتركين عندهم رقم واتساب.',
     sizeWarn: 'عدد الأماكن ما ينفعش يبقى أقل من الطلبة اللي دخلوا.',
+    st: { none: 'مفيش سعر لسه', awaiting: 'مستني الدفع', proof_submitted: 'إيصال للمراجعة', paid: 'مدفوع', rejected: 'الإيصال مرفوض', waived: 'بدون رسوم' },
+    sendPrice: 'ابعت السعر', amountLbl: 'المبلغ (EGP)', viewReceipt: 'شوف الإيصال', confirmPay: 'أكّد الدفع', rejectPay: 'ارفض', rejectWhy: 'سبب رفض الإيصال؟ (الطالب هيشوفه)',
+    unpaid: '{names}: لسه ما دفعوش مكانهم.', allPaid: 'كل الأصحاب دفعوا.', actionFail: 'ما نفعش. حدّث الصفحة وجرّب تاني.',
   },
 }
 
-type Person = { id: string; joined_at: string }
+type PayState = 'none' | 'awaiting' | 'proof_submitted' | 'paid' | 'rejected' | 'waived'
+type Person = { id: string; joined_at: string; pay_state: PayState; pay_amount: number | null }
 
 /** Admin view of a group class: invite link, who is in, and a checklist of what is still missing. */
 export default function GroupPanel({ session }: { session: Session }) {
@@ -44,15 +51,17 @@ export default function GroupPanel({ session }: { session: Session }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const isGroup = Boolean(session.is_group)
+  const [tick, setTick] = useState(0)
+  const [amounts, setAmounts] = useState<Record<string, string>>({})
 
   useEffect(() => {
     if (!isGroup) return
     let live = true
-    void supabase.from('session_participants').select('student_id, joined_at').eq('session_id', session.id).order('joined_at').then(({ data: rows }) => {
-      if (live) setPeople((rows ?? []).map((r) => ({ id: r.student_id, joined_at: r.joined_at })))
+    void supabase.from('session_participants').select('student_id, joined_at, pay_state, pay_amount').eq('session_id', session.id).order('joined_at').then(({ data: rows }) => {
+      if (live) setPeople((rows ?? []).map((r) => ({ id: r.student_id, joined_at: r.joined_at, pay_state: ((r as { pay_state?: PayState }).pay_state ?? 'none'), pay_amount: (r as { pay_amount?: number | null }).pay_amount ?? null })))
     })
     return () => { live = false }
-  }, [isGroup, session.id, session.student_count])
+  }, [isGroup, session.id, session.student_count, tick])
 
   const link = session.invite_code ? `https://axiomacademyeg.com/dashboard/join/${session.invite_code}` : ''
   const subject = data.subjects.find((x) => x.id === session.subject_id)?.title ?? ''
@@ -72,8 +81,20 @@ export default function GroupPanel({ session }: { session: Session }) {
     rows.push(['paid', 'trial', 'free', 'pay_later'].includes(session.payment_state ?? 'none') ? { ok: true, text: t.payOk } : { ok: false, text: t.payNo })
     const noPhone = people.filter((p) => !(data.profiles.find((x) => x.id === p.id)?.phone ?? '').replace(/\D/g, '')).map((p) => nameOf(p.id))
     rows.push(noPhone.length ? { ok: false, text: t.phoneNo.replace('{names}', noPhone.join(', ')) } : { ok: true, text: t.phonesOk })
+    const unpaid = people.filter((p) => p.id !== session.student_id && !['paid', 'waived'].includes(p.pay_state)).map((p) => nameOf(p.id))
+    rows.push(unpaid.length ? { ok: false, text: t.unpaid.replace('{names}', unpaid.join(', ')) } : { ok: true, text: t.allPaid })
     return rows
   }, [taken, seats, session.tutor_id, session.schedule_state, session.payment_state, people, data.profiles, nameOf, t, locale, closesMs])
+
+  const act = async (body: Record<string, unknown>) => {
+    setBusy(true); setErr(null)
+    const { data: res, error } = await supabase.functions.invoke('group-join', { body: { ...body, session_id: session.id } })
+    setBusy(false)
+    if (error || !res?.ok) { setErr(t.actionFail); return null }
+    setTick((n) => n + 1)
+    return res as { url?: string }
+  }
+  const viewReceipt = async (id: string) => { const res = await act({ action: 'receipt_url', student_id: id }); if (res?.url) window.open(res.url, '_blank', 'noopener') }
 
   const save = async (patch: { is_group: boolean; group_size: number | null }) => {
     setBusy(true); setErr(null)
@@ -113,7 +134,30 @@ export default function GroupPanel({ session }: { session: Session }) {
       <ul style={{ margin: 0, paddingInlineStart: 18 }}>
         {people.map((p) => {
           const phone = (data.profiles.find((x) => x.id === p.id)?.phone ?? '').replace(/\D/g, '')
-          return <li key={p.id}><bdi>{nameOf(p.id)}</bdi>{p.id === session.student_id ? ' ★' : ''}{!phone && <small className="muted"> · {t.noPhone}</small>}</li>
+          const friend = p.id !== session.student_id
+          return (
+            <li key={p.id} style={{ marginBlock: 6 }}>
+              <bdi>{nameOf(p.id)}</bdi>{!friend ? ' ★' : ''}{!phone && <small className="muted"> · {t.noPhone}</small>}
+              {friend && (
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 4 }}>
+                  <small className="muted">{t.st[p.pay_state]}{p.pay_amount != null ? ` · ${p.pay_amount} EGP` : ''}</small>
+                  {['none', 'awaiting', 'rejected', 'waived'].includes(p.pay_state) && (
+                    <>
+                      <input type="number" min={0} inputMode="numeric" aria-label={t.amountLbl} placeholder={t.amountLbl} style={{ width: 110 }} value={amounts[p.id] ?? ''} onChange={(e) => setAmounts({ ...amounts, [p.id]: e.target.value })} />
+                      <button type="button" className="btn sm" disabled={busy || amounts[p.id] === undefined || amounts[p.id] === ''} onClick={() => act({ action: 'set_price', student_id: p.id, amount: Number(amounts[p.id]) })}>{t.sendPrice}</button>
+                    </>
+                  )}
+                  {['proof_submitted', 'rejected', 'paid'].includes(p.pay_state) && p.pay_state !== 'paid' && <button type="button" className="btn sm" disabled={busy} onClick={() => viewReceipt(p.id)}>{t.viewReceipt}</button>}
+                  {p.pay_state === 'proof_submitted' && (
+                    <>
+                      <button type="button" className="btn sm primary" disabled={busy} onClick={() => act({ action: 'verify', student_id: p.id })}>{t.confirmPay}</button>
+                      <button type="button" className="btn sm" disabled={busy} onClick={() => { const reason = window.prompt(t.rejectWhy) ?? ''; void act({ action: 'reject', student_id: p.id, reason }) }}>{t.rejectPay}</button>
+                    </>
+                  )}
+                </div>
+              )}
+            </li>
+          )
         })}
       </ul>
       <small className="muted">{t.next}</small>

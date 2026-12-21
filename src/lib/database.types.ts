@@ -510,7 +510,11 @@ export type MessageReview = {
 
 /** An existing file reused on another booking (files.session_id is the booking it was uploaded with). */
 export type SessionFile = { session_id: string; file_id: string; created_at: string }
-export type SessionParticipant = { session_id: string; student_id: string; joined_at: string }
+export type SessionParticipant = {
+  session_id: string; student_id: string; joined_at: string
+  pay_state: 'none' | 'awaiting' | 'proof_submitted' | 'paid' | 'rejected' | 'waived'; pay_amount: number | null; pay_price_at: string | null
+  pay_proof_path: string | null; pay_proof_at: string | null; pay_reject_reason: string | null; paid_at: string | null; pay_verified_by: string | null
+}
 
 export type ShareLink = Timestamps & {
   token: string
@@ -598,7 +602,7 @@ export type Database = {
       staff_invites: Table<StaffInvite, 'email' | 'role', Gen>
       share_links: Table<ShareLink, 'session_id' | 'payload', Gen>
       session_files: Table<SessionFile, 'session_id' | 'file_id', 'created_at'>
-      session_participants: Table<SessionParticipant, 'session_id' | 'student_id', 'joined_at'>
+      session_participants: Table<SessionParticipant, 'session_id' | 'student_id', 'joined_at' | 'pay_state' | 'pay_amount' | 'pay_price_at' | 'pay_proof_path' | 'pay_proof_at' | 'pay_reject_reason' | 'paid_at' | 'pay_verified_by'>
       session_audit_logs: Table<SessionAuditLog, 'session_id' | 'event', 'id' | 'created_at'>
       assignments: Table<Assignment, 'student_id' | 'title', 'id' | 'ref' | 'created_at' | 'updated_at'>
       assignment_files: Table<AssignmentFile, 'assignment_id' | 'file_stage' | 'classification' | 'storage_key' | 'sha256_hash' | 'safe_file_name', 'id' | 'created_at'>
