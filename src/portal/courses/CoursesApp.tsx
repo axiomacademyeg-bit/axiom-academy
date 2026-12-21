@@ -81,16 +81,29 @@ function Preview({ courseId, lectureId, label, forceOpen }: { courseId: string; 
   )
 }
 
+function readSeed(): { courses: Course[]; categories: CourseCategory[] } | null {
+  try {
+    const raw = document.getElementById('ax-course-seed')?.textContent
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { courses?: Course[]; categories?: CourseCategory[] }
+    if (!Array.isArray(parsed.courses) || !parsed.courses.length) return null
+    return { courses: parsed.courses, categories: Array.isArray(parsed.categories) ? parsed.categories : [] }
+  } catch {
+    return null
+  }
+}
+
 export default function CoursesApp() {
   const rawPath = usePath()
   const path = rawPath.replace(/\/+$/, '') || '/'
   const slug = path.match(/^\/courses\/([a-z0-9-]+)$/)?.[1]
   const { lang, toggle } = useI18n()
   const t = courseStrings[lang]
-  const [courses, setCourses] = useState<Course[]>([])
-  const [categories, setCategories] = useState<CourseCategory[]>([])
+  const [seed] = useState(() => readSeed())
+  const [courses, setCourses] = useState<Course[]>(() => seed?.courses ?? [])
+  const [categories, setCategories] = useState<CourseCategory[]>(() => seed?.categories ?? [])
   const [banner, setBanner] = useState<{ active?: boolean; text_en?: string; text_ar?: string; href?: string } | null>(null)
-  const [busy, setBusy] = useState(true)
+  const [busy, setBusy] = useState(() => !seed?.courses?.length)
   const [failed, setFailed] = useState(false)
   const [version, retry] = useState(0)
 
@@ -193,23 +206,21 @@ export default function CoursesApp() {
           <button type="button" onClick={toggle}>{t.languageSwitch}</button>
         </nav>
       </header>
-      {busy ? (
-        <main className="co-wrap co-state">{t.loading}</main>
-      ) : failed ? (
+      {failed ? (
         <main className="co-wrap co-state">
           <p>{t.error}</p>
           <button type="button" onClick={() => { setBusy(true); retry((n) => n + 1) }}>{t.retry}</button>
         </main>
       ) : slug ? (
-        <CourseDetail course={courses.find((c) => c.slug === slug) ?? null} categories={categories} />
+        busy ? <main className="co-wrap co-state">{t.loading}</main> : <CourseDetail course={courses.find((c) => c.slug === slug) ?? null} categories={categories} />
       ) : (
-        <Catalog courses={courses} categories={categories} />
+        <Catalog courses={courses} categories={categories} loading={busy} />
       )}
     </div>
   )
 }
 
-function Catalog({ courses, categories }: { courses: Course[]; categories: CourseCategory[] }) {
+function Catalog({ courses, categories, loading }: { courses: Course[]; categories: CourseCategory[]; loading: boolean }) {
   const { lang } = useI18n(); const t = courseStrings[lang]
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '')
   const [categoryOverride, setCategory] = useState<string | null>(null)
@@ -247,7 +258,9 @@ function Catalog({ courses, categories }: { courses: Course[]; categories: Cours
           <option value="high">{t.high}</option>
         </select>
       </div>
-      {shown.length ? (
+      {loading ? (
+        <div className="co-state">{t.loading}</div>
+      ) : shown.length ? (
         <div className="co-grid">
           {shown.map((c) => {
             const p = activePriceOf(c)

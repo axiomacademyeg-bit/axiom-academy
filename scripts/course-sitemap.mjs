@@ -1,5 +1,5 @@
 import { loadEnv } from 'vite'
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 const ORIGIN = 'https://axiomacademyeg.com'
@@ -22,16 +22,31 @@ const stripExistingSeo = (html) => html
   .replace(/<title>[\s\S]*?<\/title>\s*/gi, '')
   .replace(/<link\s+rel="canonical"[^>]*>\s*/gi, '')
   .replace(/<link\s+rel="alternate"\s+hreflang="[^"]*"[^>]*>\s*/gi, '')
+  .replace(/<link\s+rel="preload"\s+as="image"\s+href="\/images\/hero\/main\.avif"[^>]*>\s*/gi, '')
   .replace(/<meta\s+property="og:[^"]*"[^>]*>\s*/gi, '')
   .replace(/<meta\s+name="twitter:[^"]*"[^>]*>\s*/gi, '')
 
-const injectHead = (template, tags) => {
+const CRITICAL_CSS = `<style>body{margin:0;background:#1c1c1c;color:#f2f2ec;font-family:system-ui,-apple-system,sans-serif}.co-app{min-height:100vh;background:#1c1c1c;color:#f2f2ec}.co-top{height:64px;padding:0 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #333331;background:#171717}.co-brand{font-size:23px;font-weight:700;letter-spacing:.12em;line-height:1;color:#f2f2ec;text-decoration:none}.co-brand span{display:block;color:#c6f432;font-size:8px;letter-spacing:.35em;margin-top:5px}.co-wrap{max-width:1200px;margin:auto;padding:44px 18px 80px}.co-kicker{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#c6f432;margin:0}.co-catalog-head h1,.co-detail h1{font-size:42px;line-height:1.04;letter-spacing:-.04em;margin:14px 0 22px}.co-catalog-head>p:last-child,.co-lead{font-size:17px;line-height:1.6;color:#bdbdb5;margin:0}@media(min-width:651px){.co-top{height:74px;padding:0 max(24px,calc((100vw - 1200px)/2))}.co-wrap{padding:64px 24px 120px}.co-catalog-head h1,.co-detail h1{font-size:clamp(42px,6vw,72px)}}</style>`
+const FONTS_HREF = 'https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=Tomorrow:wght@500;700&family=Chakra+Petch:wght@500;600&family=Noto+Kufi+Arabic:wght@400;600;700&display=swap'
+
+const injectHead = (template, tags, bodyHtml = '', preloadTag = '', seedTag = '') => {
   const cleaned = stripExistingSeo(template)
-  return cleaned.replace('</head>', `${tags}\n  </head>`)
+    // Make Google Fonts non-render-blocking on course pages so the heading paints immediately.
+    .replace(
+      /(<link\s+href="https:\/\/fonts\.googleapis\.com\/css2\?[^"]+"\s+rel="stylesheet"\s*\/?>)/i,
+      `<link rel="preload" as="style" href="${FONTS_HREF}" onload="this.onload=null;this.rel='stylesheet'" /><noscript><link href="${FONTS_HREF}" rel="stylesheet" /></noscript>`,
+    )
+    // Keep fbq queue immediately available while loading fbevents.js after window load so LCP is not delayed.
+    .replace(
+      "s.parentNode.insertBefore(t,s)}(window, document,'script',\n      'https://connect.facebook.net/en_US/fbevents.js');",
+      "window.addEventListener('load',function(){setTimeout(function(){s.parentNode.insertBefore(t,s)},1500)},{once:true})}(window, document,'script',\n      'https://connect.facebook.net/en_US/fbevents.js');",
+    )
+  const withHead = cleaned.replace('</head>', `${CRITICAL_CSS}\n${preloadTag ? preloadTag + '\n' : ''}${tags}\n  </head>`)
+  return bodyHtml ? withHead.replace('<div id="root"></div>', `<div id="root">${bodyHtml}</div>${seedTag}`) : withHead
 }
 
 // Try selecting og_cover_path if migration 109 has been applied; otherwise fall back cleanly.
-const baseCols = 'slug,title,subtitle,description,language,cover_path,price_egp,compare_at_price_egp,rating_avg,rating_count,instructor_display_name,featured,published_at,updated_at'
+const baseCols = 'id,slug,title,subtitle,description,language,level,category_id,cover_path,trailer_lecture_id,learning_points,requirements,price_egp,compare_at_price_egp,rating_avg,rating_count,students_count,instructor_display_name,featured,published_at,updated_at'
 let response = await fetch(`${api}/rest/v1/courses?select=${baseCols},og_cover_path,launch_price_egp,launch_price_starts_at,launch_price_ends_at&status=eq.published&order=published_at.desc`, {
   headers: { apikey: key, Authorization: `Bearer ${key}` },
 })
@@ -44,7 +59,7 @@ if (!response.ok) throw new Error(`Could not list published courses for sitemap 
 const rows = await response.json()
 if (!Array.isArray(rows)) throw new Error('Unexpected course sitemap response')
 
-const categoryResponse = await fetch(`${api}/rest/v1/course_categories?select=slug,name_ar,name_en&order=position`, {
+const categoryResponse = await fetch(`${api}/rest/v1/course_categories?select=id,slug,name_ar,name_en,position&order=position`, {
   headers: { apikey: key, Authorization: `Bearer ${key}` },
 })
 if (!categoryResponse.ok) throw new Error(`Could not list course categories (${categoryResponse.status})`)
@@ -135,7 +150,25 @@ if (portalHtmlPath && existsSync(portalHtmlPath)) {
   ].join('\n')
   const coursesDir = join(outDir, 'courses')
   mkdirSync(coursesDir, { recursive: true })
-  writeFileSync(join(outDir, 'courses.html'), injectHead(template, catalogTags))
+  const coursesChunk = existsSync(join(outDir, 'assets'))
+    ? readdirSync(join(outDir, 'assets')).find((f) => /^CoursesApp-[\w-]+\.js$/.test(f)) ?? null
+    : null
+  const preloadChunkTag = coursesChunk ? `    <link rel="modulepreload" crossorigin href="/assets/${coursesChunk}" />` : ''
+  const seedScriptTag = `<script id="ax-course-seed" type="application/json">${escJsonLd({
+    courses: published.map((r) => ({
+      ...r,
+      learning_points: Array.isArray(r.learning_points) ? r.learning_points : [],
+      requirements: Array.isArray(r.requirements) ? r.requirements : [],
+      level: r.level ?? 'all',
+      students_count: Number(r.students_count ?? 0),
+      rating_avg: Number(r.rating_avg ?? 0),
+      rating_count: Number(r.rating_count ?? 0),
+      status: 'published',
+    })),
+    categories: safeCategories,
+  })}</script>`
+  const catalogShell = `<div class="co-app" dir="ltr" lang="en"><header class="co-top"><a href="/" class="co-brand">AXIOM<span>ACADEMY</span></a></header><main class="co-wrap"><section class="co-catalog-head"><p class="co-kicker">AXIOM / Courses</p><h1>Learn on your schedule</h1><p>Explore recorded courses built by Axiom tutors.</p></section></main></div>`
+  writeFileSync(join(outDir, 'courses.html'), injectHead(template, catalogTags, catalogShell, preloadChunkTag, seedScriptTag))
 
   const nowMs = Date.now()
   for (const row of published) {
@@ -205,7 +238,8 @@ if (portalHtmlPath && existsSync(portalHtmlPath)) {
       `    <script type="application/ld+json">${escJsonLd(courseSchema)}</script>`,
       `    <script type="application/ld+json">${escJsonLd(breadcrumbSchema)}</script>`,
     ].join('\n')
-    writeFileSync(join(coursesDir, `${row.slug}.html`), injectHead(template, courseTags))
+    const courseShell = `<div class="co-app" dir="ltr" lang="en"><header class="co-top"><a href="/" class="co-brand">AXIOM<span>ACADEMY</span></a></header><main class="co-wrap"><div class="co-detail"><div><p class="co-kicker">Courses</p><h1>${escHtml(row.title)}</h1><p class="co-lead">${escHtml(row.subtitle || '')}</p></div></div></main></div>`
+    writeFileSync(join(coursesDir, `${row.slug}.html`), injectHead(template, courseTags, courseShell, preloadChunkTag, seedScriptTag))
   }
   console.log(`Course SEO shells: 1 catalog + ${published.length} course page(s)`)
 }
