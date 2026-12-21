@@ -1,5 +1,5 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-21 (Courses featured flag)_
+_Last updated: 2026-12-21 (Part 2: courses on homepage, nav, footer)_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
 
@@ -11,7 +11,8 @@ Single source of truth for this repo. Keep it updated in the same commit as any 
 - Migration 106 releases reserved coupon capacity when an open order is rejected/cancelled and after a paid order is refunded. `cancel_course_order` is a student-scoped, service-only action in `course-checkout`; `expire_course_orders` rejects pending orders older than 48 hours during the existing Cairo morning job. Awaiting-receipt orders need manual review and do not auto-expire. SQL test: `course_order_expiry_test.sql`.
 - Migration 107 adds `course_token_limits` and atomic `claim_course_token` (30 tokens per user/lecture per UTC minute, shared by all Worker isolates). The Worker fails closed with 503 if the quota check is unavailable. The existing Cairo morning job removes quota rows older than one day. SQL test: `course_token_limit_test.sql`.
 - Admin → Courses → All courses has Archive / Publish again buttons; archiving the demo slug `demo-study-skills-delete-anytime` hides it from catalog and sitemap after the next site deploy. Existing enrollments keep access. The admin may delete it only after checking test orders and enrollments; archive is the safe launch action.
-- Migration 108 adds admin-only `featured` and a public instructor display name copied from the tutor profile at course creation. `course-admin` controls the flag; storefront/home ordering puts featured courses first. The name snapshot needs an admin refresh if a tutor renames themself later.
+- Migration 108 adds admin-only `featured` and a public instructor display name copied from the tutor profile at course creation. `course-admin` controls the flag; storefront/home ordering puts featured courses first. Applied live on 2026-12-21 and verified (`featured`, `instructor_display_name`); all 6 course Edge functions (`course-checkout`, `course-admin`, `course-upload`, `course-content`, `course-progress`, `course-receipt`) redeployed. The name snapshot needs an admin refresh if a tutor renames themself later.
+- Part 2 (homepage & portals): `design/motion/index.html` now includes `/courses` in desktop `<nav>`, mobile menu, and footer, plus a `#recorded-courses` section fed by `/course-featured.json` (hidden when 0 courses exist, 1 large featured + compact list, 44px touch targets, logical CSS, no star emoji). `CoursesApp.tsx` reads `?category=` and `?q=`. Student Home empty state links to `/courses`; Tutor Home links to `/tutor/courses`.
 
 - Migration 099 adds the initial Courses tables, private course receipt/PDF buckets, public cover bucket, RLS, and a paid-order trigger that creates one enrollment and one `payments` ledger row. `src/lib/database.types.ts` maps every new table. SQL coverage: `bash scripts/ops/test-sql.sh courses_core`.
 - This is the schema slice only. The checkout, receipt, admin, playback, site, and studio flows remain pending. Do not expose checkout until server-side coupon and amount validation is in place.

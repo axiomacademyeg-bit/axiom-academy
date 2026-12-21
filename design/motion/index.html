@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Axiom Academy home</title>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Axiom Academy","url":"https://axiomacademyeg.com","logo":"https://axiomacademyeg.com/email-logo.png"}</script>
 <meta name="claude:search" content="A dark, motion-led homepage mockup for an online university tutoring academy, in English with an Arabic switch. A living pixel-bar logotype that shrinks into a side rail, a course contents list, faculty chapters with revealing photos, a pinned column sequence explaining a session, and kinetic scrolling typography, then formats, questions and a booking form. Charcoal and lime, smooth scrolling.">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/favicon.svg">
@@ -66,6 +67,10 @@ html[lang=ar] .cta{font-family:'Reem Kufi'}
 .mx{position:absolute;top:16px;inset-inline-end:var(--pe);width:56px;height:56px;font:400 44px/1 Tomorrow,sans-serif}
 .mlg{align-self:flex-start;font:600 17px Tomorrow,sans-serif;padding:12px 22px;border-radius:999px;box-shadow:inset 0 0 0 1px #4a4a46}
 html[lang=ar] .mlg{font-family:'Noto Kufi Arabic'}
+.home-courses{padding-block:100px 120px;border-block:1px solid var(--rule)}.home-courses[hidden]{display:none}.home-courses h2{font-size:clamp(38px,5vw,76px);margin-block:18px 36px}.home-courses .intro{color:var(--lime);font-size:14px;text-transform:uppercase;letter-spacing:.15em}.home-courses-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:12px}.home-courses-grid a{display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center;border:1px solid var(--rule);padding:12px;min-height:130px;transition:border-color .2s,transform .25s cubic-bezier(.16,1,.3,1)}.home-courses-grid a:hover,.home-courses-grid a:focus-visible{border-color:var(--lime);transform:translateY(-3px);outline:2px solid var(--lime);outline-offset:2px}.home-courses-grid a:first-child{grid-row:span 5;grid-template-columns:1fr;align-content:start}.home-courses-grid img,.home-courses-grid .cover-blank{width:100%;aspect-ratio:16/9;object-fit:cover;background:#333}.home-courses-grid a:first-child h3{font-size:clamp(25px,3vw,44px)}.home-courses-grid h3{font:600 clamp(18px,1.7vw,24px)/1.25 Tomorrow,sans-serif}.home-courses-grid small{display:block;color:var(--lime);margin-block-start:9px}.home-courses-grid p{font-size:14px}.home-courses .all-link{display:inline-flex;align-items:center;min-height:44px;margin-block-start:32px;padding:12px 24px;border:1px solid var(--lime);color:var(--lime)}.home-courses .all-link:focus-visible{outline:2px solid var(--lime);outline-offset:2px}.course-footer{padding-block:55px 110px;border-block-start:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:18px 34px;color:var(--mute);align-items:center}.course-footer a{display:inline-flex;align-items:center;min-height:44px}.course-footer a:hover,.course-footer a:focus-visible{color:var(--lime);outline:2px solid var(--lime);outline-offset:2px}
+#course-category-links{display:contents}
+nav a,nav button{min-height:44px;display:inline-flex;align-items:center}
+@media(max-width:700px){.home-courses{padding-block:70px 90px}.home-courses-grid{grid-template-columns:1fr}.home-courses-grid a:first-child{grid-row:auto}.home-courses-grid a{grid-template-columns:100px 1fr;min-height:110px}.home-courses-grid a:first-child{grid-template-columns:1fr}.home-courses-grid h3{font-size:18px}nav{gap:2px}nav a,nav button{font-size:12px;padding-inline:10px;min-height:44px}}
 .cph img{width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.12) brightness(.9);will-change:transform}
 .lst{grid-column:1/-1;margin-top:8vh;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .rw{position:relative;aspect-ratio:16/11;overflow:hidden;background:#262625;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(18px,2vw,30px)}
@@ -283,6 +288,7 @@ document.addEventListener('click',function(e){var a=e.target.closest&&e.target.c
 <div id="hdm" aria-hidden="true"></div><div id="hd" aria-hidden="true"><span class="d" id="hL"><span class="en">AXIOM</span><span class="ar">أكسيوم</span></span><span class="d" id="hR"><span class="en">ACADEMY</span><span class="ar">أكاديمي</span></span></div>
 <nav>
   <a class="lg" href="/login"><span class="en">Log in</span><span class="ar">تسجيل الدخول</span></a>
+  <a href="/courses"><span class="en">Courses</span><span class="ar">الكورسات</span></a>
   <button id="lang" type="button"><span class="en">العربية</span><span class="ar">English</span></button>
   <a class="bk" href="#book"><span class="en">Book a session</span><span class="ar">احجز حصة</span></a>
 </nav>
@@ -300,6 +306,8 @@ document.addEventListener('click',function(e){var a=e.target.closest&&e.target.c
   <div class="lst s" id="lst"></div>
   <div class="nf s" data-r="up"><a class="cta en" target="_blank" rel="noopener" data-wa="Hi Axiom, I need a tutor for this course: ">WA Send your course</a><a class="cta ar" target="_blank" rel="noopener" data-wa="مرحبًا أكسيوم، أحتاج معلمًا لهذا المقرر: ">WA أرسل مقررك</a></div>
 </div></section>
+
+<section id="recorded-courses" class="home-courses pad" hidden><p class="intro"><span class="en">Recorded courses</span><span class="ar">كورسات مسجلة</span></p><h2 class="d"><span class="en">Learn when it suits you.</span><span class="ar">اتعلم في الوقت المناسب لك.</span></h2><div id="home-courses-grid" class="home-courses-grid"></div><a class="all-link" href="/courses"><span class="en">Explore all courses</span><span class="ar">شوف كل الكورسات</span></a></section>
 
 <section id="mq">
   <div class="mh s pad"><span><span class="en">Hundreds of courses. A few of them:</span><span class="ar">مئات المقررات، وهذه أمثلة قليلة منها:</span></span><span style="color:var(--dim)"><span class="en">and many more in every department</span><span class="ar">وغيرها الكثير في كل قسم</span></span></div>
@@ -372,6 +380,7 @@ document.addEventListener('click',function(e){var a=e.target.closest&&e.target.c
 
 <section id="out" aria-hidden="true"></section>
 </main>
+<footer class="course-footer pad"><a href="/courses"><span class="en">Courses</span><span class="ar">الكورسات</span></a><span id="course-category-links"></span><a href="/privacy"><span class="en">Privacy</span><span class="ar">الخصوصية</span></a></footer>
 
 <script>
 {
@@ -413,7 +422,7 @@ $$('[data-wa]').forEach(a=>{a.href='https://wa.me/201100359496?text='+encodeURIC
 {const mob=innerWidth<=900,c=mob?12:24,r=mob?15:10,px=$('#px');px.style.setProperty('--c',c);px.style.setProperty('--r',r);let h='';
  for(let j=0;j<r;j++)for(let i=0;i<c;i++){const dx=(i+.5)/c-.5,dy=(j+.5)/r-.5,rn=((i*97+j*61)%37)/37,d=Math.hypot(dx,dy)*.75+rn*.3;const a=(i*53+j*29)%360*Math.PI/180,rr=60+((i*31+j*17)%23)*9;h+=`<i data-d="${d.toFixed(3)}" data-r="${rn.toFixed(3)}" data-x="${(Math.cos(a)*rr).toFixed(0)}" data-y="${(Math.sin(a)*rr).toFixed(0)}"></i>`}
  px.innerHTML=h}
-const ML=[['#con','Our fields','تخصصاتنا'],['#met','How we teach','كيف ندرّس'],['#fmt','Two ways to study','طريقتان للدراسة'],['#faq','FAQs','الأسئلة الشائعة'],['#book','Book a session','احجز حصة'],['wa','Send your course','أرسل مقررك'],['/login','Log in','تسجيل الدخول']];
+const ML=[['#con','Our fields','تخصصاتنا'],['/courses','Courses','الكورسات'],['#met','How we teach','كيف ندرّس'],['#fmt','Two ways to study','طريقتان للدراسة'],['#faq','FAQs','الأسئلة الشائعة'],['#book','Book a session','احجز حصة'],['wa','Send your course','أرسل مقررك'],['/login','Log in','تسجيل الدخول']];
 $('#ml').innerHTML=ML.map((m,i)=>m[0]==='wa'?`<a class="g en" style="--i:${i}" target="_blank" rel="noopener" href="https://wa.me/201100359496?text=${encodeURIComponent('Hi Axiom, I need a tutor for this course: ')}"><small>${pad2(i)}</small>${m[1]}</a><a class="g ar" style="--i:${i}" target="_blank" rel="noopener" href="https://wa.me/201100359496?text=${encodeURIComponent('مرحبًا أكسيوم، أحتاج معلمًا لهذا المقرر: ')}"><small>${pad2(i)}</small>${m[2]}</a>`:`<a style="--i:${i}" href="${m[0]}"><small>${pad2(i)}</small>${b(m[1],m[2])}</a>`).join('');
 const MN=o=>{R.classList.toggle('mo',o);$('#hlg').setAttribute('aria-expanded',o)};
 $('#hlg').onclick=()=>MN(!R.classList.contains('mo'));$('#hL').onclick=$('#hR').onclick=()=>MN(true);$('#mx').onclick=()=>MN(false);
@@ -584,6 +593,42 @@ addEventListener('load',measure);
 new ResizeObserver(()=>{if(Math.abs(R.scrollHeight-docH)>2)measure()}).observe(document.body);
 requestAnimationFrame(frame);
 }
+</script>
+<script>
+fetch('/course-featured.json').then((response) => response.ok ? response.json() : null).then((data) => {
+  if (!data) return;
+  const section = document.getElementById('recorded-courses');
+  const grid = document.getElementById('home-courses-grid');
+  const courses = Array.isArray(data.courses) ? data.courses : [];
+  for (const course of courses) {
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(course.slug)) continue;
+    const link = document.createElement('a'); link.href = `/courses/${course.slug}`;
+    if (course.cover_path && /^[a-z0-9-]+\/[\w.-]+$/i.test(course.cover_path)) {
+      const image = document.createElement('img');
+      image.src = `https://hlliwyksbgbafjnjgtmv.supabase.co/storage/v1/object/public/course-covers/${course.cover_path}`;
+      image.alt = ''; image.width = 640; image.height = 360; image.loading = 'lazy'; link.append(image);
+    } else { const blank = document.createElement('span'); blank.className = 'cover-blank'; link.append(blank); }
+    const body = document.createElement('div');
+    const title = document.createElement('h3'); title.textContent = course.title ?? ''; body.append(title);
+    const instructor = document.createElement('p'); instructor.textContent = course.instructor_display_name ?? ''; body.append(instructor);
+    const price = document.createElement('small');
+    const number = Number(course.price_egp) || 0;
+    const en = document.createElement('span'); en.className = 'en'; en.textContent = number ? `${number.toLocaleString('en-EG')} EGP` : 'Free';
+    const ar = document.createElement('span'); ar.className = 'ar'; ar.textContent = number ? `${number.toLocaleString('ar-EG')} جنيه` : 'مجاني';
+    price.append(en, ar);
+    if (Number(course.rating_count) > 0) price.append(` · ${Number(course.rating_avg).toFixed(1)} / 5`);
+    body.append(price); link.append(body); grid.append(link);
+  }
+  if (grid.childElementCount) section.hidden = false;
+  const footer = document.getElementById('course-category-links');
+  for (const category of Array.isArray(data.categories) ? data.categories : []) {
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(category.slug)) continue;
+    const link = document.createElement('a'); link.href = `/courses?category=${category.slug}`;
+    const en = document.createElement('span'); en.className = 'en'; en.textContent = category.name_en ?? '';
+    const ar = document.createElement('span'); ar.className = 'ar'; ar.textContent = category.name_ar ?? '';
+    link.append(en, ar); footer.append(link);
+  }
+}).catch(() => {});
 </script>
 </body>
 </html>

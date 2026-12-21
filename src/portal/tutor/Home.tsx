@@ -40,7 +40,7 @@ export default function Home({ items, unread }: Props) {
 
   return (
     <div className="tutor-home">
-      <Link href="/tutor/courses" className="tutor-empty">{s.teachCourse} →</Link>
+      <Link href="/tutor/courses" className="btn" style={{ minHeight: 44, justifyContent: 'center' }}>{s.teachCourse}</Link>
       <div className="tutor-kpis">
         <Link href="/tutor/schedule" className={`tutor-kpi${needs.length ? ' warn' : ' muted'}`}>
           <small>{s.needsReplyCard}</small>
