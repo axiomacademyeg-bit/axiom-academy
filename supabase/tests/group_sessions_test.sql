@@ -48,4 +48,8 @@ begin
  begin insert into sessions(student_id,starts_at,duration,status,is_group,group_size) values(a,now()+interval '9 days',60,'requested',false,3); raise exception 'solo with size accepted';
  exception when check_violation then null; end;
 end $$;
+do $$ begin
+  if not has_table_privilege('authenticated','public.session_participants','select') then raise exception 'students cannot read their group seats'; end if;
+  if has_table_privilege('anon','public.session_participants','select') then raise exception 'anon can read group seats'; end if;
+end $$;
 rollback;
