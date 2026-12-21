@@ -8,6 +8,7 @@ import { supabase, filesOfSession, ALLOWED_TYPES, downloadMaterial } from '../..
 import { Link } from '../../lib/router'
 import type { Session } from '../../lib/database.types'
 import { Empty } from '../admin/ui'
+import GroupInvite from './GroupInvite'
 import { deviceTimeZone } from '../../lib/time'
 import LateNote from '../LateNote'
 import Stamp from './Stamp'
@@ -57,7 +58,7 @@ export default function Sessions() {
 
 function SessionCard({ session: x, past }: { session: Session; past: boolean }) {
   const { s, lang, fmtDate } = useT()
-  const { data, waiting, reload, uploadAll } = useStudent()
+  const { me, data, waiting, reload, uploadAll } = useStudent()
   const locale = lang === 'ar' ? 'ar' : 'en-GB'
   const input = useRef<HTMLInputElement>(null)
   const [confirming, setConfirming] = useState(false)
@@ -69,7 +70,8 @@ function SessionCard({ session: x, past }: { session: Session; past: boolean }) 
   const start = new Date(x.starts_at)
   const subject = data.subjects.find((sub) => sub.id === x.subject_id)
   const files = filesOfSession(data.files, data.links, x.id)
-  const canCancel = !past && (x.status === 'requested' || (x.status === 'scheduled' && start.getTime() - now > 24 * 3600000))
+  const owner = x.student_id === me.id
+  const canCancel = owner && !past && (x.status === 'requested' || (x.status === 'scheduled' && start.getTime() - now > 24 * 3600000))
   const lateScheduled = !past && x.status === 'scheduled' && !canCancel
 
   const cancel = async () => {
@@ -101,10 +103,11 @@ function SessionCard({ session: x, past }: { session: Session; past: boolean }) 
       </div>
 
       <div className="entry-main">
-        {!past && <SessionCoordination key={waiting.find((w) => w.session_id === x.id)?.revision ?? 0} id={x.id} state={x.schedule_state} minutes={x.duration} onChanged={reload} />}
+        {!past && owner && <SessionCoordination key={waiting.find((w) => w.session_id === x.id)?.revision ?? 0} id={x.id} state={x.schedule_state} minutes={x.duration} onChanged={reload} />}
         {!past && <SessionJourney session={x} onChanged={reload} />}
         <div className="entry-time">{t(start)} — {t(end)} · {x.duration} {s.minutesShort}</div>
-        <h3 dir="auto">{subject?.title ?? '—'}</h3>
+        <h3 dir="auto">{subject?.title ?? '—'}{x.is_group && <small className="muted"> · {s.groupBadge} {x.student_count ?? 1}/{x.group_size}</small>}</h3>
+        {x.is_group && owner && x.invite_code && !past && <GroupInvite code={x.invite_code} subject={subject?.title ?? ''} start={start} />}
 
         {x.request_note && <p className="entry-note" dir="auto">“{x.request_note}”</p>}
         {past && showNotes(x.notes) && <p className="entry-note tutor" dir="auto"><b>{s.notesFrom}</b> {showNotes(x.notes)}</p>}
@@ -142,7 +145,7 @@ function SessionCard({ session: x, past }: { session: Session; past: boolean }) 
               <input ref={input} type="file" multiple accept={ACCEPT} hidden onChange={(e) => add(e.target.files)} />
             </>
           )}
-          {x.status === 'requested' && !past && !editing && <button className="ink-link" onClick={() => setEditing(true)}><Pencil size={14} /> {s.editRequest}</button>}
+          {owner && x.status === 'requested' && !past && !editing && <button className="ink-link" onClick={() => setEditing(true)}><Pencil size={14} /> {s.editRequest}</button>}
           {canCancel && !confirming && <button className="ink-link danger" onClick={() => setConfirming(true)}>{s.cancel}</button>}
           {confirming && (
             <span className="confirm-inline">

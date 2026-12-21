@@ -6,6 +6,7 @@ import { pushUser } from './push.ts'
 import { askChoices } from './session-buttons.ts'
 import { tutorJoinUrl, zoomButton } from './zoom-links.ts'
 import { logSessionAudit } from './session-sla.ts'
+import { notifyGroupLinks } from './group-notices.ts'
 import { assignSessionTutor, emergencyReassignTutor, revokeSessionZoom, hasValidPaymentChoice } from './sessions.ts'
 import { checkTutorOfferSla, claimTutorSlot } from './session-coordination.ts'
 import { academyText } from './academy.ts'
@@ -211,6 +212,7 @@ export async function dispatchZoomLinks(
       ])
       result.studentWa = Boolean(sent.id)
     }
+    if (s.is_group) result.group = await notifyGroupLinks(db, s, studentUrl, title, meeting, passcode).catch(() => 0)
     if (student?.email && studentUrl && env('RESEND_API_KEY')) {
       const emailTrialBody = s.is_trial && s.payment_state === 'trial'
         ? '<br/>The first 20 minutes are free. To continue after 20 minutes you pay in EGP, and you may stop after 20 minutes with no charge.'

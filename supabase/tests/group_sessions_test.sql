@@ -1,0 +1,37 @@
+begin;
+do $$
+declare a uuid; b uuid; c uuid; sid uuid:=gen_random_uuid(); code text; r jsonb; n int;
+begin
+ select id into a from profiles where role='student' order by id limit 1;
+ select id into b from profiles where role='student' and id<>a order by id limit 1;
+ select id into c from profiles where role='student' and id not in (a,b) order by id limit 1;
+ if b is null then raise exception 'test needs 2 students in the seed'; end if;
+ -- a group of 2: organizer is seated, code is made, count is 1
+ insert into sessions(id,student_id,starts_at,duration,status,is_group,group_size) values(sid,a,now()+interval '5 days',60,'requested',true,2);
+ select invite_code, student_count into code, n from sessions where id=sid;
+ if code is null or length(code)<10 or n<>1 then raise exception 'code/count wrong: % %', code, n; end if;
+ if (select count(*) from session_participants where session_id=sid and student_id=a)<>1 then raise exception 'organizer not seated'; end if;
+ -- a friend joins, twice is harmless, a third is refused (full)
+ r := join_group_session(code,b); if not (r->>'ok')::bool then raise exception 'join failed %', r; end if;
+ r := join_group_session(code,b); if not (r->>'already')::bool then raise exception 'repeat should be already %', r; end if;
+ if (select student_count from sessions where id=sid)<>2 then raise exception 'count not 2'; end if;
+ if c is not null then
+  r := join_group_session(code,c); if r->>'error'<>'full' then raise exception 'expected full, got %', r; end if;
+ end if;
+ -- unknown code, and a session starting within 12h is closed
+ if join_group_session('nope',b)->>'error'<>'not_found' then raise exception 'not_found expected'; end if;
+ update sessions set starts_at=now()+interval '6 hours' where id=sid;
+ delete from session_participants where session_id=sid and student_id=b;
+ if join_group_session(code,b)->>'error'<>'closed' then raise exception 'closed expected'; end if;
+ -- turning a solo session into a group (admin path) makes the code and seats the organizer
+ insert into sessions(id,student_id,starts_at,duration,status) values('00000000-0000-0000-0000-0000000000aa',a,now()+interval '7 days',60,'requested');
+ update sessions set is_group=true, group_size=4 where id='00000000-0000-0000-0000-0000000000aa';
+ if (select invite_code from sessions where id='00000000-0000-0000-0000-0000000000aa') is null then raise exception 'no code after conversion'; end if;
+ if (select count(*) from session_participants where session_id='00000000-0000-0000-0000-0000000000aa')<>1 then raise exception 'organizer not seated after conversion'; end if;
+ -- invalid sizes are rejected
+ begin insert into sessions(student_id,starts_at,duration,status,is_group,group_size) values(a,now()+interval '9 days',60,'requested',true,9); raise exception 'size 9 accepted';
+ exception when check_violation then null; end;
+ begin insert into sessions(student_id,starts_at,duration,status,is_group,group_size) values(a,now()+interval '9 days',60,'requested',false,3); raise exception 'solo with size accepted';
+ exception when check_violation then null; end;
+end $$;
+rollback;

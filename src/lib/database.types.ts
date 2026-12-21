@@ -225,6 +225,9 @@ export type Session = Timestamps & {
   payment_reject_reason?: string | null
   payment_proof_drive_id?: string | null
   student_count?: number
+  is_group?: boolean
+  group_size?: number | null
+  invite_code?: string | null
   is_trial?: boolean
   trial_started_at?: string | null
   trial_minutes?: number
@@ -507,6 +510,7 @@ export type MessageReview = {
 
 /** An existing file reused on another booking (files.session_id is the booking it was uploaded with). */
 export type SessionFile = { session_id: string; file_id: string; created_at: string }
+export type SessionParticipant = { session_id: string; student_id: string; joined_at: string }
 
 export type ShareLink = Timestamps & {
   token: string
@@ -594,6 +598,7 @@ export type Database = {
       staff_invites: Table<StaffInvite, 'email' | 'role', Gen>
       share_links: Table<ShareLink, 'session_id' | 'payload', Gen>
       session_files: Table<SessionFile, 'session_id' | 'file_id', 'created_at'>
+      session_participants: Table<SessionParticipant, 'session_id' | 'student_id', 'joined_at'>
       session_audit_logs: Table<SessionAuditLog, 'session_id' | 'event', 'id' | 'created_at'>
       assignments: Table<Assignment, 'student_id' | 'title', 'id' | 'ref' | 'created_at' | 'updated_at'>
       assignment_files: Table<AssignmentFile, 'assignment_id' | 'file_stage' | 'classification' | 'storage_key' | 'sha256_hash' | 'safe_file_name', 'id' | 'created_at'>

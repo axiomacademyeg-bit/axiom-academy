@@ -13,6 +13,7 @@ import { isQuietHours, logSessionAudit } from './session-sla.ts'
 import { sessionCard } from './admin-card.ts'
 import { tutorLanguage } from './tutor-time-picker.ts'
 import { createSessionNotebook } from './session-notebook.ts'
+import { notifyGroupConfirmed } from './group-notices.ts'
 
 type Thread = { session_id: string; tutor_id: string; student_id: string; expected_party: string; proposed_at: string; revision: number; state: string; updated_at: string; agreed_at?: string | null; review_reason?: string | null }
 const ZONES: Record<string, string> = { 'Africa/Cairo': 'القاهرة', 'Asia/Qatar': 'قطر', 'Asia/Riyadh': 'السعودية', 'Asia/Dubai': 'الإمارات', 'Asia/Kuwait': 'الكويت', 'Asia/Bahrain': 'البحرين', 'Asia/Muscat': 'عُمان', 'Europe/London': 'لندن' }
@@ -136,6 +137,7 @@ export async function coordinationMaintenance(db: SupabaseClient) {
         }
         // Notebook for the tutor to teach from; never blocks or fails the confirmation.
         await createSessionNotebook(db, c.session_id).catch((e) => console.error('[notebook]', e))
+    await notifyGroupConfirmed(db, c.session_id).catch((e) => console.error('[group]', e))
       } else {
         const id = c.expected_party === 'tutor' ? c.tutor_id : c.student_id
         const { data: person } = await db.from('profiles').select('phone,timezone,email').eq('id', id).single()

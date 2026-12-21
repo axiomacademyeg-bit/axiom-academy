@@ -23,6 +23,7 @@ import './axiom-student.css'
 import { COURSES_ENABLED } from '../../lib/features'
 
 const Learning = lazy(() => import('./Learning'))
+const JoinGroup = lazy(() => import('./JoinGroup'))
 
 const NAV = [
   { href: '/dashboard', key: 'home', icon: HomeIcon, Page: Home },
@@ -60,6 +61,7 @@ function Layout() {
 
   const current = VISIBLE_NAV.find((n) => n.href !== '/dashboard' && path.startsWith(n.href)) ?? VISIBLE_NAV[0]
   const Page = current.Page
+  const joinCode = path.match(/^\/dashboard\/join\/([a-z0-9]{10,16})\/?$/)?.[1] ?? null
   const pending = data.sessions.filter((x) => x.status === 'requested').length
 
   if (me.role === 'student' && needsProfile(me)) return <ProfileSetup />
@@ -108,7 +110,7 @@ function Layout() {
           <Link href="/dashboard/book" className="btn sm primary" aria-label={s.book}><CalendarPlus size={15} /></Link>
         </div>
         <main className="content">
-          <Suspense fallback={null}><Page /></Suspense>
+          <Suspense fallback={null}>{joinCode ? <JoinGroup code={joinCode} /> : <Page />}</Suspense>
         </main>
         {tour && me.role === 'student' && <StartTour onDone={() => setTour(false)} />}
       </div>

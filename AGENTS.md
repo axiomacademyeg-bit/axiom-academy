@@ -1,5 +1,5 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-21 (Recorded courses parked)_
+_Last updated: 2026-12-21 (Group sessions: invite link, seats, admin panel)_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
 
@@ -8,6 +8,15 @@ Single source of truth for this repo. Keep it updated in the same commit as any 
 - Idempotent via `session_notebooks` (migration 113, RLS on, service role only). Test and cancelled sessions are skipped. It never blocks confirmation. Tests: `supabase/tests/session_notebook_test.ts`.
 - Not done yet: a Meta template with a DOCUMENT header to deliver outside the 24h window (owner submits at Meta). The return path after the session already exists (tutor uploads the filled file on the dashboard or replies on WhatsApp; it attaches to the session).
 - **Returned notebook check (2026-12-21):** the generated PDF carries a hidden tag (`axiom-notebook:<session id>` in its Keywords). When session-reminders `deliverNotes` sends the tutor's files to the student, `vetTutorFiles` (`_shared/session-notebook.ts`) downloads each PDF and checks it: same session = sent; another session's notebook, an unreadable notebook, or a notebook-named file with no tag and a changed name = NOT sent, and the admin gets a WhatsApp alert to check it in Drive and forward by hand. Other PDFs pass untouched. Limit: a wrong file still sits in the session's file list in the dashboard.
+
+## Group sessions (2026-12-21)
+Up to 5 friends in ONE class. Owner wants to encourage it. Migration 114, test `group_sessions_test.sql`.
+- Booking: step 3 of `student/Book.tsx` asks "Just me / With friends" (2 to 5 seats). The session gets `is_group`, `group_size`, a random `invite_code` (trigger) and the organizer is seated in `session_participants` (trigger). `sessions.student_id` stays the organizer, so payment, tutor, Zoom and the coordination flow are unchanged.
+- Invite link: `https://axiomacademyeg.com/dashboard/join/<code>` (page `student/JoinGroup.tsx`; sign-in keeps the link). Edge function `group-join` (`info` / `join`) calls `join_group_session()` (locks the row; refuses full, closed, repeat). Seats close 12 hours before the class. The organizer and the admin get a notice when a friend joins. The link opens the web portal; opening the installed app directly needs Universal Links / App Links, not set up yet.
+- Friends see the session in "My sessions" (RLS via `is_session_member`); they cannot edit or cancel it. Their notices: `_shared/group-notices.ts` (confirmation after the `finish` job, Zoom link at T-5 in `dispatchZoomLinks`, tutor notes in `deliverNotes`), no price wording. The tutor sees first names only as before.
+- Admin: `admin/GroupPanel.tsx` inside the session drawer: make a solo session a group, change seats, invite link with copy and "send on WhatsApp", who is in (missing WhatsApp number flagged), and a checklist of what is left (seats, link deadline, tutor, time, payment, phones).
+- Notebook: one per group class, student label "<first> & friends"; the returned-copy check is unchanged.
+- NOT done: group prices and charging per friend (payment stays with the organizer; owner must give EGP prices per size); readiness reminder and recording notices for friends; per-friend notebooks; the button templates for friends.
 
 ## Recorded courses are PARKED (2026-12-21)
 Owner decision: hide recorded courses from the website and apps until we decide whether to run them. Code, tables, functions and docs below stay.

@@ -14,6 +14,7 @@ import { snapshot, snapshotText } from '../_shared/agent.ts'
 import { academySetup } from '../_shared/academy.ts'
 import { sendSessionUpdate } from '../_shared/session-messaging.ts'
 import { vetTutorFiles } from '../_shared/session-notebook.ts'
+import { notifyGroupNotes } from '../_shared/group-notices.ts'
 import { ensureSessionTemplates } from '../_shared/session-templates.ts'
 import { alertNewRequests } from '../_shared/session-intake.ts'
 import { zoomPlanCheck } from '../_shared/zoom-links.ts'
@@ -230,7 +231,7 @@ async function morningSummary(db: SupabaseClient) {
 /** Tutor notes reach the student about a minute after the tutor's last item: one WhatsApp + one email with Drive links. */
 async function deliverNotes(db: SupabaseClient) {
   const quiet = new Date(Date.now() - 60000).toISOString()
-  const { data: ready } = await db.from('sessions').select('id, student_id, subject_id, notes, notes_drive_id, notes_received_at, notes_wa_sent_at, notes_sent_upto')
+  const { data: ready } = await db.from('sessions').select('id, student_id, is_group, subject_id, notes, notes_drive_id, notes_received_at, notes_wa_sent_at, notes_sent_upto')
     .not('notes_received_at', 'is', null).lte('notes_received_at', quiet).gte('notes_received_at', new Date(Date.now() - 2 * 864e5).toISOString()).limit(10)
   for (const s of (ready ?? []).filter((x) => !x.notes_wa_sent_at || x.notes_received_at! > x.notes_wa_sent_at)) {
     let claim = db.from('sessions').update({ notes_wa_sent_at: new Date().toISOString() }).eq('id', s.id)
@@ -259,6 +260,7 @@ async function deliverNotes(db: SupabaseClient) {
     const to = toWa(st?.phone ?? null)
     const sent = to ? await sendSessionUpdate(db, to, 'student', `📝 ملاحظات المدرّس عن حصة ${title}:\n\n${body}\n\nموجودة كمان في حسابك: https://axiomacademyeg.com/dashboard/sessions${courseLine}`,
       [{ name: 'session_notes_ready', params: [title, body] }]) : { id: null }
+    if (s.is_group) await notifyGroupNotes(db, s, title, body).catch(() => 0)
     if (!sent.id) await notifyAdmin(db, `⚠️ Notes for ${st?.full_name ?? 'a student'} (${title}) could not be sent on WhatsApp — email and app still have them.`)
     if (st?.email && env('RESEND_API_KEY')) {
       const html = emailShell({ cmd: 'session --notes', kicker: 'Notes from your tutor', title: escHtml(subject?.title ?? 'Your session'),

@@ -18,16 +18,22 @@ const EMPTY: StudentData = { subjects: [], files: [], sessions: [], payments: []
 
 async function fetchMine(me: string): Promise<StudentData> {
   // RLS already scopes everything to this student; eq() keeps a tutor/admin's own view personal too.
+  // Group sessions a friend invited me to count as mine too (RLS lets members read them).
+  const { data: seats } = await supabase.from('session_participants').select('session_id').eq('student_id', me)
+  const memberIds = (seats ?? []).map((x) => x.session_id).filter((x) => /^[0-9a-f-]{36}$/.test(x))
   const [subjects, files, sessions, payments, links, exams] = await Promise.all([
     supabase.from('subjects').select('*').eq('student_id', me).order('created_at'),
     supabase.from('files').select('*').eq('student_id', me).order('uploaded_at', { ascending: false }),
-    supabase.from('sessions').select('*').eq('student_id', me).order('starts_at'),
+    supabase.from('sessions').select('*').or(memberIds.length ? `student_id.eq.${me},id.in.(${memberIds.join(',')})` : `student_id.eq.${me}`).order('starts_at'),
     supabase.from('payments').select('*').eq('student_id', me).order('created_at', { ascending: false }),
     supabase.from('session_files').select('*'),
     supabase.from('exams').select('*').eq('student_id', me).order('exam_date'),
   ])
+  // Subjects of the group sessions I joined (the organizer owns them), so the session shows its title.
+  const extra = [...new Set((sessions.data ?? []).filter((x) => x.student_id !== me && x.subject_id).map((x) => x.subject_id as string))]
+  const joined = extra.length ? (await supabase.from('subjects').select('*').in('id', extra)).data ?? [] : []
   return {
-    subjects: subjects.data ?? [], files: files.data ?? [], sessions: sessions.data ?? [], payments: payments.data ?? [],
+    subjects: [...(subjects.data ?? []), ...joined], files: files.data ?? [], sessions: sessions.data ?? [], payments: payments.data ?? [],
     links: links.data ?? [], tasks: [], messages: [], exams: exams.data ?? [],
   }
 }

@@ -50,6 +50,10 @@ export default function Book() {
   const [files, setFiles] = useState<File[]>([])
   const [reuse, setReuse] = useState<string[]>([])          // ids of files already in My materials
   const [fileError, setFileError] = useState<string | null>(null)
+  const [group, setGroup] = useState(false)
+  const [groupSize, setGroupSize] = useState(3)
+  const [inviteCode, setInviteCode] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [failedUploads, setFailedUploads] = useState<string[]>([])
@@ -112,6 +116,7 @@ export default function Book() {
     const { data: session, error: err } = await supabase.from('sessions').insert({
       student_id: me.id, subject_id: subjectId, starts_at: slot.start.toISOString(), duration: slot.minutes,
       status: 'requested', request_note: note.trim() || null, student_timezone: deviceTimeZone(),
+      ...(group ? { is_group: true, group_size: groupSize } : {}),
     }).select().single()
 
     if (err || !session) {
@@ -121,6 +126,7 @@ export default function Book() {
       if (m.includes('in_past')) setStep(2)
       return
     }
+    setInviteCode(group ? session.invite_code ?? null : null)
     if (reuse.length) await supabase.from('session_files').insert(reuse.map((file_id) => ({ session_id: session.id, file_id })))
     const failed = files.length ? await uploadAll(files, subjectId, session.id) : []
     if (!files.length) await reload()
@@ -130,7 +136,7 @@ export default function Book() {
     setStep('done')
   }
 
-  const reset = () => { setStep(1); setTime(''); setNote(''); setFiles([]); setReuse([]); setFailedUploads([]); setError(null) }
+  const reset = () => { setGroup(false); setInviteCode(null); setStep(1); setTime(''); setNote(''); setFiles([]); setReuse([]); setFailedUploads([]); setError(null) }
 
   if (step === 'done' && slot) {
     const ref = `AX-${slot.start.getTime().toString(36).slice(-5).toUpperCase()}`
@@ -169,6 +175,22 @@ export default function Book() {
             <li><i /> <span>{s.next3}</span></li>
           </ol>
           {failedUploads.length > 0 && <p className="hint red" style={{ padding: '0 24px' }}>{s.errFile}: {failedUploads.join(', ')}</p>}
+          {inviteCode && (() => {
+            const link = `https://axiomacademyeg.com/dashboard/join/${inviteCode}`
+            const when = `${slot.start.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}, ${slot.start.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}`
+            const msg = s.inviteMsg.replace('{subject}', subject?.title ?? '').replace('{when}', when).replace('{link}', link)
+            return (
+              <div className="invite-box" style={{ padding: '16px 24px 24px' }}>
+                <p className="slip-kicker">{s.inviteTitle}</p>
+                <p className="hint">{s.inviteHint}</p>
+                <input readOnly dir="ltr" value={link} onFocus={(e) => e.currentTarget.select()} />
+                <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                  <button className="btn" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true) }}>{copied ? s.copied : s.copyLink}</button>
+                  <a className="btn primary" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(msg)}`}>{s.shareWa}</a>
+                </div>
+              </div>
+            )
+          })()}
         </article>
 
         <div className="slip-actions">
@@ -298,7 +320,21 @@ export default function Book() {
 
         {step === 3 && (
           <>
-            <h2 className="q">{s.helpWith}</h2>
+            <h2 className="q">{s.groupWho}</h2>
+            <div className="chips" role="group" aria-label={s.groupWho} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className={`btn${!group ? ' primary' : ''}`} aria-pressed={!group} onClick={() => setGroup(false)}>{s.soloOpt}</button>
+              <button type="button" className={`btn${group ? ' primary' : ''}`} aria-pressed={group} onClick={() => setGroup(true)}>{s.groupOpt}</button>
+            </div>
+            {group && (
+              <>
+                <p className="hint" style={{ marginTop: 10 }}>{s.groupHint}</p>
+                <small>{s.groupCount}</small>
+                <div className="chips" style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+                  {[2, 3, 4, 5].map((n) => <button key={n} type="button" className={`btn${groupSize === n ? ' primary' : ''}`} aria-pressed={groupSize === n} onClick={() => setGroupSize(n)}>{n}</button>)}
+                </div>
+              </>
+            )}
+            <h2 className="q" style={{ marginTop: 22 }}>{s.helpWith}</h2>
             <textarea rows={4} dir="auto" maxLength={2000} placeholder={s.helpPlaceholder} value={note} onChange={(e) => setNote(e.target.value)} />
             <h2 className="q" style={{ marginTop: 22 }}>{s.attach}</h2>
             <div className="drop" role="button" tabIndex={0}

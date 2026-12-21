@@ -147,7 +147,7 @@ export type NotebookResult = { ok: boolean; skipped?: string; error?: string; fi
 /** Idempotent: one notebook per session. Never throws into the confirmation flow. */
 export async function createSessionNotebook(db: SupabaseClient, sessionId: string): Promise<NotebookResult> {
   try {
-    const { data: s } = await db.from('sessions').select('id, ref, student_id, tutor_id, subject_id, starts_at, is_test, status, schedule_state').eq('id', sessionId).maybeSingle()
+    const { data: s } = await db.from('sessions').select('id, ref, student_id, tutor_id, subject_id, starts_at, is_test, status, schedule_state, is_group').eq('id', sessionId).maybeSingle()
     if (!s || !s.tutor_id) return { ok: false, skipped: 'no_tutor' }
     if (s.is_test) return { ok: true, skipped: 'test_session' }
     if (s.status === 'cancelled') return { ok: true, skipped: 'cancelled' }
@@ -161,7 +161,7 @@ export async function createSessionNotebook(db: SupabaseClient, sessionId: strin
     const tz = tutor?.timezone || 'Africa/Cairo'
     const first = (n: string | null | undefined, f: string) => hardFilter(String(n ?? '').split(' ')[0]).text.trim() || f
     const when = whenIn(s.starts_at, tz)
-    const pdf = await buildNotebookPdf({ student: first(student?.full_name, 'Student'), subject: hardFilter(subject?.title ?? 'Session').text.trim() || 'Session', tutor: first(tutor?.full_name, 'Tutor'), date: when.date, time: when.time, sessionId })
+    const pdf = await buildNotebookPdf({ student: first(student?.full_name, 'Student') + (s.is_group ? ' & friends' : ''), subject: hardFilter(subject?.title ?? 'Session').text.trim() || 'Session', tutor: first(tutor?.full_name, 'Tutor'), date: when.date, time: when.time, sessionId })
     const name = `Session Notebook - ${first(student?.full_name, 'Student')} - ${s.starts_at.slice(0, 10)}.pdf`
     const driveId = await uploadToDrive(s.student_id, sessionId, name, pdf)
     const { data: file, error: fileError } = await db.from('files').insert({
