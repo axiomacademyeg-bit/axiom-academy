@@ -13,6 +13,7 @@ import { waTemplate, forward, emailAdmins, notifyAdmin, refLabel, esc as escHtml
 import { snapshot, snapshotText } from '../_shared/agent.ts'
 import { academySetup } from '../_shared/academy.ts'
 import { sendSessionUpdate } from '../_shared/session-messaging.ts'
+import { vetTutorFiles } from '../_shared/session-notebook.ts'
 import { ensureSessionTemplates } from '../_shared/session-templates.ts'
 import { alertNewRequests } from '../_shared/session-intake.ts'
 import { zoomPlanCheck } from '../_shared/zoom-links.ts'
@@ -239,7 +240,10 @@ async function deliverNotes(db: SupabaseClient) {
     const since = s.notes_wa_sent_at ?? '1970-01-01'
     const fresh = (s.notes ?? '').slice(s.notes_sent_upto).replace(/\[\d{4}-\d\d-\d\d \d\d:\d\d\]\s*/g, '').trim()
     await db.from('sessions').update({ notes_sent_upto: (s.notes ?? '').length }).eq('id', s.id)
-    const { data: files } = await db.from('files').select('original_name, storage_path').eq('session_id', s.id).eq('from_tutor', true).gt('uploaded_at', since)
+    const { data: allFiles } = await db.from('files').select('original_name, storage_path, mime_type, size').eq('session_id', s.id).eq('from_tutor', true).gt('uploaded_at', since)
+    // A notebook goes to the student only if it is verifiably this session's; anything else is held and the admin is told.
+    const { pass: files, held } = await vetTutorFiles(db, s.id, allFiles ?? [])
+    for (const h of held) await notifyAdmin(db, `⚠️ A returned file was NOT sent to the student: "${h.file.original_name}" (${h.reason}). Session ${s.id.slice(0, 8)}. Please check it in Drive and send it by hand if it is right.`)
     const links = [...(files ?? []).map((f) => `• ${f.original_name}: ${driveLink(f.storage_path.slice(6))}`), ...(fresh && s.notes_drive_id ? [`• Notes file: ${driveLink(s.notes_drive_id)}`] : [])]
     if (!fresh && !links.length) continue
     const [{ data: st }, { data: subject }] = await Promise.all([

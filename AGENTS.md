@@ -1,5 +1,5 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-21 (Session Notebook PDF automation)_
+_Last updated: 2026-12-21 (Session Notebook: returned-copy check before it reaches the student)_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
 
@@ -7,6 +7,7 @@ Single source of truth for this repo. Keep it updated in the same commit as any 
 - When a session is confirmed (the `finish` job in `_shared/session-coordination.ts`), `createSessionNotebook` (`_shared/session-notebook.ts`) builds a 30-page A4 PDF (dark spine cover + ruled pages with logo; English-only layout, tutor sees the student's FIRST name only), uploads it to the student's Drive folder, inserts a `files` row (`session_id` set, `from_tutor=false`) so it appears in the tutor dashboard session files, pushes the tutor, and tries a WhatsApp document message (only works inside the 24h window; the failure reason is kept in `session_notebooks.wa_error`).
 - Idempotent via `session_notebooks` (migration 113, RLS on, service role only). Test and cancelled sessions are skipped. It never blocks confirmation. Tests: `supabase/tests/session_notebook_test.ts`.
 - Not done yet: a Meta template with a DOCUMENT header to deliver outside the 24h window (owner submits at Meta). The return path after the session already exists (tutor uploads the filled file on the dashboard or replies on WhatsApp; it attaches to the session).
+- **Returned notebook check (2026-12-21):** the generated PDF carries a hidden tag (`axiom-notebook:<session id>` in its Keywords). When session-reminders `deliverNotes` sends the tutor's files to the student, `vetTutorFiles` (`_shared/session-notebook.ts`) downloads each PDF and checks it: same session = sent; another session's notebook, an unreadable notebook, or a notebook-named file with no tag and a changed name = NOT sent, and the admin gets a WhatsApp alert to check it in Drive and forward by hand. Other PDFs pass untouched. Limit: a wrong file still sits in the session's file list in the dashboard.
 
 ## Courses build (2026-12-21)
 

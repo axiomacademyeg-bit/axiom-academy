@@ -1,6 +1,6 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1'
 import { PDFDocument } from 'npm:pdf-lib@1.17.1'
-import { buildNotebookPdf, createSessionNotebook, NOTEBOOK_PAGES } from '../functions/_shared/session-notebook.ts'
+import { buildNotebookPdf, createSessionNotebook, inspectReturnedPdf, NOTEBOOK_PAGES } from '../functions/_shared/session-notebook.ts'
 
 const base = { subject: 'Physics', tutor: 'Sara', date: 'Thu, 24 Dec 2026', time: '8:00 PM (Cairo)' }
 
@@ -46,4 +46,17 @@ Deno.test('a second call for the same session is a no-op (unique claim)', async 
   const { db } = fakeDb({ id: 's', tutor_id: 't', student_id: 'u', is_test: false, status: 'scheduled', starts_at: '2026-12-24T18:00:00Z' }, { code: '23505' })
   const r = await createSessionNotebook(db, 's')
   assertEquals(r.skipped, 'already_created')
+})
+
+Deno.test('returned notebook: same session passes, another session or an unverifiable copy is held', async () => {
+  const mine = await buildNotebookPdf({ ...base, student: 'Omar', sessionId: 'sess-1' })
+  const other = await buildNotebookPdf({ ...base, student: 'Omar', sessionId: 'sess-2' })
+  const plain = await buildNotebookPdf({ ...base, student: 'Omar' })
+  const orig = 'Session Notebook - Omar - 2026-12-24.pdf'
+  assertEquals(await inspectReturnedPdf(mine, 'sess-1', orig, orig), { ok: true })
+  assertEquals(await inspectReturnedPdf(other, 'sess-1', orig, orig), { ok: false, reason: 'notebook_of_another_session' })
+  assertEquals(await inspectReturnedPdf(plain, 'sess-1', 'Session Notebook - Sara - 2026-12-24.pdf', orig), { ok: false, reason: 'notebook_not_verifiable' })
+  assertEquals(await inspectReturnedPdf(plain, 'sess-1', orig, orig), { ok: true })
+  assertEquals(await inspectReturnedPdf(plain, 'sess-1', 'homework.pdf', orig), { ok: true })
+  assertEquals(await inspectReturnedPdf(new TextEncoder().encode('not a pdf'), 'sess-1', 'Session Notebook - x.pdf', orig), { ok: false, reason: 'unreadable_pdf' })
 })

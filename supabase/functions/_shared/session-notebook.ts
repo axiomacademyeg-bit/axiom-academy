@@ -7,12 +7,13 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { visualOrder } from './course-certificate-pdf.ts'
 import { getAmiriBoldBytes } from './fonts/amiri-bold.ts'
 import { AXIOM_LOGO_PNG_BASE64 } from './notebook-logo.ts'
-import { env, hardFilter, waNumber, waPost, GRAPH } from './relay.ts'
+import { env, hardFilter, waNumber, waPost, GRAPH, driveDownload } from './relay.ts'
 import { pushUser } from './push.ts'
 import { whatsAppRepliesPaused } from './whatsapp-control.ts'
 
 export const NOTEBOOK_PAGES = 30
-export interface NotebookInput { student: string; subject: string; tutor: string; date: string; time: string }
+export interface NotebookInput { student: string; subject: string; tutor: string; date: string; time: string; sessionId?: string }
+export const NOTEBOOK_TAG = 'axiom-notebook:'
 
 const W = 595, H = 842
 const bg = rgb(0.11, 0.11, 0.11), lime = rgb(0.776, 0.957, 0.196)
@@ -26,6 +27,9 @@ export async function buildNotebookPdf(input: NotebookInput): Promise<Uint8Array
   const i = { student: clip(input.student, 40), subject: clip(input.subject, 48), tutor: clip(input.tutor, 40), date: clip(input.date, 32), time: clip(input.time, 48) }
   const doc = await PDFDocument.create()
   doc.registerFontkit(fontkit)
+  doc.setTitle('Axiom Academy Session Notebook')
+  doc.setProducer('Axiom Academy')
+  if (input.sessionId) doc.setKeywords([`${NOTEBOOK_TAG}${input.sessionId}`])
   const font = await doc.embedFont(getAmiriBoldBytes(), { subset: false })
   const logo = await doc.embedPng(b64(AXIOM_LOGO_PNG_BASE64))
   // deno-lint-ignore no-explicit-any
@@ -157,7 +161,7 @@ export async function createSessionNotebook(db: SupabaseClient, sessionId: strin
     const tz = tutor?.timezone || 'Africa/Cairo'
     const first = (n: string | null | undefined, f: string) => hardFilter(String(n ?? '').split(' ')[0]).text.trim() || f
     const when = whenIn(s.starts_at, tz)
-    const pdf = await buildNotebookPdf({ student: first(student?.full_name, 'Student'), subject: hardFilter(subject?.title ?? 'Session').text.trim() || 'Session', tutor: first(tutor?.full_name, 'Tutor'), date: when.date, time: when.time })
+    const pdf = await buildNotebookPdf({ student: first(student?.full_name, 'Student'), subject: hardFilter(subject?.title ?? 'Session').text.trim() || 'Session', tutor: first(tutor?.full_name, 'Tutor'), date: when.date, time: when.time, sessionId })
     const name = `Session Notebook - ${first(student?.full_name, 'Student')} - ${s.starts_at.slice(0, 10)}.pdf`
     const driveId = await uploadToDrive(s.student_id, sessionId, name, pdf)
     const { data: file, error: fileError } = await db.from('files').insert({
@@ -178,4 +182,41 @@ export async function createSessionNotebook(db: SupabaseClient, sessionId: strin
     await db.from('session_notebooks').delete().eq('session_id', sessionId).is('file_id', null)
     return { ok: false, error: String(e instanceof Error ? e.message : e).slice(0, 200) }
   }
+}
+
+export type NotebookVerdict = { ok: true } | { ok: false; reason: string }
+
+/** Pure check of a PDF a tutor sent back: is it really THIS session's notebook, and a sane PDF? Other PDFs pass untouched. */
+export async function inspectReturnedPdf(bytes: Uint8Array, sessionId: string, fileName: string, expectedName: string | null): Promise<NotebookVerdict> {
+  const looksLikeNotebook = /^session notebook\b/i.test(fileName.trim())
+  let tag: string | null = null
+  try {
+    const doc = await PDFDocument.load(bytes, { updateMetadata: false })
+    tag = (doc.getKeywords() ?? '').split(/\s+/).find((k) => k.startsWith(NOTEBOOK_TAG))?.slice(NOTEBOOK_TAG.length) ?? null
+  } catch {
+    return looksLikeNotebook ? { ok: false, reason: 'unreadable_pdf' } : { ok: true }
+  }
+  if (tag) return tag === sessionId ? { ok: true } : { ok: false, reason: 'notebook_of_another_session' }
+  if (!looksLikeNotebook) return { ok: true }
+  // Some PDF apps drop the metadata when saving: accept only the exact original file name.
+  return expectedName && fileName.trim() === expectedName ? { ok: true } : { ok: false, reason: 'notebook_not_verifiable' }
+}
+
+/** Files a tutor sent for a session, minus any notebook that fails the check. Failures are returned so the admin can be told. */
+export async function vetTutorFiles<T extends { original_name: string; storage_path: string; mime_type?: string | null; size?: number | null }>(db: SupabaseClient, sessionId: string, files: T[]) {
+  const pass: T[] = [], held: { file: T; reason: string }[] = []
+  const { data: nb } = await db.from('session_notebooks').select('file_id').eq('session_id', sessionId).maybeSingle()
+  const { data: orig } = nb?.file_id ? await db.from('files').select('original_name').eq('id', nb.file_id).maybeSingle() : { data: null }
+  let token: string | null = null
+  for (const f of files) {
+    if (!/pdf/i.test(String(f.mime_type ?? '')) && !/\.pdf$/i.test(f.original_name)) { pass.push(f); continue }
+    try {
+      token ??= await driveToken()
+      const v = await inspectReturnedPdf(await driveDownload(token, f.storage_path.replace(/^drive:/, '')), sessionId, f.original_name, orig?.original_name ?? null)
+      if (v.ok) pass.push(f); else held.push({ file: f, reason: v.reason })
+    } catch (e) {
+      held.push({ file: f, reason: `check_failed:${String(e instanceof Error ? e.message : e).slice(0, 60)}` })
+    }
+  }
+  return { pass, held }
 }
