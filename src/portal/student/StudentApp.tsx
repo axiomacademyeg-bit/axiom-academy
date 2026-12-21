@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { CalendarPlus, CalendarDays, CreditCard, ExternalLink, Globe, Library, MessageCircleQuestion, Home as HomeIcon, LogOut, Menu, UserRound, BookOpen } from 'lucide-react'
 import { Link, usePath } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
@@ -14,14 +14,14 @@ import Materials from './Materials'
 import Payments from './Payments'
 import ProfilePage from './Profile'
 import Ask from './Ask'
-import Learning from './Learning'
 import { ProfileSetup, StartTour, needsProfile, tourDone } from './Onboarding'
 import '../admin/crm.css'
 import './student.css'
 import './planner.css'
 import '../axiom.css'
 import './axiom-student.css'
-import './learning.css'
+
+const Learning = lazy(() => import('./Learning'))
 
 const NAV = [
   { href: '/dashboard', key: 'home', icon: HomeIcon, Page: Home },
@@ -107,7 +107,7 @@ function Layout() {
           <Link href="/dashboard/book" className="btn sm primary" aria-label={s.book}><CalendarPlus size={15} /></Link>
         </div>
         <main className="content">
-          <Page />
+          <Suspense fallback={null}><Page /></Suspense>
         </main>
         {tour && me.role === 'student' && <StartTour onDone={() => setTour(false)} />}
       </div>

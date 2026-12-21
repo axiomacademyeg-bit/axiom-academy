@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen, CalendarDays, Globe, Home as HomeIcon, LogOut, MessageSquare, RefreshCw, User, Users } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import { Link, navigate, usePath } from '../../lib/router'
@@ -12,13 +12,14 @@ import Schedule from './Schedule'
 import SessionPage from './SessionPage'
 import Students from './Students'
 import Profile from './Profile'
-import CourseStudio from './CourseStudio'
 import '../admin/crm.css'
 import '../student/student.css'
 import '../student/planner.css'
 import '../axiom.css'
 import '../student/axiom-student.css'
 import './tutor.css'
+
+const CourseStudio = lazy(() => import('./CourseStudio'))
 
 type Route = 'home' | 'schedule' | 'session' | 'students' | 'questions' | 'profile' | 'courses'
 
@@ -163,7 +164,7 @@ function Dashboard({ path }: { path: string }) {
 
           {route !== 'questions' && (
             route === 'profile' ? <Profile />
-              : route === 'courses' ? <CourseStudio />
+              : route === 'courses' ? <Suspense fallback={null}><CourseStudio /></Suspense>
               : route === 'students' ? <Students studentId={id} />
                 : items === null ? (!failed && <p className="tutor-empty">{s.loading}</p>)
                   : route === 'home' ? <Home items={items} unread={unread} />

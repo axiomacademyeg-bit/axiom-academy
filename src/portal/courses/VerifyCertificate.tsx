@@ -45,7 +45,7 @@ const copy = {
 } as const
 
 export default function VerifyCertificate({ code }: { code: string }) {
-  const { lang, setLang } = useI18n()
+  const { lang, toggle } = useI18n()
   const t = copy[lang]
   const [result, setResult] = useState<VerifyResult | null>(null)
   const [loading, setLoading] = useState(true)
@@ -68,7 +68,7 @@ export default function VerifyCertificate({ code }: { code: string }) {
         <a href="/" className="co-brand">AXIOM<span>{t.sub}</span></a>
         <nav>
           <Link href="/courses">{t.browse}</Link>
-          <button type="button" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}>
+          <button type="button" onClick={toggle}>
             {lang === 'ar' ? 'English' : 'العربية'}
           </button>
         </nav>
