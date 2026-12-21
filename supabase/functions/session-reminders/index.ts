@@ -217,6 +217,8 @@ async function morningSummary(db: SupabaseClient) {
   const day = `${get('year')}-${get('month')}-${get('day')}`
   const { data: st } = await db.from('assistant_state').select('value').eq('key', 'morning').maybeSingle()
   if (st?.value === day) return
+  const expired = await db.rpc('expire_course_orders')
+  if (expired.error) console.error('[reminders] course order expiry', expired.error.message)
   await db.from('assistant_state').upsert({ key: 'morning', value: day, updated_at: new Date().toISOString() })
   await notifyAdmin(db, snapshotText(await snapshot(db)))
   await syncMetaCustomAudiences(db).catch((e) => console.error('[reminders] meta audiences', e))

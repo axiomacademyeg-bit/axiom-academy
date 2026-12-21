@@ -5,6 +5,11 @@ Deno.serve(async (req) => {
   if (auth instanceof Response) return auth
   if (auth.role !== 'student') return reply({ error: 'student_only' }, 403)
   const input = await req.json().catch(() => ({}))
+  if (input.action === 'cancel') {
+    if (!uuid(input.order_id)) return reply({ error: 'invalid_input' }, 400)
+    const { data, error } = await auth.db.rpc('cancel_course_order', { p_student: auth.userId, p_order: input.order_id })
+    return reply(error || !data ? { error: 'cancel_failed' } : { ok: true }, error || !data ? 409 : 200)
+  }
   if (!uuid(input.course_id) || (input.coupon_code != null && (typeof input.coupon_code !== 'string' || input.coupon_code.length > 32))) return reply({ error: 'invalid_input' }, 400)
   const { data, error } = await auth.db.rpc('create_course_order', { p_student: auth.userId, p_course: input.course_id, p_code: input.coupon_code?.trim() || null })
   if (error) return reply({ error: error.message.includes('invalid_coupon') ? 'invalid_coupon' : error.message.includes('already_enrolled') ? 'already_enrolled' : 'checkout_failed' }, 400)
