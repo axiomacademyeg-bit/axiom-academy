@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
-import type { Course, CourseCategory, CourseOrder, Coupon, Enrollment } from '../../lib/database.types'
+import type { Course, CourseCategory, CourseOrder, CourseReview, Coupon, Enrollment } from '../../lib/database.types'
 import { useS } from './data'
 import './courses-admin.css'
 
 const text = {
   en: {
     title: 'Courses', review: 'Review', all: 'All courses', orders: 'Orders', categories: 'Categories', coupons: 'Coupons',
-    enrollments: 'Enrollments', funnel: 'Funnel', marketing: 'Marketing',
+    enrollments: 'Enrollments', funnel: 'Funnel', marketing: 'Marketing', reviews: 'Reviews',
+    hide: 'Hide', unhide: 'Show', reported: 'Reported', hiddenLabel: 'Hidden',
+    refundPolicyTitle: 'Refund policy (shown to students)', policyEn: 'English policy', policyAr: 'Arabic policy',
     empty: 'Nothing here yet.', load: 'Loading...', error: 'Could not load courses.', retry: 'Retry',
     approve: 'Approve', reject: 'Reject', archive: 'Archive', unarchive: 'Publish again',
     feature: 'Feature course', unfeature: 'Remove featured', note: 'Reason or note', amount: 'Amount',
@@ -28,7 +30,9 @@ const text = {
   },
   ar: {
     title: 'الكورسات', review: 'المراجعة', all: 'كل الكورسات', orders: 'الطلبات', categories: 'التصنيفات', coupons: 'الكوبونات',
-    enrollments: 'الاشتراكات', funnel: 'التحويل', marketing: 'التسويق',
+    enrollments: 'الاشتراكات', funnel: 'التحويل', marketing: 'التسويق', reviews: 'التقييمات',
+    hide: 'إخفاء', unhide: 'إظهار', reported: 'مبلّغ عنه', hiddenLabel: 'مخفي',
+    refundPolicyTitle: 'سياسة الاسترداد (تظهر للطلاب)', policyEn: 'السياسة بالإنجليزي', policyAr: 'السياسة بالعربي',
     empty: 'مفيش حاجة هنا دلوقتي.', load: 'بنحمّل...', error: 'الكورسات مش ظاهرة دلوقتي.', retry: 'حاول تاني',
     approve: 'وافق', reject: 'ارفض', archive: 'أرشف', unarchive: 'انشر تاني',
     feature: 'ميّز الكورس', unfeature: 'إلغاء التمييز', note: 'سبب الرفض أو ملاحظة', amount: 'المبلغ',
@@ -49,7 +53,7 @@ const text = {
   },
 } as const
 
-type Tab = 'review' | 'all' | 'orders' | 'categories' | 'coupons' | 'enrollments' | 'funnel' | 'marketing'
+type Tab = 'review' | 'all' | 'orders' | 'categories' | 'coupons' | 'enrollments' | 'reviews' | 'funnel' | 'marketing'
 type AbandonedRow = { order_id: string; course_title: string; student_name: string; phone: string | null; amount_egp: number; created_at: string; referral_code: string | null; wa_link: string | null }
 type BroadcastDraft = { count: number; csv: string; message_ar: string; message_en: string; slug: string }
 
@@ -61,6 +65,8 @@ export default function Courses() {
   const [categories, setCategories] = useState<CourseCategory[]>([])
   const [coupons, setCoupons] = useState<Coupon[]>([])
   const [enrollments, setEnrollments] = useState<Enrollment[]>([])
+  const [reviews, setReviews] = useState<CourseReview[]>([])
+  const [refundPolicy, setRefundPolicy] = useState({ en: '', ar: '' })
   const [funnels, setFunnels] = useState<Record<string, Record<string, number>>>({})
   const [abandoned, setAbandoned] = useState<AbandonedRow[]>([])
   const [banner, setBanner] = useState({ active: false, text_en: '', text_ar: '', href: '/courses' })
@@ -78,26 +84,29 @@ export default function Courses() {
 
   const load = useCallback(async () => {
     setLoading(true)
-    const [a, b, c, d, e, f, ab, ms] = await Promise.all([
+    const [a, b, c, d, e, rv, f, ab, ms] = await Promise.all([
       supabase.from('courses').select('*').order('created_at', { ascending: false }),
       supabase.from('course_orders').select('*').order('created_at', { ascending: false }).limit(200),
       supabase.from('course_categories').select('*').order('position'),
       supabase.from('coupons').select('*').order('created_at', { ascending: false }),
       supabase.from('enrollments').select('*').order('created_at', { ascending: false }).limit(100),
+      supabase.from('course_reviews').select('*').order('reported', { ascending: false }).order('created_at', { ascending: false }).limit(200),
       supabase.functions.invoke<{ funnels?: Record<string, Record<string, number>> }>('course-admin', { body: { action: 'course_funnel' } }),
       supabase.functions.invoke<{ rows?: AbandonedRow[] }>('course-admin', { body: { action: 'abandoned_checkouts' } }),
-      supabase.functions.invoke<{ banner?: { active: boolean; text_en: string; text_ar: string; href: string }; recap_enabled?: boolean; recap_url?: string }>('course-admin', { body: { action: 'get_marketing_settings' } }),
+      supabase.functions.invoke<{ banner?: { active: boolean; text_en: string; text_ar: string; href: string }; recap_enabled?: boolean; recap_url?: string; refund_policy?: { en: string; ar: string } }>('course-admin', { body: { action: 'get_marketing_settings' } }),
     ])
     setCourses((a.data ?? []) as Course[])
     setOrders((b.data ?? []) as CourseOrder[])
     setCategories((c.data ?? []) as CourseCategory[])
     setCoupons((d.data ?? []) as Coupon[])
     setEnrollments((e.data ?? []) as Enrollment[])
+    setReviews((rv.data ?? []) as CourseReview[])
     setFunnels(f.data?.funnels ?? {})
     setAbandoned(ab.data?.rows ?? [])
     if (ms.data?.banner) setBanner(ms.data.banner)
     if (typeof ms.data?.recap_enabled === 'boolean') setRecapEnabled(ms.data.recap_enabled)
     if (ms.data?.recap_url) setRecapUrl(ms.data.recap_url)
+    if (ms.data?.refund_policy) setRefundPolicy(ms.data.refund_policy)
     setError(Boolean(a.error || b.error || c.error || d.error || e.error))
     setLoading(false)
   }, [])
@@ -205,6 +214,20 @@ export default function Courses() {
     setWorking(false); setNotice(err ? t.error : t.refreshed)
   }
 
+  const toggleReview = async (r: CourseReview) => {
+    setWorking(true); setNotice('')
+    const { error: err } = await supabase.functions.invoke('course-admin', { body: { action: 'toggle_review_hidden', review_id: r.id, hidden: !r.hidden } })
+    setWorking(false); setNotice(err ? t.error : t.refreshed)
+    if (!err) void load()
+  }
+
+  const saveRefundPolicy = async (e: FormEvent) => {
+    e.preventDefault()
+    setWorking(true); setNotice('')
+    const { error: err } = await supabase.functions.invoke('course-admin', { body: { action: 'set_refund_policy', en: refundPolicy.en, ar: refundPolicy.ar } })
+    setWorking(false); setNotice(err ? t.error : t.refreshed)
+  }
+
   const prepareBroadcast = async () => {
     if (!broadcastCourse) return
     setWorking(true); setNotice('')
@@ -229,7 +252,7 @@ export default function Courses() {
     <div className="ca-page">
       <header className="page-head"><h1>{t.title}</h1></header>
       <div className="ca-tabs" role="tablist">
-        {(['review', 'all', 'orders', 'categories', 'coupons', 'enrollments', 'funnel', 'marketing'] as Tab[]).map((x) => (
+        {(['review', 'all', 'orders', 'categories', 'coupons', 'enrollments', 'reviews', 'funnel', 'marketing'] as Tab[]).map((x) => (
           <button key={x} role="tab" aria-selected={tab === x} className={tab === x ? 'active' : ''} onClick={() => setTab(x)}>{t[x]}</button>
         ))}
       </div>
@@ -358,6 +381,24 @@ export default function Courses() {
           </div>
         </>}
 
+        {tab === 'reviews' && (
+          <div className="ca-list">
+            {reviews.length === 0 ? <p>{t.empty}</p> : reviews.map((r) => (
+              <article className="ca-row" key={r.id}>
+                <div>
+                  <small>{r.rating} / 5 · {r.student_first_name}{r.reported ? ` · ${t.reported}` : ''}{r.hidden ? ` · ${t.hiddenLabel}` : ''}</small>
+                  <h2>{courses.find((c) => c.id === r.course_id)?.title ?? r.course_id}</h2>
+                  {r.comment && <p>{r.comment}</p>}
+                  {r.report_reason && <p><small>{r.report_reason}</small></p>}
+                </div>
+                <div className="ca-actions">
+                  <button disabled={working} onClick={() => void toggleReview(r)}>{r.hidden ? t.unhide : t.hide}</button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+
         {tab === 'funnel' && (
           <div className="ca-list">
             {courses.map((c) => {
@@ -398,6 +439,13 @@ export default function Courses() {
                 <input aria-label={t.recapUrl} placeholder={t.recapUrl} value={recapUrl} onChange={(e) => setRecapUrl(e.target.value)} />
                 <button disabled={working}>{t.save}</button>
               </div>
+            </form>
+
+            <form className="ca-row" onSubmit={(e) => void saveRefundPolicy(e)} style={{ display: 'grid', gap: 10 }}>
+              <h2>{t.refundPolicyTitle}</h2>
+              <label className="ca-note">{t.policyEn}<textarea value={refundPolicy.en} onChange={(e) => setRefundPolicy({ ...refundPolicy, en: e.target.value })} /></label>
+              <label className="ca-note">{t.policyAr}<textarea value={refundPolicy.ar} onChange={(e) => setRefundPolicy({ ...refundPolicy, ar: e.target.value })} /></label>
+              <div><button disabled={working}>{t.save}</button></div>
             </form>
 
             <section className="ca-row" style={{ display: 'grid', gap: 10 }}>

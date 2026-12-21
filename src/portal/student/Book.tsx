@@ -40,7 +40,7 @@ export default function Book() {
     return qSub ? 2 : 1
   })
   const [subjectId, setSubjectId] = useState<string>(() => new URLSearchParams(window.location.search).get('subject') ?? '')
-  const [newTitle, setNewTitle] = useState('')
+  const [newTitle, setNewTitle] = useState(() => new URLSearchParams(window.location.search).get('topic') ?? '')
   const [newCode, setNewCode] = useState('')
   // Any date, any time, any length — in the student's own (device) timezone.
   const [date, setDate] = useState(() => isoDay(new Date(Date.now() + 86400000)))

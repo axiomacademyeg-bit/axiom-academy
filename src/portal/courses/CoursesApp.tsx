@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
-import { ArrowLeft, ArrowRight, BookOpen, Check, Copy, Play, Search, Share2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, Check, Copy, Flag, Play, Search, Share2, Video, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Link, navigate, usePath } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
 import { useI18n } from '../i18n'
-import type { Course, CourseCategory, CourseOrder, CourseSection, Lecture } from '../../lib/database.types'
+import type { Course, CourseCategory, CourseOrder, CourseReview, CourseSection, Lecture } from '../../lib/database.types'
 import { courseStrings } from './strings'
 import './courses.css'
 
@@ -46,9 +46,9 @@ function Preview({ courseId, lectureId, label, forceOpen }: { courseId: string; 
   const [src, setSrc] = useState<string | null>(null)
   const [error, setError] = useState(false)
   const [open, setOpen] = useState(false)
-  useEffect(() => { if (forceOpen && forceOpen > 0) setOpen(true) }, [forceOpen])
+  const isOpen = open || Boolean(forceOpen && forceOpen > 0)
   useEffect(() => {
-    if (!open) return
+    if (!isOpen) return
     let live = true
     logCourseEvent(courseId, 'preview_play', { lecture_id: lectureId })
     const fetchToken = async () => {
@@ -63,10 +63,10 @@ function Preview({ courseId, lectureId, label, forceOpen }: { courseId: string; 
     void fetchToken().catch(() => { if (live) setError(true) })
     const timer = setInterval(() => { void fetchToken().catch(() => {}) }, 8 * 60_000)
     return () => { live = false; clearInterval(timer) }
-  }, [courseId, lectureId, open])
+  }, [courseId, lectureId, isOpen])
   return (
     <div className="co-preview">
-      {open ? src ? (
+      {isOpen ? src ? (
         <video src={src} controls controlsList="nodownload" disablePictureInPicture onContextMenu={(e) => e.preventDefault()} aria-label={label} />
       ) : (
         <p>{error ? label : '...'}</p>
@@ -106,7 +106,7 @@ export default function CoursesApp() {
     Promise.all([
       supabase.from('courses').select('*').eq('status', 'published').order('published_at', { ascending: false }),
       supabase.from('course_categories').select('*').order('position'),
-      supabase.rpc('public_course_banner' as never),
+      supabase.rpc('public_course_banner'),
     ]).then(([a, b, ban]) => {
       if (!live) return
       setBusy(false)
@@ -212,13 +212,13 @@ export default function CoursesApp() {
 function Catalog({ courses, categories }: { courses: Course[]; categories: CourseCategory[] }) {
   const { lang } = useI18n(); const t = courseStrings[lang]
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '')
-  const [category, setCategory] = useState('')
+  const [categoryOverride, setCategory] = useState<string | null>(null)
   const [sort, setSort] = useState('popular')
-  useEffect(() => {
+  const category = useMemo(() => {
+    if (categoryOverride !== null) return categoryOverride
     const slug = new URLSearchParams(window.location.search).get('category')
-    const found = categories.find((c) => c.slug === slug)
-    if (found) setCategory(found.id)
-  }, [categories])
+    return categories.find((c) => c.slug === slug)?.id ?? ''
+  }, [categoryOverride, categories])
   const shown = useMemo(() => courses
     .filter((c) => (!category || c.category_id === category) && `${c.title} ${c.subtitle}`.toLowerCase().includes(query.toLowerCase()))
     .sort((a, b) => Number(b.featured) - Number(a.featured) || (
@@ -283,6 +283,8 @@ function CourseDetail({ course, categories }: { course: Course | null; categorie
   const [method, setMethod] = useState<'vodafone_cash' | 'instapay'>('vodafone_cash'); const [busy, setBusy] = useState(false); const [message, setMessage] = useState('')
   const [copied, setCopied] = useState(false); const [previewTrigger, setPreviewTrigger] = useState(0)
   const [previewModal, setPreviewModal] = useState<{ title: string; type: 'text' | 'pdf'; body?: string; url?: string } | null>(null)
+  const [reviews, setReviews] = useState<CourseReview[]>([])
+  const [refundPolicy, setRefundPolicy] = useState<{ en?: string; ar?: string } | null>(null)
 
   useEffect(() => {
     if (!course) return
@@ -293,7 +295,15 @@ function CourseDetail({ course, categories }: { course: Course | null; categorie
     Promise.all([
       supabase.from('course_sections').select('*').eq('course_id', course.id).order('position'),
       supabase.from('lectures').select('id,section_id,course_id,title,type,position,duration_seconds,is_preview,created_at,updated_at').eq('course_id', course.id).order('position'),
-    ]).then(([a, b]) => { if (live) { setSections((a.data ?? []) as CourseSection[]); setLectures((b.data ?? []) as Lecture[]) } })
+      supabase.from('course_reviews').select('id,course_id,student_first_name,rating,comment,created_at').eq('course_id', course.id).order('created_at', { ascending: false }).limit(20),
+      supabase.rpc('public_course_refund_policy'),
+    ]).then(([a, b, r, p]) => {
+      if (!live) return
+      setSections((a.data ?? []) as CourseSection[])
+      setLectures((b.data ?? []) as Lecture[])
+      setReviews((r.data ?? []) as CourseReview[])
+      if (p.data && typeof p.data === 'object') setRefundPolicy(p.data as { en?: string; ar?: string })
+    })
     return () => { live = false }
   }, [course])
 
@@ -324,6 +334,16 @@ function CourseDetail({ course, categories }: { course: Course | null; categorie
     try { await navigator.clipboard.writeText(shareUrl); setCopied(true); setTimeout(() => setCopied(false), 2000) }
     catch { setMessage(shareUrl) }
   }
+
+  const reportReview = async (reviewId: string) => {
+    if (!session) { navigate(`/login?next=${encodeURIComponent(`/courses/${course.slug}`)}`); return }
+    const { error } = await supabase.functions.invoke('course-community', { body: { action: 'report_review', review_id: reviewId, reason: 'Reported from course page' } })
+    setMessage(error ? t.error : lang === 'ar' ? 'اتبلّغ عنه للمراجعة.' : 'Reported for review.')
+  }
+
+  const liveTutorUrl = `/dashboard/book?topic=${encodeURIComponent(course.title)}`
+  const askLiveHref = session ? liveTutorUrl : `/login?next=${encodeURIComponent(liveTutorUrl)}`
+  const policyText = lang === 'ar' ? refundPolicy?.ar : refundPolicy?.en
 
   const openLecturePreview = async (l: Lecture) => {
     if (l.type === 'video') {
@@ -385,6 +405,7 @@ function CourseDetail({ course, categories }: { course: Course | null; categorie
           </div>
           <div className="co-share">
             {preview && <button type="button" className="co-share-primary" onClick={() => void openLecturePreview(preview)}><Play size={16} aria-hidden />{t.watchPreview}</button>}
+            <Link href={askLiveHref}><Video size={16} aria-hidden />{t.askLive}</Link>
             <button type="button" onClick={() => void copyShare()}><Copy size={16} aria-hidden />{copied ? t.shareCopied : t.shareCopy}</button>
             <a href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener noreferrer"><Share2 size={16} aria-hidden />{t.shareWhatsApp}</a>
           </div>
@@ -412,6 +433,24 @@ function CourseDetail({ course, categories }: { course: Course | null; categorie
           </section>
           <section><h2>{t.requirements}</h2><ul>{course.requirements.map((x) => <li key={x}>{x}</li>)}</ul></section>
           <section><h2>{t.description}</h2><p className="co-description">{course.description}</p></section>
+          <section>
+            <h2>{t.reviews}{course.rating_count > 0 ? ` (${course.rating_avg.toFixed(1)} / 5)` : ''}</h2>
+            {reviews.length === 0 ? <p>{t.noReviews}</p> : (
+              <div className="co-review-list">
+                {reviews.map((r) => (
+                  <article key={r.id} className="co-review-item">
+                    <header>
+                      <b>{r.student_first_name}</b>
+                      <span>{r.rating} / 5</span>
+                      <button type="button" onClick={() => void reportReview(r.id)} aria-label={lang === 'ar' ? 'إبلاغ' : 'Report'}><Flag size={14} aria-hidden /></button>
+                    </header>
+                    {r.comment && <p>{r.comment}</p>}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+          {policyText && <section><h2>{t.refundPolicy}</h2><p>{policyText}</p></section>}
         </div>
 
         <aside id="buy" className="co-buy">

@@ -263,5 +263,77 @@ Deno.serve(async (req) => {
     return reply({ ok: true })
   }
 
+  if (action === 'toggle_review_hidden') {
+    if (!uuid(input.review_id) || typeof input.hidden !== 'boolean') return reply({ error: 'invalid_input' }, 400)
+    const { data: rev, error } = await auth.db
+      .from('course_reviews')
+      .update({ hidden: input.hidden, reported: false, updated_at: new Date().toISOString() })
+      .eq('id', input.review_id)
+      .select('id,course_id')
+      .maybeSingle()
+    if (error || !rev) return reply({ error: 'update_failed' }, 404)
+    await auth.db.from('course_audit_logs').insert({
+      course_id: rev.course_id,
+      actor_id: auth.userId,
+      event: input.hidden ? 'review_hidden' : 'review_unhidden',
+      detail: { review_id: rev.id },
+    })
+    return reply({ ok: true })
+  }
+
+  if (action === 'record_payout') {
+    if (!uuid(input.instructor_id)) return reply({ error: 'invalid_instructor_id' }, 400)
+    const reference = typeof input.reference === 'string' ? input.reference.trim().slice(0, 120) : null
+    const notes = typeof input.notes === 'string' ? input.notes.trim().slice(0, 500) : null
+    let query = auth.db
+      .from('course_earnings')
+      .select('id,net_egp')
+      .eq('instructor_id', input.instructor_id)
+      .eq('status', 'pending')
+    if (Array.isArray(input.earning_ids) && input.earning_ids.length > 0 && input.earning_ids.every(uuid)) {
+      query = query.in('id', input.earning_ids)
+    }
+    const { data: pending, error: fetchErr } = await query
+    if (fetchErr || !pending?.length) return reply({ error: 'no_pending_earnings' }, 400)
+    const total = Number(pending.reduce((sum, row) => sum + Number(row.net_egp), 0).toFixed(2))
+    if (total <= 0) return reply({ error: 'zero_amount' }, 400)
+    const { data: payout, error: payErr } = await auth.db
+      .from('course_payouts')
+      .insert({
+        instructor_id: input.instructor_id,
+        amount_egp: total,
+        reference: reference || null,
+        notes: notes || null,
+        recorded_by: auth.userId,
+        paid_at: new Date().toISOString(),
+      })
+      .select('id,instructor_id,amount_egp,reference,paid_at')
+      .single()
+    if (payErr || !payout) return reply({ error: 'payout_failed' }, 500)
+    const ids = pending.map((r) => r.id)
+    const { error: updErr } = await auth.db
+      .from('course_earnings')
+      .update({ status: 'paid', payout_id: payout.id, updated_at: new Date().toISOString() })
+      .in('id', ids)
+      .eq('status', 'pending')
+    if (updErr) return reply({ error: 'earnings_update_failed' }, 500)
+    await auth.db.from('course_audit_logs').insert({
+      actor_id: auth.userId,
+      event: 'payout_recorded',
+      detail: { payout_id: payout.id, instructor_id: input.instructor_id, amount_egp: total, reference, count: ids.length },
+    })
+    return reply({ ok: true, payout })
+  }
+
+  if (action === 'set_refund_policy') {
+    const en = typeof input.en === 'string' ? input.en.trim().slice(0, 2000) : ''
+    const ar = typeof input.ar === 'string' ? input.ar.trim().slice(0, 2000) : ''
+    const value = JSON.stringify({ en, ar })
+    const { error } = await auth.db
+      .from('assistant_state')
+      .upsert({ key: 'course_refund_policy', value, updated_at: new Date().toISOString() })
+    return reply(error ? { error: 'save_failed' } : { ok: true }, error ? 500 : 200)
+  }
+
   return reply({ error: 'unknown_action' }, 400)
 })

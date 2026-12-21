@@ -1,5 +1,6 @@
 import { courseRequest, reply, uuid } from '../_shared/course-api.ts'
 import { adminCard } from '../_shared/admin-card.ts'
+import { routeAlert } from '../_shared/admin-alerts.ts'
 import { notifyAdmin } from '../_shared/relay.ts'
 
 Deno.serve(async (req) => {
@@ -20,6 +21,6 @@ Deno.serve(async (req) => {
   ])
   const card = adminCard({ icon: '💳', title: 'إيصال كورس للمراجعة', rows: [['الطالب', student?.full_name], ['الكورس', course?.title], ['المبلغ', `${order.amount_egp} EGP`]], ask: 'راجع الإيصال ووافق أو ارفض من لوحة التحكم', link: `https://axiomacademyeg.com/admin/courses?order=${order.id}` })
   await auth.db.from('course_events').insert({ course_id: order.course_id, user_id: auth.userId, event_name: 'receipt_uploaded', meta: { order_id: order.id, method: input.payment_method } })
-  await notifyAdmin(auth.db, card)
+  if (routeAlert(card).level === 'send') await notifyAdmin(auth.db, card)
   return reply({ ok: true })
 })

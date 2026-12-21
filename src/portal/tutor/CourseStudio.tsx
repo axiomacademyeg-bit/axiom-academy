@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ChangeEvent } from 'react'
 import { ArrowDown, ArrowUp, Copy, Plus, Upload } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
-import type { Course, CourseSection, Lecture, Database } from '../../lib/database.types'
+import type { Course, CourseAnswer, CourseEarning, CoursePayout, CourseQuestion, CourseSection, Lecture, Database } from '../../lib/database.types'
 import { useT } from './api'
 import './course-studio.css'
 
@@ -18,6 +18,9 @@ const copy = {
     inReview: 'Waiting for admin review', published: 'Published. Ask admin to reopen it for edits.', progress: 'Uploading',
     name: 'Course name', choose: 'Choose a course', noLessons: 'Add a section and lessons before sending for review.',
     video: 'Video', pdf: 'PDF', text: 'Text', refLink: 'Your referral link', copyLink: 'Copy link', copied: 'Copied',
+    earnings: 'Course earnings', earnedTotal: 'Earned', pending: 'Pending', paidOut: 'Paid out',
+    qaTitle: 'Course Q&A', qaEmpty: 'No student questions yet.', reply: 'Reply', replyPlaceholder: 'Write an answer (no contact info or prices)',
+    filterBlocked: 'Blocked: do not share phone numbers, emails, links, or discuss prices.',
   },
   ar: {
     create: 'اعمل كورس جديد', title: 'اسم الكورس', slug: 'رابط الكورس', subtitle: 'وصف في سطر', description: 'عن الكورس',
@@ -30,6 +33,9 @@ const copy = {
     inReview: 'في انتظار مراجعة الإدارة', published: 'الكورس منشور. كلّم الإدارة لو عايز تعدّل.', progress: 'جارٍ الرفع',
     name: 'اسم الكورس', choose: 'اختار كورس', noLessons: 'أضف قسم ودروس قبل ما تبعته للمراجعة.',
     video: 'فيديو', pdf: 'PDF', text: 'نص', refLink: 'رابط الإحالة الخاص بك', copyLink: 'انسخ الرابط', copied: 'اتنسخ',
+    earnings: 'أرباح الكورسات', earnedTotal: 'الإجمالي', pending: 'معلّق', paidOut: 'مدفوع',
+    qaTitle: 'أسئلة الطلاب', qaEmpty: 'مفيش أسئلة لسه.', reply: 'رد', replyPlaceholder: 'اكتب إجابة (بدون بيانات تواصل أو أسعار)',
+    filterBlocked: 'الرسالة اتمنعت: ممنوع مشاركة بيانات تواصل أو روابط أو الكلام في الأسعار.',
   },
 } as const
 
@@ -61,11 +67,22 @@ export default function CourseStudio() {
   const [lessonTitle, setLessonTitle] = useState(''); const [lessonType, setLessonType] = useState<'video' | 'pdf' | 'text'>('video'); const [sectionId, setSectionId] = useState('')
   const [message, setMessage] = useState(''); const [loading, setLoading] = useState(true); const [uploading, setUploading] = useState<Record<string, number>>({})
   const [copiedRef, setCopiedRef] = useState(false)
+  const [earnings, setEarnings] = useState<CourseEarning[]>([])
+  const [payouts, setPayouts] = useState<CoursePayout[]>([])
+  const [questions, setQuestions] = useState<CourseQuestion[]>([])
+  const [answers, setAnswers] = useState<CourseAnswer[]>([])
+  const [replyDraft, setReplyDraft] = useState<Record<string, string>>({})
 
   const load = useCallback(async () => {
     if (!profile) return
-    const { data } = await supabase.from('courses').select('*').eq('instructor_id', profile.id).order('created_at', { ascending: false })
+    const [{ data }, { data: earn }, { data: pay }] = await Promise.all([
+      supabase.from('courses').select('*').eq('instructor_id', profile.id).order('created_at', { ascending: false }),
+      supabase.from('course_earnings').select('*').eq('instructor_id', profile.id).order('created_at', { ascending: false }),
+      supabase.from('course_payouts').select('*').eq('instructor_id', profile.id).order('paid_at', { ascending: false }).limit(20),
+    ])
     setCourses((data ?? []) as Course[])
+    setEarnings((earn ?? []) as CourseEarning[])
+    setPayouts((pay ?? []) as CoursePayout[])
     setSelected((current) => current ?? data?.[0]?.id ?? null)
     setLoading(false)
   }, [profile])
@@ -74,12 +91,19 @@ export default function CourseStudio() {
   const course = courses.find((c) => c.id === selected)
 
   const refreshContent = useCallback(async (id: string) => {
-    const [a, b] = await Promise.all([
+    const [a, b, q] = await Promise.all([
       supabase.from('course_sections').select('*').eq('course_id', id).order('position'),
       supabase.from('lectures').select('id,section_id,course_id,title,type,position,duration_seconds,is_preview,created_at,updated_at').eq('course_id', id).order('position'),
+      supabase.from('course_questions').select('*').eq('course_id', id).order('created_at', { ascending: false }),
     ])
     setSections((a.data ?? []) as CourseSection[])
     setLectures((b.data ?? []) as Lecture[])
+    const qList = (q.data ?? []) as CourseQuestion[]
+    setQuestions(qList)
+    if (qList.length) {
+      const { data: ans } = await supabase.from('course_answers').select('*').in('question_id', qList.map((x) => x.id)).order('created_at', { ascending: true })
+      setAnswers((ans ?? []) as CourseAnswer[])
+    } else setAnswers([])
     setSectionId((old) => old || a.data?.[0]?.id || '')
   }, [])
 
@@ -205,6 +229,27 @@ export default function CourseStudio() {
     catch { setMessage(refUrl) }
   }
 
+  const replyToQuestion = async (questionId: string) => {
+    if (!course) return
+    const body = (replyDraft[questionId] ?? '').trim()
+    if (body.length < 2) return
+    const { data, error } = await supabase.functions.invoke<{ ok?: boolean; error?: string }>('course-community', {
+      body: { action: 'post_answer', question_id: questionId, body },
+    })
+    if (error || !data?.ok) {
+      setMessage(data?.error === 'contact_or_price_blocked' || error?.message?.includes('422') ? t.filterBlocked : t.error)
+      return
+    }
+    setReplyDraft((prev) => ({ ...prev, [questionId]: '' }))
+    setMessage(t.saved)
+    void refreshContent(course.id)
+  }
+
+  const activeEarnings = earnings.filter((e) => e.status !== 'reversed')
+  const totalEarned = activeEarnings.reduce((sum, e) => sum + Number(e.net_egp), 0)
+  const pendingEarned = earnings.filter((e) => e.status === 'pending').reduce((sum, e) => sum + Number(e.net_egp), 0)
+  const paidEarned = earnings.filter((e) => e.status === 'paid').reduce((sum, e) => sum + Number(e.net_egp), 0)
+
   return (
     <div className="cs-page">
       <div className="cs-create">
@@ -213,6 +258,21 @@ export default function CourseStudio() {
         <button type="button" onClick={() => void create()}><Plus size={16} aria-hidden />{t.create}</button>
       </div>
       {message && <p role="status" className="cs-notice">{message}</p>}
+      <section className="cs-section" aria-label={t.earnings} style={{ marginBottom: 20 }}>
+        <h3>{t.earnings}</h3>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, padding: 14 }}>
+          <span><small>{t.earnedTotal}: </small><b>{totalEarned.toFixed(2)} EGP</b></span>
+          <span><small>{t.pending}: </small><b>{pendingEarned.toFixed(2)} EGP</b></span>
+          <span><small>{t.paidOut}: </small><b>{paidEarned.toFixed(2)} EGP</b></span>
+        </div>
+        {payouts.length > 0 && (
+          <div style={{ padding: '0 14px 14px', display: 'grid', gap: 6 }}>
+            {payouts.slice(0, 5).map((p) => (
+              <small key={p.id}>{p.paid_at.slice(0, 10)} · {Number(p.amount_egp).toFixed(2)} EGP{p.reference ? ` · ${p.reference}` : ''}</small>
+            ))}
+          </div>
+        )}
+      </section>
       {loading ? <p>{t.loading}</p> : !courses.length ? <p>{t.empty}</p> : <>
         <div className="cs-choose">
           {courses.map((c) => <button type="button" key={c.id} className={selected === c.id ? 'active' : ''} onClick={() => setSelected(c.id)}>{c.title}<small>{c.status}</small></button>)}
@@ -272,6 +332,25 @@ export default function CourseStudio() {
                 </div>
                 <button type="button" className="cs-submit" onClick={() => void submit()}>{t.review}</button>
               </>}
+              <h2>{t.qaTitle}</h2>
+              {questions.length === 0 ? <p>{t.qaEmpty}</p> : questions.map((q) => (
+                <section className="cs-section" key={q.id}>
+                  <h3>{q.author_name} · {q.created_at.slice(0, 10)}</h3>
+                  <div style={{ padding: 14, display: 'grid', gap: 10 }}>
+                    <p style={{ margin: 0 }}>{q.body}</p>
+                    {answers.filter((a) => a.question_id === q.id).map((a) => (
+                      <div key={a.id} style={{ borderInlineStart: '1px solid #4a4a46', paddingInlineStart: 12 }}>
+                        <small>{a.author_name}</small>
+                        <p style={{ margin: '4px 0 0' }}>{a.body}</p>
+                      </div>
+                    ))}
+                    <div className="cs-add" style={{ marginTop: 0 }}>
+                      <input aria-label={t.replyPlaceholder} placeholder={t.replyPlaceholder} value={replyDraft[q.id] ?? ''} onChange={(e) => setReplyDraft((prev) => ({ ...prev, [q.id]: e.target.value }))} />
+                      <button type="button" onClick={() => void replyToQuestion(q.id)}>{t.reply}</button>
+                    </div>
+                  </div>
+                </section>
+              ))}
             </div>
           </div>
         )}

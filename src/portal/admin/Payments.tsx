@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Plus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
-import type { Payment, PaymentStatus } from '../../lib/database.types'
+import type { CourseEarning, CoursePayout, Payment, PaymentStatus } from '../../lib/database.types'
 import { matches, useCrm, useS } from './data'
 import { Chips, Drawer, Empty, Field, Kpi, PageHeader, Pill, SearchBox } from './ui'
 
@@ -26,6 +26,7 @@ export default function Payments() {
     <>
       <PageHeader title={s.payments} actions={<button className="btn primary" onClick={() => setEditing('new')}><Plus size={16} /> {s.record}</button>} />
       <PaymentSettingsCard />
+      <CoursePayablesCard />
       <section className="panel" style={{ padding: 16, marginBottom: 16 }}>
         <h2>{lang === 'ar' ? 'المستحقات' : 'Owed'}</h2>
         <div className="table-wrap"><table className="tbl">
@@ -115,6 +116,97 @@ function PaymentSettingsCard() {
           {saving ? (lang === 'ar' ? 'جاري الحفظ…' : 'Saving…') : (lang === 'ar' ? 'حفظ' : 'Save')}
         </button>
       </form>
+      {msg && <p role="status" className="hint" style={{ marginTop: 8 }}>{msg}</p>}
+    </section>
+  )
+}
+
+function CoursePayablesCard() {
+  const { lang, fmtMoney } = useS()
+  const { nameOf } = useCrm()
+  const [earnings, setEarnings] = useState<CourseEarning[]>([])
+  const [payouts, setPayouts] = useState<CoursePayout[]>([])
+  const [refs, setRefs] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+
+  const load = async () => {
+    const [e, p] = await Promise.all([
+      supabase.from('course_earnings').select('*').order('created_at', { ascending: false }).limit(500),
+      supabase.from('course_payouts').select('*').order('paid_at', { ascending: false }).limit(50),
+    ])
+    setEarnings((e.data ?? []) as CourseEarning[])
+    setPayouts((p.data ?? []) as CoursePayout[])
+  }
+
+  useEffect(() => { const timer = setTimeout(() => { void load() }, 0); return () => clearTimeout(timer) }, [])
+
+  const grouped = useMemo(() => {
+    const map = new Map<string, { instructor_id: string; pending: number; paid: number; reversed: number; count: number }>()
+    for (const row of earnings) {
+      const cur = map.get(row.instructor_id) ?? { instructor_id: row.instructor_id, pending: 0, paid: 0, reversed: 0, count: 0 }
+      cur.count += 1
+      if (row.status === 'pending') cur.pending += Number(row.net_egp)
+      else if (row.status === 'paid') cur.paid += Number(row.net_egp)
+      else cur.reversed += Number(row.net_egp)
+      map.set(row.instructor_id, cur)
+    }
+    return [...map.values()]
+  }, [earnings])
+
+  const recordPayout = async (instructorId: string) => {
+    setBusy(true); setMsg('')
+    const { data, error } = await supabase.functions.invoke<{ ok?: boolean }>('course-admin', {
+      body: { action: 'record_payout', instructor_id: instructorId, reference: refs[instructorId] ?? '' },
+    })
+    setBusy(false)
+    if (error || !data?.ok) { setMsg(lang === 'ar' ? 'تعذر تسجيل الدفعة.' : 'Could not record payout.'); return }
+    setRefs((prev) => ({ ...prev, [instructorId]: '' }))
+    setMsg(lang === 'ar' ? 'تم تسجيل الدفعة.' : 'Payout recorded.')
+    void load()
+  }
+
+  return (
+    <section className="panel" style={{ padding: 16, marginBottom: 16 }}>
+      <h2 style={{ fontSize: 'var(--fs-base)', marginBottom: 10 }}>
+        {lang === 'ar' ? 'مستحقات المدرّسين من الكورسات' : 'Course instructor payables'}
+      </h2>
+      {grouped.length === 0 ? (
+        <p className="hint">{lang === 'ar' ? 'لا توجد مستحقات كورسات بعد.' : 'No course earnings recorded yet.'}</p>
+      ) : (
+        <div className="table-wrap"><table className="tbl">
+          <thead><tr>
+            <th>{lang === 'ar' ? 'المدرّس' : 'Instructor'}</th>
+            <th className="end">{lang === 'ar' ? 'معلّق' : 'Pending'}</th>
+            <th className="end">{lang === 'ar' ? 'مدفوع' : 'Paid out'}</th>
+            <th className="end">{lang === 'ar' ? 'مرتجع' : 'Reversed'}</th>
+            <th>{lang === 'ar' ? 'مرجع التحويل' : 'Reference'}</th>
+            <th />
+          </tr></thead>
+          <tbody>
+            {grouped.map((g) => (
+              <tr key={g.instructor_id}>
+                <td><bdi>{nameOf(g.instructor_id)}</bdi></td>
+                <td className="end num">{fmtMoney(g.pending, 'EGP')}</td>
+                <td className="end num">{fmtMoney(g.paid, 'EGP')}</td>
+                <td className="end num">{fmtMoney(g.reversed, 'EGP')}</td>
+                <td><input aria-label={lang === 'ar' ? 'مرجع التحويل' : 'Reference'} value={refs[g.instructor_id] ?? ''} onChange={(e) => setRefs((prev) => ({ ...prev, [g.instructor_id]: e.target.value }))} placeholder="VF-123" style={{ minHeight: 44 }} /></td>
+                <td><button type="button" className="btn sm primary" disabled={busy || g.pending <= 0} onClick={() => void recordPayout(g.instructor_id)} style={{ minHeight: 44 }}>{lang === 'ar' ? 'تسجيل دفعة' : 'Record payout'}</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+      )}
+      {payouts.length > 0 && (
+        <div className="table-wrap" style={{ marginTop: 12 }}>
+          <table className="tbl">
+            <thead><tr><th>{lang === 'ar' ? 'المدرّس' : 'Instructor'}</th><th className="end">{lang === 'ar' ? 'المبلغ' : 'Amount'}</th><th>{lang === 'ar' ? 'المرجع' : 'Reference'}</th><th>{lang === 'ar' ? 'التاريخ' : 'Paid at'}</th></tr></thead>
+            <tbody>{payouts.map((p) => (
+              <tr key={p.id}><td><bdi>{nameOf(p.instructor_id)}</bdi></td><td className="end num">{fmtMoney(Number(p.amount_egp), 'EGP')}</td><td>{p.reference || '—'}</td><td className="muted">{p.paid_at.slice(0, 10)}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
       {msg && <p role="status" className="hint" style={{ marginTop: 8 }}>{msg}</p>}
     </section>
   )

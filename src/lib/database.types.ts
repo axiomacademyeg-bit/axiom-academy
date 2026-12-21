@@ -541,6 +541,12 @@ export type Lecture = { id: string; section_id: string; course_id: string; title
 export type Coupon = { id: string; code: string; percent_off: number | null; amount_off: number | null; max_uses: number | null; uses: number; course_id: string | null; expires_at: string | null; active: boolean; created_at: string }
 export type CourseOrder = { id: string; student_id: string; course_id: string; amount_egp: number; coupon_id: string | null; referral_tutor_id?: string | null; referral_code?: string | null; status: 'pending' | 'awaiting_receipt' | 'paid' | 'rejected' | 'refunded' | 'cancelled'; payment_method: 'vodafone_cash' | 'instapay' | null; receipt_path: string | null; admin_note: string | null; created_at: string; paid_at: string | null; reviewed_by: string | null }
 export type CourseEvent = { id: number; course_id: string; user_id: string | null; session_key: string | null; event_name: 'course_view' | 'preview_play' | 'checkout_start' | 'receipt_uploaded' | 'purchase_paid'; meta: Record<string, unknown>; created_at: string }
+export type CourseReview = { id: string; course_id: string; student_id?: string; student_first_name: string; rating: number; comment: string | null; hidden?: boolean; reported?: boolean; report_reason?: string | null; created_at: string; updated_at?: string }
+export type CourseCertificate = { id: string; code: string; course_id: string; student_id: string; student_name: string; course_title: string; pdf_path: string; issued_at: string }
+export type CourseQuestion = { id: string; course_id: string; lecture_id: string | null; author_id: string; author_name: string; body: string; hidden: boolean; created_at: string }
+export type CourseAnswer = { id: string; question_id: string; author_id: string; author_role: 'student' | 'tutor' | 'admin'; author_name: string; body: string; hidden: boolean; created_at: string }
+export type CoursePayout = { id: string; instructor_id: string; amount_egp: number; reference: string | null; notes: string | null; recorded_by: string; paid_at: string; created_at: string }
+export type CourseEarning = { id: string; order_id: string; course_id: string; instructor_id: string; gross_egp: number; share_percent: number; net_egp: number; status: 'pending' | 'paid' | 'reversed'; payout_id: string | null; created_at: string; updated_at: string }
 export type Enrollment = { id: string; student_id: string; course_id: string; source: 'purchase' | 'admin' | 'coupon' | 'free'; order_id: string | null; created_at: string }
 export type LectureProgress = { student_id: string; lecture_id: string; seconds_watched: number; position_seconds: number; completed_at: string | null; updated_at: string }
 export type CourseAuditLog = { id: number; course_id: string | null; order_id: string | null; actor_id: string | null; event: string; detail: Record<string, unknown>; created_at: string }
@@ -558,6 +564,12 @@ export type Database = {
       lecture_progress: Table<LectureProgress, 'student_id' | 'lecture_id'>
       course_audit_logs: Table<CourseAuditLog, 'event', 'id' | 'created_at'>
       course_events: Table<CourseEvent, 'course_id' | 'event_name', 'id' | 'created_at'>
+      course_reviews: Table<CourseReview, 'course_id' | 'rating', 'id' | 'created_at' | 'updated_at'>
+      course_certificates: Table<CourseCertificate, 'code' | 'course_id' | 'student_id' | 'student_name' | 'course_title' | 'pdf_path', 'id' | 'issued_at'>
+      course_questions: Table<CourseQuestion, 'course_id' | 'author_id' | 'author_name' | 'body', 'id' | 'created_at'>
+      course_answers: Table<CourseAnswer, 'question_id' | 'author_id' | 'author_role' | 'author_name' | 'body', 'id' | 'created_at'>
+      course_payouts: Table<CoursePayout, 'instructor_id' | 'amount_egp' | 'recorded_by', 'id' | 'created_at'>
+      course_earnings: Table<CourseEarning, 'order_id' | 'course_id' | 'instructor_id' | 'gross_egp' | 'share_percent' | 'net_egp', 'id' | 'created_at' | 'updated_at'>
       tutor_memory: GeneratedDatabase['public']['Tables']['tutor_memory']
       icp_prospects: GeneratedDatabase['public']['Tables']['icp_prospects']
       icp_outreach_queue: GeneratedDatabase['public']['Tables']['icp_outreach_queue']
@@ -615,6 +627,9 @@ export type Database = {
       unregister_push_token: { Args: { p_token: string }; Returns: undefined }
       claim_referral_code: { Args: { p_code: string }; Returns: { ok?: boolean; error?: string; already_linked?: boolean; referrer_id?: string } }
       admin_growth_intelligence: { Args: Record<string, never>; Returns: Record<string, unknown> }
+      public_course_banner: { Args: Record<string, never>; Returns: { active?: boolean; text_en?: string; text_ar?: string; href?: string } | null }
+      public_course_refund_policy: { Args: Record<string, never>; Returns: { en?: string; ar?: string } | null }
+      verify_course_certificate: { Args: { p_code: string }; Returns: { valid: boolean; code?: string; student_name?: string; course_title?: string; issued_at?: string } }
     }
     Enums: {
       app_role: AppRole
