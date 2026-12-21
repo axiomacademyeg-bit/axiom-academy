@@ -261,6 +261,9 @@ Phases 1 to 3 (copy, website, Egypt backend) are live. Phase 4 (native apps) has
 - One student (the store-review login, signs in with a fixed code) and one tutor, both named "(Test)"; their support chat was opened with `granted = true`, without a session. Sign-in details are only in `~/.config/axiom/test-accounts.txt`, never in the repo.
 - The test tutor was created without a phone, so it gets no WhatsApp alerts until one is added. New sign-in link: CRM → Team → link icon. Never assign the test tutor to a real student.
 
+### 2026-12-21 — Second test student (live)
+- "Friend (Test)" (student, no phone), created for group-class tests. It signs in with the normal email code, sent to a plus-alias of the owner's own inbox; the address is only in `~/.config/axiom/test-accounts.txt`. Like the other test accounts, never attach it to a real student.
+
 ### 2026-12-20 — The admin sees and approves every agreement
 - **Bug fixed (migration 087):** accepting a time less than 10 minutes away was logged only as "sent to admin", and the admin's approval hit the same rule and silently did nothing. Now any future time both sides accept becomes `agreed`. `session_coordination.agreed_at` = both agreed to `proposed_at`; `review_reason` = `time_passed | clash | too_many_rounds | finish_failed`. Trigger `session_agreement_marks` clears both when the time or revision changes, but keeps the agreement when only the Zoom step failed.
 - Admin `resolve` returns `time_passed` or `clash` as errors instead of a false success. The `session-coordination` function takes `pay_later` and returns the final `state`.
