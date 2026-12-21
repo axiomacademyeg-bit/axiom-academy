@@ -229,3 +229,16 @@
 .ax-wm.b { animation-name: ax-wm-b; animation-duration: 31s; }
 @keyframes ax-wm-a { 0% { top: 12%; left: 6%; } 33% { top: 70%; left: 55%; } 66% { top: 38%; left: 30%; } 100% { top: 82%; left: 8%; } }
 @keyframes ax-wm-b { 0% { top: 80%; left: 60%; } 50% { top: 20%; left: 45%; } 100% { top: 55%; left: 5%; } }
+
+/* Past sessions as tiles */
+.ax-tiles { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.ax-tile { width: 100%; height: 100%; display: grid; gap: 2px; justify-items: start; text-align: start; padding: 12px; background: transparent; color: inherit; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 10px; cursor: pointer; font: inherit; transition: border-color .15s, background .15s; }
+.ax-tile:hover { border-color: #C6F432; }
+.ax-tile.on { border-color: #C6F432; background: rgba(198,244,50,.08); }
+.ax-tile-day { font: 700 28px/1 'Chakra Petch', 'Tomorrow', sans-serif; }
+.ax-tile-mon { font-size: 12px; opacity: .7; text-transform: uppercase; letter-spacing: .04em; }
+.ax-tile-meta { font-size: 12px; opacity: .85; margin-top: 6px; }
+.ax-tile-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; opacity: .9; }
+.ax-tile-st { font-style: normal; padding: 1px 7px; border-radius: 99px; border: 1px solid currentColor; font-size: 11px; opacity: .85; }
+.ax-tile-st.completed { color: #C6F432; }
+.ax-tile-st.cancelled, .ax-tile-st.no_show { color: #8a8a84; }

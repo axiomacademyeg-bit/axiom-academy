@@ -240,7 +240,7 @@ function SubjectFolder({ subject }: { subject: Subject }) {
       {tab === 'ours' && (ours.length === 0 ? <p className="folder-empty muted">{w.oursEmpty}</p> : <FileList files={ours} />)}
       {tab === 'sessions' && (sessions.length === 0
         ? <p className="folder-empty muted">{w.sessEmpty} <Link href={`/dashboard/book?subject=${encodeURIComponent(subject.id)}`} className="btn sm">{w.book}</Link></p>
-        : <ul className="ax-sessions">{sessions.map((x) => <SessionEntry key={x.id} x={x} fmtDate={fmtDate} />)}</ul>)}
+        : <SessionsTab sessions={sessions} fmtDate={fmtDate} />)}
     </section>
   )
 }
@@ -259,6 +259,40 @@ function FileList({ files, onDelete }: { files: FileRow[]; onDelete?: (id: strin
         </li>
       ))}
     </ul>
+  )
+}
+
+/** Past sessions of a course as a grid of small tiles; the picked one opens below. */
+function SessionsTab({ sessions, fmtDate }: { sessions: Session[]; fmtDate: (iso: string) => string }) {
+  const { lang } = useT()
+  const { data } = useStudent()
+  const [pick, setPick] = useState<string | null>(null)
+  const open = sessions.find((x) => x.id === pick) ?? sessions[0]
+  const loc = lang === 'ar' ? 'ar-EG' : 'en-GB'
+  return (
+    <>
+      <ul className="ax-tiles" role="list">
+        {sessions.map((x) => {
+          const d = new Date(x.starts_at)
+          const n = filesOfSession(data.files, data.links, x.id).length
+          return (
+            <li key={x.id}>
+              <button type="button" className={`ax-tile${x.id === open.id ? ' on' : ''}`} aria-pressed={x.id === open.id} onClick={() => setPick(x.id)}>
+                <span className="ax-tile-day" dir="ltr">{d.toLocaleDateString(loc, { day: 'numeric' })}</span>
+                <span className="ax-tile-mon">{d.toLocaleDateString(loc, { month: 'short', year: '2-digit' })}</span>
+                <span className="ax-tile-meta">{d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' })} · {x.duration}′</span>
+                <span className="ax-tile-foot">
+                  <em className={`ax-tile-st ${x.status}`}>{STATUS[lang][x.status] ?? x.status}</em>
+                  {(x.recording_drive_id || x.recording_url) && <PlayCircle size={13} aria-hidden />}
+                  {n > 0 && <span dir="ltr"><Paperclip size={12} aria-hidden /> {n}</span>}
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      <ul className="ax-sessions"><SessionEntry key={open.id} x={open} fmtDate={fmtDate} /></ul>
+    </>
   )
 }
 
