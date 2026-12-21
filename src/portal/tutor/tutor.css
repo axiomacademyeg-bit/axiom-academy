@@ -154,3 +154,6 @@
   .tutor-item .entry-date { display: flex; align-items: baseline; gap: 8px; justify-content: flex-start; }
   .tutor-actions .btn { flex: 1 1 100%; justify-content: center; }
 }
+
+.tutor-who { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; font-size: var(--fs-sm, 14px); }
+.tutor-who svg { opacity: .8; }

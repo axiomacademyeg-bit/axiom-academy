@@ -14,6 +14,9 @@ export type Item = {
   at: string
   duration: number
   note: string | null
+  is_group?: boolean
+  seats?: number | null
+  attendees?: string[]
   revision: number | null
   respond_by: string | null
   by_student: boolean

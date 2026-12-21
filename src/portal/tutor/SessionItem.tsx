@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { CalendarClock, Check, Clock, Paperclip, Video } from 'lucide-react'
+import { CalendarClock, Check, Clock, Paperclip, Users, Video } from 'lucide-react'
 import { downloadTutorFile } from '../../lib/supabase'
 import { Link } from '../../lib/router'
 import LateNote from '../LateNote'
@@ -22,7 +22,7 @@ export default function SessionItem({ item: x, standalone = false, materialsActi
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [fileError, setFileError] = useState(false)
-  const [all, setAll] = useState(standalone)
+  const [all, setAll] = useState(false)
   const alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const chosen = date && time ? new Date(`${date}T${time}`) : null
@@ -39,7 +39,12 @@ export default function SessionItem({ item: x, standalone = false, materialsActi
     e.preventDefault()
     if (chosen) void send({ action: 'respond', decision: 'propose', revision: x.revision, at: chosen.toISOString() }, s.ok.propose)
   }
-  const files = all ? x.files : x.files.slice(0, 6)
+  // Files for this session first; the rest of the student's library for the course sits behind a button.
+  const thisSession = x.files.filter((f) => f.attached)
+  const earlier = x.files.filter((f) => !f.attached)
+  const files = all ? x.files : thisSession
+  const head = thisSession.length
+  const attendees = x.attendees && x.attendees.length ? x.attendees : [x.student]
   const actionable = x.state === 'respond' || x.state === 'suggest'
 
   return (
@@ -66,7 +71,11 @@ export default function SessionItem({ item: x, standalone = false, materialsActi
         <p className="tutor-when">
           <CalendarClock size={16} aria-hidden />{' '}
           <time dateTime={x.at}>{start.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}, {t(start)} – {t(end)}</time>
-          {' '}· {x.duration} {s.min} · {s.with} <bdi>{x.student}</bdi>
+          {' '}· {x.duration} {s.min} · {s.with} <bdi>{x.is_group ? s.studentsN.replace('{n}', String(attendees.length)) : x.student}</bdi>
+        </p>
+        <p className="tutor-who">
+          <Users size={15} aria-hidden /> {x.is_group ? <><b>{s.groupClass}</b> · {attendees.length < 2 && x.seats ? `${attendees.length}/${x.seats} · ` : ''}</> : <b>{s.oneStudent}</b>}
+          {x.is_group && <bdi>{attendees.join(', ')}</bdi>}
         </p>
         {x.respond_by && (
           <p className="tutor-deadline">
@@ -81,11 +90,11 @@ export default function SessionItem({ item: x, standalone = false, materialsActi
         {(!['past', 'cancelled', 'expired'].includes(x.state) || standalone) && (
           <div className="tutor-section">
             <div className="tutor-card-head">
-              <h3>{s.materials} ({x.files.length})</h3>
+              <h3>{s.materials} ({head})</h3>
               {materialsAction}
             </div>
             {materialsHint && <p className="hint">{materialsHint}</p>}
-            {x.files.length === 0 ? <p className="hint">{s.noMaterials}</p> : (
+            {head === 0 && !all ? <p className="hint">{s.noMaterials}</p> : (
               <ul className="paper-tags">
                 {files.map((f) => (
                   <li key={f.id}>
@@ -98,7 +107,8 @@ export default function SessionItem({ item: x, standalone = false, materialsActi
                 ))}
               </ul>
             )}
-            {!all && x.files.length > files.length && <button className="ink-link" onClick={() => setAll(true)}>{s.more} ({x.files.length})</button>}
+            {!all && earlier.length > 0 && <button className="ink-link" onClick={() => setAll(true)}>{s.earlierFiles.replace('{n}', String(earlier.length))}</button>}
+            {all && earlier.length > 0 && <button className="ink-link" onClick={() => setAll(false)}>{s.hideEarlier}</button>}
             {fileError && <p className="hint red" role="alert">{s.err.download}</p>}
           </div>
         )}

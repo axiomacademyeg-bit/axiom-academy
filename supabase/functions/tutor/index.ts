@@ -138,6 +138,12 @@ async function list(db: SupabaseClient, me: string) {
     db.from('subjects').select('id, title, course_code').in('id', [...new Set(sessions.map((s) => s.subject_id).filter(Boolean))]),
     materials(db, sessions),
   ])
+  // Group classes: first names of everyone attending (tutors never get more than a first name).
+  const groupIds = sessions.filter((s) => s.is_group).map((s) => s.id)
+  const { data: seats } = groupIds.length ? await db.from('session_participants').select('session_id, student_id').in('session_id', groupIds) : { data: [] }
+  const seatIds = [...new Set((seats ?? []).map((x) => x.student_id))]
+  const { data: seatProfiles } = seatIds.length ? await db.from('profiles').select('id, full_name').in('id', seatIds) : { data: [] }
+  const seatName = new Map((seatProfiles ?? []).map((p) => [p.id, clean(p.full_name?.split(' ')[0]) || 'Student']))
   const now = Date.now()
   return sessions.map((s) => {
     const c = (threads.data ?? []).find((t) => t.session_id === s.id) ?? null
@@ -152,6 +158,8 @@ async function list(db: SupabaseClient, me: string) {
       // While a time is being agreed the live proposal is the one that matters, not the original request.
       at: c && ['open', 'agreed', 'applying'].includes(c.state) ? c.proposed_at : s.starts_at,
       duration: s.duration, note: clean(s.request_note) || null,
+      is_group: Boolean(s.is_group), seats: s.is_group ? s.group_size ?? null : null,
+      attendees: s.is_group ? (seats ?? []).filter((x) => x.session_id === s.id).map((x) => seatName.get(x.student_id) ?? 'Student') : [],
       revision: c?.revision ?? null, respond_by: state === 'respond' ? s.offer_expires_at : null,
       by_student: last?.kind === 'propose' && last.actor === s.student_id,
       can_suggest: c?.tutor_id === me,
