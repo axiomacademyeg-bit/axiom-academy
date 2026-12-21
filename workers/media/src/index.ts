@@ -1,7 +1,7 @@
 // Axiom media worker: Zoom cloud recordings → Google Drive (cron), and protected playback for students.
 // Inbox: WhatsApp voice notes and photos live in R2 (bucket axiom-inbox); /inbox/* is written by Supabase (INBOX_KEY) and read with signed links.
 // Video bytes pass through Cloudflare only; Supabase is used for small reads/writes (sessions, recording_transfers).
-import { driveCourseVideo } from './course-provider'
+import { issueCourseToken, streamCourse } from './course-video'
 export interface Env {
   SUPABASE_URL: string; SITE_ORIGIN: string; SUPABASE_SERVICE_KEY: string; SIGNING_KEY: string
   ZOOM_ACCOUNT_ID: string; ZOOM_CLIENT_ID: string; ZOOM_CLIENT_SECRET: string
@@ -217,73 +217,6 @@ async function issueToken(req: Request, env: Env) {
     ? `${new URL(req.url).origin}/v/${s.id}.${user.id}.${exp}.${sig}.${chosenPart}`
     : `${new URL(req.url).origin}/v/${s.id}.${user.id}.${exp}.${sig}`
   return Response.json({ url, exp, parts, part: chosenPart }, { headers: cors(env, { 'Cache-Control': 'no-store' }) })
-}
-
-/** Course tokens: anonymous allowed ONLY for published preview lectures (IP-hashed global 30/min limit). */
-async function issueCourseToken(req: Request, env: Env) {
-  const { lecture_id } = (await req.json().catch(() => ({}))) as Any
-  if (!/^[0-9a-f-]{36}$/.test(String(lecture_id))) return Response.json({ error: 'bad_lecture' }, { status: 400, headers: cors(env) })
-  const now = Date.now()
-  const db = sb(env)
-  const [lecture] = await db.get(`lectures?select=id,course_id,is_preview,type,video_key&id=eq.${lecture_id}`)
-  if (!lecture || lecture.type !== 'video' || !lecture.video_key) return Response.json({ error: 'not_found' }, { status: 404, headers: cors(env) })
-  const [course] = await db.get(`courses?select=id,status,instructor_id&id=eq.${lecture.course_id}`)
-  if (!course) return Response.json({ error: 'not_found' }, { status: 404, headers: cors(env) })
-
-  const jwt = req.headers.get('Authorization') ?? ''
-  let userId: string | null = null
-  if (jwt.startsWith('Bearer ') && jwt.length > 15) {
-    const auth = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: jwt } })
-    if (auth.ok) {
-      const user: Any = await auth.json()
-      userId = user?.id ?? null
-    }
-  }
-
-  const isPublicPreview = course.status === 'published' && Boolean(lecture.is_preview)
-  let tokenSubject = userId ?? '00000000-0000-0000-0000-000000000000'
-  if (!userId) {
-    if (!isPublicPreview) return Response.json({ error: 'unauthorized' }, { status: 401, headers: cors(env) })
-    const ip = req.headers.get('cf-connecting-ip') ?? req.headers.get('x-forwarded-for') ?? 'unknown'
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`preview:${ip}`))
-    const ipHash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
-    const claim = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/claim_course_preview_token`, {
-      method: 'POST', headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_key: ipHash, p_lecture: lecture_id }),
-    }).catch(() => null)
-    if (!claim?.ok) return Response.json({ error: 'rate_check_unavailable' }, { status: 503, headers: cors(env) })
-    if (await claim.json() !== true) return Response.json({ error: 'rate_limited' }, { status: 429, headers: cors(env) })
-  } else {
-    const [profile] = await db.get(`profiles?select=role&id=eq.${userId}`)
-    const staff = profile?.role === 'admin' || course.instructor_id === userId
-    const enrolled = staff ? true : (await db.get(`enrollments?select=id&student_id=eq.${userId}&course_id=eq.${course.id}&limit=1`)).length > 0
-    if (!staff && !(isPublicPreview || (course.status === 'published' && enrolled))) return Response.json({ error: 'not_found' }, { status: 404, headers: cors(env) })
-    // Fail closed if Supabase cannot enforce the shared 30/minute quota.
-    const claim = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/claim_course_token`, {
-      method: 'POST', headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_user: userId, p_lecture: lecture_id }),
-    }).catch(() => null)
-    if (!claim?.ok) return Response.json({ error: 'rate_check_unavailable' }, { status: 503, headers: cors(env) })
-    if (await claim.json() !== true) return Response.json({ error: 'rate_limited' }, { status: 429, headers: cors(env) })
-    tokenSubject = userId
-  }
-  const exp = Math.floor(now / 1000) + TOKEN_TTL
-  const payload = `${lecture.id}.${tokenSubject}.${exp}`
-  const sig = await hmac(env, `course:${payload}`)
-  return Response.json({ url: `${new URL(req.url).origin}/course-v/${payload}.${sig}`, exp }, { headers: cors(env, { 'Cache-Control': 'no-store' }) })
-}
-
-async function streamCourse(req: Request, env: Env, token: string) {
-  const parts = token.split('.')
-  if (parts.length !== 4) return new Response('not allowed', { status: 403 })
-  const [lectureId, userId, exp, sig] = parts
-  if (!/^[0-9a-f-]{36}$/.test(lectureId) || !/^[0-9a-f-]{36}$/.test(userId) || !/^\d+$/.test(exp)) return new Response('not allowed', { status: 403 })
-  if (Number(exp) < Date.now() / 1000 || !safeEq(sig, await hmac(env, `course:${lectureId}.${userId}.${exp}`))) return new Response('not allowed', { status: 403 })
-  const ref = req.headers.get('Referer') ?? ''
-  if (ref && !ref.startsWith(env.SITE_ORIGIN) && !ref.startsWith('capacitor://') && !ref.startsWith('https://localhost')) return new Response('not allowed', { status: 403 })
-  const [lecture] = await sb(env).get(`lectures?select=video_key&id=eq.${lectureId}`)
-  if (!lecture?.video_key) return new Response('not found', { status: 404 })
-  return driveCourseVideo.stream(lecture.video_key, req.headers.get('Range'), await driveToken(env))
 }
 
 /** GET /v/<session>.<user>.<exp>.<sig>[.<part>] → the video, Range-aware, streamed from Drive. */

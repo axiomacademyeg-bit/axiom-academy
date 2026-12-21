@@ -20,6 +20,7 @@ Follow these steps in order before publicly announcing recorded courses on Axiom
 - Upload a short trailer video (or pick a strong opening lesson) for each course.
 - Check **Free preview** on 1 or 2 lessons so visitors can watch anonymously before signing up.
 - Remember: anonymous previews are rate-limited to 30 tokens per minute per hashed IP and lecture.
+- **Manual check on first real video:** open the published course page in an incognito browser window (logged out), click **Watch free preview**, and confirm the MP4 plays, seeks (`Range` requests return `206`), and shows the moving `AXIOM` watermark. Then confirm a non-preview lesson cannot be opened logged out.
 
 ## 4. Set final pricing, shares, launch prices, and a launch coupon
 - Open `/admin/courses` -> **Review** to approve and publish each course.
