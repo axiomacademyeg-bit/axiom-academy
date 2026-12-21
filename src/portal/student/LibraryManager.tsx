@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
-import { ChevronRight, CornerLeftUp, FileText, Folder, FolderOpen, FolderPlus, Pencil, Search, Trash2, Upload, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, FileText, Folder, FolderOpen, FolderPlus, Pencil, Search, Trash2, Upload, X } from 'lucide-react'
 import { supabase, ALLOWED_TYPES } from '../../lib/supabase'
 import type { FileRow, MaterialFolder, Subject } from '../../lib/database.types'
 import { sizeLabel, useT } from './data'
@@ -11,9 +11,9 @@ type Payload = { files: string[]; folders: string[] }
 
 const WORDS = {
   en: {
-    newFolder: 'New folder', folderName: 'Folder name', create: 'Create', cancel: 'Cancel', rename: 'Rename', save: 'Save', remove: 'Delete',
-    up: 'Up one level', search: 'Search in this folder', upload: 'Upload', moveTo: 'Move to…', selected: 'selected', clear: 'Clear',
-    empty: 'This folder is empty. Drop files here, or create a sub-folder.', drop: 'Drop to upload here',
+    newFolder: 'Add chapter', folderName: 'Chapter name, e.g. Chapter 1', create: 'Create', cancel: 'Cancel', rename: 'Rename', save: 'Save', remove: 'Delete',
+    back: (n: string) => `Back to ${n}`, search: 'Search in this folder', upload: 'Upload', moveTo: 'Move to…', selected: 'selected', clear: 'Clear',
+    empty: 'This folder is empty. Drop files here, or add a chapter.', drop: 'Drop to upload here',
     files: 'files', folders: 'folders', dragHint: 'Drag files or folders onto a folder to move them.',
     confirmFolder: (n: string) => `Delete the folder "${n}"? Its files move up one level.`,
     confirmFiles: (n: number) => `Delete ${n} file(s) permanently?`,
@@ -21,9 +21,9 @@ const WORDS = {
     tree: 'Folders',
   },
   ar: {
-    newFolder: 'مجلد جديد', folderName: 'اسم المجلد', create: 'إنشاء', cancel: 'إلغاء', rename: 'تغيير الاسم', save: 'حفظ', remove: 'حذف',
-    up: 'مستوى لفوق', search: 'دوّر في المجلد ده', upload: 'ارفع ملف', moveTo: 'انقل إلى…', selected: 'محدد', clear: 'إلغاء التحديد',
-    empty: 'المجلد فاضي. اسحب ملفات هنا، أو اعمل مجلد فرعي.', drop: 'سيب الملفات هنا لرفعها',
+    newFolder: 'إضافة شابتر', folderName: 'اسم الشابتر، مثلاً شابتر 1', create: 'إنشاء', cancel: 'إلغاء', rename: 'تغيير الاسم', save: 'حفظ', remove: 'حذف',
+    back: (n: string) => `رجوع إلى ${n}`, search: 'دوّر في المجلد ده', upload: 'ارفع ملف', moveTo: 'انقل إلى…', selected: 'محدد', clear: 'إلغاء التحديد',
+    empty: 'المجلد فاضي. اسحب ملفات هنا، أو أضف شابتر.', drop: 'سيب الملفات هنا لرفعها',
     files: 'ملف', folders: 'مجلد', dragHint: 'اسحب الملفات أو المجلدات وسيبها على مجلد لنقلها.',
     confirmFolder: (n: string) => `تمسح المجلد "${n}"؟ ملفاته هتطلع مستوى لفوق.`,
     confirmFiles: (n: number) => `تمسح ${n} ملف نهائيًا؟`,
@@ -236,7 +236,7 @@ export default function LibraryManager({ subject, files, folders, upload, onDele
         <ul className="lib-list">
           {current && (
             <li className={`lib-row up${hotCls('up')}`} {...drop('up', current.parent_id)}>
-              <button type="button" className="lib-row-main" onClick={() => go(current.parent_id)}><CornerLeftUp size={17} aria-hidden /><b>{w.up}</b></button>
+              <button type="button" className="lib-row-main" onClick={() => go(current.parent_id)}><ArrowLeft size={17} aria-hidden className="flip" /><b dir="auto">{w.back(current.parent_id ? byId.get(current.parent_id)?.name ?? subject.title : subject.title)}</b></button>
             </li>
           )}
           {subFolders.map((f) => {
@@ -271,6 +271,7 @@ export default function LibraryManager({ subject, files, folders, upload, onDele
               <button type="button" className="icon" aria-label={s.delete} title={s.delete} onClick={() => onDelete(f.id, f.storage_path)}><Trash2 size={15} /></button>
             </li>
           ))}
+          {!creating && <li className="lib-row add"><button type="button" className="lib-row-main" onClick={() => { setCreating(true); setError(null) }}><FolderPlus size={17} aria-hidden /><b>{w.newFolder}</b></button></li>}
         </ul>
 
         {here.files === 0 && here.folders === 0 && !q && <p className="lib-empty" onClick={() => input.current?.click()}>{w.empty}</p>}
