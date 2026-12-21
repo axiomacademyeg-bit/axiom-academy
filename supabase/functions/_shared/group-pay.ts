@@ -1,7 +1,7 @@
 // Group sessions: helpers for what each friend pays (pure, easy to test) plus one tiny lookup. Imports nothing from other _shared files, so any module can use it.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
-export type PayState = 'none' | 'awaiting' | 'proof_submitted' | 'paid' | 'rejected' | 'waived'
+export type PayState = 'none' | 'awaiting' | 'proof_submitted' | 'paid' | 'rejected' | 'waived' | 'pay_later'
 
 /** assistant_state rows `group_price_2` .. `group_price_5` (EGP per student) → {2: 150, ...}. Empty or invalid values are left out. */
 export function parsePrices(rows: { key: string; value: unknown }[]): Record<number, number> {
@@ -20,8 +20,9 @@ export const priceFor = (prices: Record<number, number>, size: number | null | u
 /** Allowed payment moves. Anything else is refused, so a repeated tap or a stale screen cannot skip a step. */
 export function canMove(from: PayState, to: PayState): boolean {
   const ok: Record<PayState, PayState[]> = {
-    none: ['awaiting', 'waived'],
-    awaiting: ['proof_submitted', 'paid', 'waived', 'awaiting'],
+    none: ['awaiting', 'waived', 'pay_later'],
+    pay_later: ['awaiting', 'proof_submitted', 'paid', 'waived'],
+    awaiting: ['proof_submitted', 'paid', 'waived', 'awaiting', 'pay_later'],
     proof_submitted: ['paid', 'rejected', 'proof_submitted'],
     rejected: ['proof_submitted', 'awaiting', 'waived', 'paid'],
     paid: [],

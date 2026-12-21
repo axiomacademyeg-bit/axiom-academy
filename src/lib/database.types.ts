@@ -519,7 +519,7 @@ export type MessageReview = {
 export type SessionFile = { session_id: string; file_id: string; created_at: string }
 export type SessionParticipant = {
   session_id: string; student_id: string; joined_at: string
-  pay_state: 'none' | 'awaiting' | 'proof_submitted' | 'paid' | 'rejected' | 'waived'; pay_amount: number | null; pay_price_at: string | null
+  pay_state: 'none' | 'awaiting' | 'proof_submitted' | 'paid' | 'rejected' | 'waived' | 'pay_later'; pay_amount: number | null; pay_price_at: string | null
   pay_proof_path: string | null; pay_proof_at: string | null; pay_reject_reason: string | null; paid_at: string | null; pay_verified_by: string | null
 }
 

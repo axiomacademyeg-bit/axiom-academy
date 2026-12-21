@@ -16,6 +16,15 @@ export default function Payments() {
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<PaymentStatus | 'all'>('all')
   const [editing, setEditing] = useState<Payment | 'new' | null>(null)
+  const [seatDebts, setSeatDebts] = useState<{ session_id: string; student_id: string; pay_amount: number | null }[]>([])
+  useEffect(() => {
+    let live = true
+    void (async () => {
+      const r = await supabase.from('session_participants').select('session_id, student_id, pay_amount').eq('pay_state', 'pay_later')
+      if (live) setSeatDebts((r.data ?? []) as typeof seatDebts)
+    })()
+    return () => { live = false }
+  }, [data.sessions.length])
 
   const searched = useMemo(() => data.payments.filter((p) => matches(q, nameOf(p.student_id), p.package, p.currency)), [data.payments, q, nameOf])
   const counts = Object.fromEntries(STATUSES.map((st) => [st, searched.filter((p) => p.status === st).length]))
@@ -34,9 +43,13 @@ export default function Payments() {
           <thead><tr><th>{s.student}</th><th>{s.sessions}</th><th>{s.amount}</th><th>{lang === 'ar' ? 'الساعات المستحقة' : 'Hours owed'}</th></tr></thead>
           <tbody>{data.sessions.filter((x) => Number(x.owed_hours) > 0 && x.payment_state !== 'paid' && x.status !== 'cancelled').map((x) => (
             <tr key={x.id}><td>{nameOf(x.student_id)}</td><td><a href={`/admin/sessions?open=${x.id}`}>S-{x.ref}</a></td><td>{x.payment_amount ? fmtMoney(x.payment_amount, 'EGP') : '—'}</td><td>{x.owed_hours}</td></tr>
-          ))}</tbody>
+          ))}
+            {seatDebts.filter((d) => data.sessions.some((x) => x.id === d.session_id && x.status !== 'cancelled')).map((d) => {
+              const x = data.sessions.find((y) => y.id === d.session_id)!
+              return <tr key={`${d.session_id}-${d.student_id}`}><td>{nameOf(d.student_id)} <small className="hint">({lang === 'ar' ? 'مكان صاحب' : 'friend seat'})</small></td><td><a href={`/admin/sessions?open=${x.id}`}>S-{x.ref}</a></td><td>{d.pay_amount ? fmtMoney(d.pay_amount, 'EGP') : '—'}</td><td>{x.owed_hours}</td></tr>
+            })}</tbody>
         </table></div>
-        {!data.sessions.some((x) => Number(x.owed_hours) > 0 && x.payment_state !== 'paid' && x.status !== 'cancelled') && <p className="hint">{s.nothing}</p>}
+        {!seatDebts.length && !data.sessions.some((x) => Number(x.owed_hours) > 0 && x.payment_state !== 'paid' && x.status !== 'cancelled') && <p className="hint">{s.nothing}</p>}
       </section>
       <div className="kpis two">
         <Kpi label={s.total} value={money(sumBy(data.payments.filter((p) => p.status === 'paid')))} />
@@ -62,7 +75,11 @@ export default function Payments() {
                   <td className="hide-sm muted">{p.paid_at ? fmtDate(p.paid_at) : '—'}</td>
                 </tr>
               ))}
-            </tbody>
+              {seatDebts.filter((d) => data.sessions.some((x) => x.id === d.session_id && x.status !== 'cancelled')).map((d) => {
+              const x = data.sessions.find((y) => y.id === d.session_id)!
+              return <tr key={`${d.session_id}-${d.student_id}`}><td>{nameOf(d.student_id)} <small className="hint">({lang === 'ar' ? 'مكان صاحب' : 'friend seat'})</small></td><td><a href={`/admin/sessions?open=${x.id}`}>S-{x.ref}</a></td><td>{d.pay_amount ? fmtMoney(d.pay_amount, 'EGP') : '—'}</td><td>{x.owed_hours}</td></tr>
+            })}
+          </tbody>
           </table>
         )}
       </div>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useStudent, useT } from './data'
 
-type Pay = { state: 'none' | 'awaiting' | 'proof_submitted' | 'paid' | 'rejected' | 'waived'; amount: number | null; reason: string | null; organizer?: string; vodafone_cash: string; instapay: string }
+type Pay = { state: 'none' | 'awaiting' | 'proof_submitted' | 'paid' | 'rejected' | 'waived' | 'pay_later'; amount: number | null; reason: string | null; organizer?: string; vodafone_cash: string; instapay: string }
 const EXT = new Set(['png', 'jpg', 'jpeg', 'webp', 'heic', 'pdf'])
 
 /** A friend's own seat payment in a group class: what to pay, where, and the receipt upload. */
@@ -46,8 +46,8 @@ export default function GroupPayment({ sessionId, meId }: { sessionId: string; m
 
   if (!pay) return null
   const line = pay.state === 'none' ? s.gpNone : pay.state === 'awaiting' ? s.gpAwaiting.replace('{amount}', String(pay.amount ?? 0))
-    : pay.state === 'proof_submitted' ? s.gpProof : pay.state === 'paid' ? s.gpPaid : pay.state === 'waived' ? s.gpWaived : s.gpRejected
-  const canUpload = pay.state === 'awaiting' || pay.state === 'rejected'
+    : pay.state === 'proof_submitted' ? s.gpProof : pay.state === 'paid' ? s.gpPaid : pay.state === 'waived' ? s.gpWaived : pay.state === 'pay_later' ? s.gpPayLater.replace('{amount}', String(pay.amount ?? 0)) : s.gpRejected
+  const canUpload = pay.state === 'awaiting' || pay.state === 'rejected' || pay.state === 'pay_later'
   return (
     <section className="panel" style={{ padding: 14, marginBlock: 10, display: 'grid', gap: 8 }} aria-label={s.gpTitle}>
       <b>{s.gpTitle}</b>

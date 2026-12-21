@@ -288,6 +288,14 @@ export async function confirmPayLater(
     detail: { choice: 'pay_later', amount: cleanAmount, owed_hours: cleanHours, currency: 'EGP' },
   })
   const label = cleanAmount ? `${cleanAmount} EGP` : `${cleanHours}h`
+  if (s.is_group) {
+    // The database already moved every friend seat to pay_later; tell each friend what they owe.
+    const { data: seats } = await db.from('session_participants').select('student_id, pay_amount').eq('session_id', s.id).eq('pay_state', 'pay_later')
+    for (const seat of seats ?? []) {
+      const amt = Number(seat.pay_amount ?? 0)
+      await pushUser(db, seat.student_id as string, { url: '/dashboard/sessions', en: { title: 'Class confirmed: pay later', body: amt ? `Your seat is confirmed. ${amt} EGP is owed; you can pay it any time from My sessions.` : 'Your seat is confirmed. Payment is pay later.' }, ar: { title: 'الحصة اتأكدت: ادفع بعدين', body: amt ? `مكانك اتأكد. عليك ${amt} جنيه وتقدر تدفعهم في أي وقت من جلساتي.` : 'مكانك اتأكد والدفع بعدين.' } }).catch(() => 0)
+    }
+  }
   return approveAgreedSession(db, s.id, admin, `📒 ${code(s)}: Pay later recorded (${label} owed).`)
 }
 

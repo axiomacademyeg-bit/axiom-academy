@@ -53,3 +53,30 @@ do $$ begin
   if has_table_privilege('anon','public.session_participants','select') then raise exception 'anon can read group seats'; end if;
 end $$;
 rollback;
+
+-- Pay later reaches friends: existing seats flip, later joiners start in pay_later, balance lists both sides.
+do $$
+declare org uuid; fr uuid; fr2 uuid; sid uuid; n int; st text; amt numeric;
+begin
+  select id into org from public.profiles where role = 'student' limit 1;
+  select id into fr from public.profiles where role = 'student' and id <> org order by id limit 1;
+  select id into fr2 from public.profiles where role = 'student' and id not in (org, fr) order by id limit 1;
+  if org is null or fr is null or fr2 is null then raise notice 'pay_later seats test skipped (need 3 students)'; return; end if;
+  insert into public.sessions (student_id, starts_at, duration, status, is_group, group_size, invite_code)
+    values (org, now() + interval '3 days', 60, 'requested', true, 3, 'paylatertest01') returning id into sid;
+  insert into public.session_participants (session_id, student_id) values (sid, org), (sid, fr);
+  update public.sessions set payment_state = 'pay_later', payment_amount = 800, owed_hours = 1 where id = sid;
+  select pay_state, pay_amount into st, amt from public.session_participants where session_id = sid and student_id = fr;
+  if st <> 'pay_later' or amt <> 800 then raise exception 'friend seat should be pay_later 800, got % %', st, amt; end if;
+  select pay_state into st from public.session_participants where session_id = sid and student_id = org;
+  if st <> 'none' then raise exception 'organizer row must stay none, got %', st; end if;
+  insert into public.session_participants (session_id, student_id) values (sid, fr2);
+  select pay_state into st from public.session_participants where session_id = sid and student_id = fr2;
+  if st <> 'pay_later' then raise exception 'late joiner should be pay_later, got %', st; end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', fr, 'role', 'authenticated')::text, true);
+  select count(*) into n from public.my_balance() where session_id = sid and role = 'friend' and amount = 800;
+  if n <> 1 then raise exception 'friend balance missing'; end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', org, 'role', 'authenticated')::text, true);
+  select count(*) into n from public.my_balance() where session_id = sid and role = 'organizer';
+  if n <> 1 then raise exception 'organizer balance missing'; end if;
+end $$;

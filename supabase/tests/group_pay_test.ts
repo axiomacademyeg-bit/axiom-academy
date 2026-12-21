@@ -40,3 +40,9 @@ Deno.test('payment reminders: one nudge after 6h, one last call under 12h before
   assertEquals(reminderDue(now, { priceAt: priced(30), remindedAt: null, alertedAt: null }, at(-1)), null)
   assertEquals(reminderDue(now, { priceAt: null, remindedAt: null, alertedAt: null }, at(10)), null)
 })
+
+Deno.test('canMove: pay_later seats can be paid, uploaded, waived; never rejected directly', () => {
+  for (const to of ['proof_submitted', 'paid', 'waived', 'awaiting'] as const) if (!canMove('pay_later', to)) throw new Error(`pay_later -> ${to}`)
+  if (canMove('pay_later', 'rejected')) throw new Error('pay_later -> rejected must be refused')
+  if (!canMove('none', 'pay_later')) throw new Error('none -> pay_later')
+})

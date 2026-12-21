@@ -167,8 +167,8 @@ Deno.serve(async (req) => {
       added.push(id)
       if (res.already) continue
       if (price) {
-        await db.from('session_participants').update({ pay_state: 'awaiting', pay_amount: price, pay_price_at: new Date().toISOString() }).eq('session_id', sid).eq('student_id', id).eq('pay_state', 'none')
-        await askToPay(db, sid, id, price)
+        const { data: up } = await db.from('session_participants').update({ pay_state: 'awaiting', pay_amount: price, pay_price_at: new Date().toISOString() }).eq('session_id', sid).eq('student_id', id).eq('pay_state', 'none').select('student_id')
+        if (up?.length) await askToPay(db, sid, id, price)
       }
       await pushUser(db, id, { url: '/dashboard/sessions', en: { title: 'You were added to a group class', body: `${first(me.full_name) || 'A friend'} added you to ${label}. Open My sessions to follow it.` }, ar: { title: 'اتضفت لحصة جروب', body: `${first(me.full_name) || 'صاحبك'} ضافك لحصة ${label}. افتح «جلساتي» وتابعها.` } })
       await notifyAdmin(db, `👥 Group session: ${first(me.full_name)} added a friend to ${label} (${res.joined}/${res.size}).${price ? ` Asked to pay ${price} EGP.` : " No group price is set, so set this friend's price in the admin."}`).catch(() => {})
@@ -192,7 +192,7 @@ Deno.serve(async (req) => {
     const path = String(body.path ?? '')
     if (!receiptPathOk(path, user.id, sid)) return json({ error: 'invalid_path' }, 400)
     const state = row.pay_state as PayState
-    if (!['awaiting', 'rejected', 'proof_submitted'].includes(state) || !canMove(state, 'proof_submitted')) return json({ error: 'not_awaiting_receipt', state }, 409)
+    if (!['awaiting', 'rejected', 'proof_submitted', 'pay_later'].includes(state) || !canMove(state, 'proof_submitted')) return json({ error: 'not_awaiting_receipt', state }, 409)
     const { data: done } = await db.from('session_participants').update({ pay_state: 'proof_submitted', pay_proof_path: path, pay_proof_at: new Date().toISOString(), pay_reject_reason: null }).eq('session_id', sid).eq('student_id', user.id).eq('pay_state', state).select('student_id')
     if (!done?.length) return json({ error: 'bad_state' }, 409)
     await notifyAdmin(db, `🧾 Group class: ${first(me?.full_name) || 'a friend'} uploaded a receipt for ${row.pay_amount ?? 0} EGP. Open the session in the admin and confirm or reject it.\nhttps://axiomacademyeg.com/admin/sessions?open=${sid}`).catch(() => {})
@@ -227,8 +227,8 @@ Deno.serve(async (req) => {
     const label = `${info.subject ?? 'your session'}`
     // The owner's price for this class size, if set: the friend is asked to pay right away. Otherwise the admin sets it.
     if (price) {
-      await db.from('session_participants').update({ pay_state: 'awaiting', pay_amount: price, pay_price_at: new Date().toISOString() }).eq('session_id', s.id).eq('student_id', user.id).eq('pay_state', 'none')
-      await askToPay(db, s.id, user.id, price)
+      const { data: up } = await db.from('session_participants').update({ pay_state: 'awaiting', pay_amount: price, pay_price_at: new Date().toISOString() }).eq('session_id', s.id).eq('student_id', user.id).eq('pay_state', 'none').select('student_id')
+      if (up?.length) await askToPay(db, s.id, user.id, price)
     }
     await pushUser(db, s.student_id, { url: '/dashboard/sessions', en: { title: 'A friend joined your group', body: `${first(me.full_name) || 'A friend'} took a seat (${res.joined}/${res.size}) in ${label}.` }, ar: { title: 'صاحبك انضم للجروب', body: `${first(me.full_name) || 'صديق'} حجز مكان (${res.joined}/${res.size}) في ${label}.` } }).catch(() => 0)
     await notifyAdmin(db, `👥 Group session: ${first(me.full_name) || 'a student'} joined ${first(organizer?.full_name)}'s ${label} (${res.joined}/${res.size}).${price ? ` Asked to pay ${price} EGP.` : ' No group price is set, so set this friend\'s price in the session.'}\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`).catch(() => {})
