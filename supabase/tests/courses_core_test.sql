@@ -14,6 +14,11 @@ begin
  insert into course_orders(id,student_id,course_id,amount_egp,coupon_id,status,payment_method,receipt_path)
   values(oid,st,cid,320,coupon,'awaiting_receipt','vodafone_cash','receipt/path');
 
+ perform set_config('request.jwt.claims','{"role":"anon"}',true);set local role anon;
+ if (select count(*) from courses where id=cid)<>1 then raise exception 'anonymous catalog blocked';end if;
+ if (select count(*) from lectures where id=lec)<>1 then raise exception 'anonymous outline blocked';end if;
+ reset role;
+
  perform set_config('request.jwt.claims',json_build_object('sub',st,'role','authenticated')::text,true); set local role authenticated;
  if (select count(*) from courses where id=cid)<>1 then raise exception 'published course hidden'; end if;
  if (select count(*) from lectures where id=lec)<>1 then raise exception 'published outline hidden'; end if;
