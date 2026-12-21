@@ -21,6 +21,14 @@ Deno.serve(async (req) => {
     return reply({ ok: true })
   }
   if (auth.role !== 'admin') return reply({ error: 'forbidden' }, 403)
+  if (action === 'set_featured') {
+    if (!uuid(input.course_id) || typeof input.featured !== 'boolean') return reply({ error: 'invalid_input' }, 400)
+    const { data: changed, error } = await auth.db.from('courses').update({ featured: input.featured, updated_at: new Date().toISOString() })
+      .eq('id', input.course_id).select('id')
+    if (error || !changed?.length) return reply({ error: 'update_failed' }, 409)
+    await auth.db.from('course_audit_logs').insert({ course_id: input.course_id, actor_id: auth.userId, event: input.featured ? 'featured' : 'unfeatured' })
+    return reply({ ok: true })
+  }
   if (['archive_course', 'unarchive_course'].includes(action)) {
     if (!uuid(input.course_id)) return reply({ error: 'invalid_input' }, 400)
     const { data: course } = await auth.db.from('courses').select('id,status').eq('id', input.course_id).maybeSingle()

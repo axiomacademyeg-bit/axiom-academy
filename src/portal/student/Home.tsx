@@ -96,6 +96,7 @@ export default function Home() {
       </section>
 
       {learning.length > 0 && <section className="sh-learning"><div className="sh-sec-head"><span className="sh-label">{s.myCourses}</span><Link href="/dashboard/learning" className="more">{s.myCourses} <ArrowRight size={14} /></Link></div><div className="sh-learning-row">{learning.map((c) => <Link key={c.id} href={`/dashboard/learning/${c.slug}`}><BookOpen size={18} /><span>{c.title}</span><ArrowRight size={16} /></Link>)}</div></section>}
+      {learning.length === 0 && <section className="sh-learning"><div className="sh-sec-head"><span className="sh-label">{s.myCourses}</span></div><div className="sh-learning-row"><Link href="/courses"><BookOpen size={18} /><span>{s.browseCourses}</span><ArrowRight size={16} /></Link></div></section>}
 
       {onboarding && (
         <ol className="sh-steps" aria-label={s.onboarding}>
