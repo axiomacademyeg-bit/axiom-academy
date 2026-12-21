@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
     const code = generateCertCode()
     const studentName = (profile?.full_name || profile?.email?.split('@')[0] || 'Axiom Student').trim()
     const issuedAt = new Date().toISOString()
-    const pdfBytes = buildCertificatePdf({
+    const pdfBytes = await buildCertificatePdf({
       code,
       studentName,
       courseTitle: course.title,
