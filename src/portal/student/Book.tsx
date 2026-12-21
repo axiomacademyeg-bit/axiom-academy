@@ -367,6 +367,7 @@ export default function Book() {
                     })}
                   </div>
                 )}
+                {friendList && friendList.length > 0 && <small className="muted">{s.pickedCount.replace('{n}', String(pickedFriends.length))}</small>}
                 <p className="slip-kicker" style={{ marginTop: 14 }}>{s.groupCount}</p>
                 <div className="chips" style={{ display: 'flex', gap: 8, marginTop: 6 }}>
                   {[2, 3, 4, 5].map((n) => <button key={n} type="button" disabled={n < pickedFriends.length + 1} className={`btn${groupSize === n ? ' primary' : ''}`} aria-pressed={groupSize === n} onClick={() => setGroupSize(n)}>{n}</button>)}
@@ -410,6 +411,7 @@ export default function Book() {
               <dt>{s.subject}</dt><dd dir="auto">{subject?.title}</dd>
               <dt>{s.when}</dt><dd>{fmtDate(slot.start.toISOString())} · {slot.minutes} {s.minutesShort}</dd>
               <dt>{s.files}</dt><dd>{files.length + reuse.length ? [...files.map((f) => f.name), ...data.files.filter((f) => reuse.includes(f.id)).map((f) => f.original_name)].join(', ') : '—'}</dd>
+              <dt>{s.reviewWho}</dt><dd dir="auto">{!group ? s.reviewSolo : pickedFriends.length ? s.reviewFriends.replace('{names}', (friendList ?? []).filter((f) => pickedFriends.includes(f.student_id)).map((f) => f.first_name).join(', ')) : s.reviewNoFriends}</dd>
               <dt>{s.note}</dt><dd dir="auto" style={{ whiteSpace: 'pre-line' }}>{note.trim() || '—'}</dd>
             </dl>
             {(askName || askPhone) && (

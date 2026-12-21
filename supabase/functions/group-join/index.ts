@@ -173,6 +173,7 @@ Deno.serve(async (req) => {
       await pushUser(db, id, { url: '/dashboard/sessions', en: { title: 'You were added to a group class', body: `${first(me.full_name) || 'A friend'} added you to ${label}. Open My sessions to follow it.` }, ar: { title: 'اتضفت لحصة جروب', body: `${first(me.full_name) || 'صاحبك'} ضافك لحصة ${label}. افتح «جلساتي» وتابعها.` } })
       await notifyAdmin(db, `👥 Group session: ${first(me.full_name)} added a friend to ${label} (${res.joined}/${res.size}).${price ? ` Asked to pay ${price} EGP.` : " No group price is set, so set this friend's price in the admin."}`).catch(() => {})
     }
+    await db.from('session_audit_logs').insert({ session_id: sid, event: 'friends_added', actor_id: user.id, detail: { added, skipped, reason } }).then(() => {}, () => {})
     return json({ ok: true, added, skipped, reason })
   }
 
