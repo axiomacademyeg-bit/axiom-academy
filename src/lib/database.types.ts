@@ -76,6 +76,7 @@ export type Profile = Timestamps & {
   university: string | null
   major: string | null
   role: AppRole
+  discoverable: boolean
   admin_role?: AdminRole | null
   timezone: string | null
   wa_user_id: string | null
@@ -182,6 +183,10 @@ export type FileRow = Timestamps & {
   folder_id: string | null
 }
 export type MaterialFolder = Timestamps & { id: string; student_id: string; subject_id: string; parent_id: string | null; name: string; updated_at: string }
+export type StudentFriendship = { id: string; requester_id: string; addressee_id: string; status: 'pending' | 'accepted'; created_at: string; responded_at: string | null }
+export type StudentBlock = { blocker_id: string; blocked_id: string; created_at: string }
+export type FriendReport = { id: string; reporter_id: string; reported_id: string; reason: string; created_at: string; handled_at: string | null; handled_by: string | null }
+export type FriendLookup = { student_id: string; at: string }
 
 export type LifecycleState =
   | 'NEW_BOOKING'
@@ -605,6 +610,10 @@ export type Database = {
       share_links: Table<ShareLink, 'session_id' | 'payload', Gen>
       session_files: Table<SessionFile, 'session_id' | 'file_id', 'created_at'>
       material_folders: Table<MaterialFolder, 'student_id' | 'subject_id' | 'name', 'id' | 'created_at'>
+      student_friendships: Table<StudentFriendship, 'requester_id' | 'addressee_id' | 'status', 'id' | 'created_at'>
+      student_blocks: Table<StudentBlock, 'blocker_id' | 'blocked_id', 'created_at'>
+      friend_reports: Table<FriendReport, 'reporter_id' | 'reported_id' | 'reason', 'id' | 'created_at'>
+      friend_lookups: Table<FriendLookup, 'student_id', 'at'>
       session_participants: Table<SessionParticipant, 'session_id' | 'student_id', 'joined_at' | 'pay_state' | 'pay_amount' | 'pay_price_at' | 'pay_proof_path' | 'pay_proof_at' | 'pay_reject_reason' | 'paid_at' | 'pay_verified_by'>
       session_audit_logs: Table<SessionAuditLog, 'session_id' | 'event', 'id' | 'created_at'>
       assignments: Table<Assignment, 'student_id' | 'title', 'id' | 'ref' | 'created_at' | 'updated_at'>
@@ -629,6 +638,19 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      find_student: { Args: { p_query: string }; Returns: { student_id: string; first_name: string; university: string | null; relation: string }[] }
+      send_friend_request: { Args: { p_student: string }; Returns: string }
+      respond_friend_request: { Args: { p_request: string; p_accept: boolean }; Returns: undefined }
+      cancel_friend_request: { Args: { p_request: string }; Returns: undefined }
+      remove_friend: { Args: { p_student: string }; Returns: undefined }
+      block_student: { Args: { p_student: string }; Returns: undefined }
+      unblock_student: { Args: { p_student: string }; Returns: undefined }
+      list_blocked: { Args: Record<string, never>; Returns: { student_id: string; first_name: string }[] }
+      report_student: { Args: { p_student: string; p_reason: string }; Returns: undefined }
+      set_discoverable: { Args: { p_on: boolean }; Returns: undefined }
+      list_friends: { Args: Record<string, never>; Returns: { friendship_id: string; student_id: string; first_name: string; university: string | null; since: string }[] }
+      list_friend_requests: { Args: Record<string, never>; Returns: { request_id: string; direction: string; student_id: string; first_name: string; university: string | null; created_at: string }[] }
+      my_friend_settings: { Args: Record<string, never>; Returns: { discoverable: boolean }[] }
       claim_crm_assistant_approval: GeneratedDatabase['public']['Functions']['claim_crm_assistant_approval']
       current_role_name: { Args: Record<string, never>; Returns: AppRole | null }
       is_admin: { Args: Record<string, never>; Returns: boolean }
