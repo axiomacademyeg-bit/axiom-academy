@@ -1,9 +1,11 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-21 (Courses schema slice)_
+_Last updated: 2026-12-21 (Courses column grant repair)_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
 
 ## Courses build (2026-12-21)
+
+- Migration 105 removes `authenticated` table-level insert/update on `courses`. Tutors can create drafts and edit content plus a suggested EGP price, but cannot write publishing state, metrics, instructor share, or timestamps. Admin `course-admin` uses service role and retains full edits. SQL proof: `course_column_grants_test.sql`.
 
 - Migration 099 adds the initial Courses tables, private course receipt/PDF buckets, public cover bucket, RLS, and a paid-order trigger that creates one enrollment and one `payments` ledger row. `src/lib/database.types.ts` maps every new table. SQL coverage: `bash scripts/ops/test-sql.sh courses_core`.
 - This is the schema slice only. The checkout, receipt, admin, playback, site, and studio flows remain pending. Do not expose checkout until server-side coupon and amount validation is in place.
