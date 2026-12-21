@@ -15,6 +15,8 @@ cat > "$OUT/_redirects" <<'R'
 /login /portal 200
 /dashboard /portal 200
 /dashboard/* /portal 200
+/courses /portal 200
+/courses/* /portal 200
 /admin /portal 200
 /tutor /portal 200
 /tutor/* /portal 200
@@ -28,6 +30,7 @@ cat > "$OUT/sitemap.xml" <<'X'
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 <url><loc>https://axiomacademyeg.com/</loc><priority>1.0</priority></url>
+<url><loc>https://axiomacademyeg.com/courses</loc><priority>0.8</priority></url>
 <url><loc>https://axiomacademyeg.com/privacy</loc><priority>0.3</priority></url>
 <url><loc>https://axiomacademyeg.com/terms.html</loc><priority>0.3</priority></url>
 </urlset>

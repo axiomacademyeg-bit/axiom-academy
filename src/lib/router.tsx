@@ -43,7 +43,7 @@ export function Link({ href = '/', onClick, ...rest }: AnchorHTMLAttributes<HTML
 export function safeNext(raw: string | null | undefined): string | null {
   if (!raw || raw.length > 512) return null
   if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\') || [...raw].some((c) => c.charCodeAt(0) < 0x20)) return null
-  return /^\/(?:dashboard|admin|tutor)(?:[/?#]|$)/.test(raw) ? raw : null
+  return /^\/(?:dashboard|admin|tutor|courses)(?:[/?#]|$)/.test(raw) ? raw : null
 }
 
 /** Default landing page for a role. */

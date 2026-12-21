@@ -1,0 +1,100 @@
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
+import { ArrowLeft, ArrowRight, BookOpen, Check, Search } from 'lucide-react'
+import { supabase } from '../../lib/supabase'
+import { Link, navigate, usePath } from '../../lib/router'
+import { useAuth } from '../../lib/auth'
+import { useI18n } from '../i18n'
+import type { Course, CourseCategory, CourseOrder, CourseSection, Lecture } from '../../lib/database.types'
+import { courseStrings } from './strings'
+import './courses.css'
+
+const cover = (path: string | null) => path ? supabase.storage.from('course-covers').getPublicUrl(path).data.publicUrl : null
+const money = (n: number, lang: 'ar' | 'en') => new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-EG').format(n)
+const media = 'https://media.axiomacademyeg.com'
+
+function Preview({ lectureId, label }: { lectureId: string; label: string }) {
+  const [src, setSrc] = useState<string | null>(null)
+  const [error, setError] = useState(false)
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    let live = true
+    const fetchToken = async () => {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) return setError(true)
+      const result = await fetch(`${media}/course-token`, { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ lecture_id: lectureId }) })
+      if (!result.ok) throw new Error('preview_failed')
+      const body = await result.json() as { url: string }
+      if (live) setSrc(body.url)
+    }
+    void fetchToken().catch(() => { if (live) setError(true) })
+    const timer = setInterval(() => { void fetchToken().catch(() => {}) }, 8 * 60_000)
+    return () => { live = false; clearInterval(timer) }
+  }, [lectureId, open])
+  return <div className="co-preview">{open ? src ? <video src={src} controls controlsList="nodownload" disablePictureInPicture onContextMenu={(e) => e.preventDefault()} aria-label={label} /> : <p>{error ? label : '…'}</p> : <button type="button" onClick={() => setOpen(true)} aria-label={label}><span>▶</span>{label}</button>}<div className="ax-wm">AXIOM</div></div>
+}
+
+export default function CoursesApp() {
+  const path = usePath()
+  const slug = path.match(/^\/courses\/([a-z0-9-]+)$/)?.[1]
+  const { lang, toggle } = useI18n()
+  const t = courseStrings[lang]
+  const [courses, setCourses] = useState<Course[]>([])
+  const [categories, setCategories] = useState<CourseCategory[]>([])
+  const [busy, setBusy] = useState(true)
+  const [failed, setFailed] = useState(false)
+  const [version, retry] = useState(0)
+  useEffect(() => {
+    let live = true
+    Promise.all([
+      supabase.from('courses').select('*').eq('status', 'published').order('published_at', { ascending: false }),
+      supabase.from('course_categories').select('*').order('position'),
+    ]).then(([a, b]) => { if (!live) return; setBusy(false); setFailed(Boolean(a.error || b.error)); setCourses((a.data ?? []) as Course[]); setCategories((b.data ?? []) as CourseCategory[]) })
+    return () => { live = false }
+  }, [version])
+  useEffect(() => {
+    const course = slug ? courses.find((c) => c.slug === slug) : null
+    document.title = course ? `${course.title} | Axiom Academy` : `${t.catalog} | Axiom Academy`
+    const description = course?.subtitle || t.explore
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="description"]')
+    if (!meta) { meta = document.createElement('meta'); meta.name = 'description'; document.head.append(meta) }
+    meta.content = description
+    let og = document.querySelector<HTMLMetaElement>('meta[property="og:title"]')
+    if (!og) { og = document.createElement('meta'); og.setAttribute('property', 'og:title'); document.head.append(og) }
+    og.content = document.title
+  }, [slug, courses, t])
+  return <div className="co-app" dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang}>
+    <header className="co-top"><Link href="/" className="co-brand">AXIOM<span>ACADEMY</span></Link><nav><Link href="/courses">{t.catalog}</Link><Link href="/dashboard/learning">{t.continue}</Link><button onClick={toggle}>{t.languageSwitch}</button></nav></header>
+    {busy ? <main className="co-wrap co-state">{t.loading}</main> : failed ? <main className="co-wrap co-state"><p>{t.error}</p><button onClick={() => { setBusy(true); retry((n) => n + 1) }}>{t.retry}</button></main> : slug ? <CourseDetail course={courses.find((c) => c.slug === slug) ?? null} categories={categories} /> : <Catalog courses={courses} categories={categories} />}
+  </div>
+}
+
+function Catalog({ courses, categories }: { courses: Course[]; categories: CourseCategory[] }) {
+  const { lang } = useI18n(); const t = courseStrings[lang]
+  const [query, setQuery] = useState(''); const [category, setCategory] = useState(''); const [sort, setSort] = useState('popular')
+  const shown = useMemo(() => courses.filter((c) => (!category || c.category_id === category) && `${c.title} ${c.subtitle}`.toLowerCase().includes(query.toLowerCase())).sort((a, b) => sort === 'newest' ? Date.parse(b.published_at ?? '') - Date.parse(a.published_at ?? '') : sort === 'low' ? a.price_egp - b.price_egp : sort === 'high' ? b.price_egp - a.price_egp : b.students_count - a.students_count), [courses, query, category, sort])
+  return <main className="co-wrap"><section className="co-catalog-head"><p className="co-kicker">AXIOM / {t.catalog}</p><h1>{t.learning}</h1><p>{t.explore}</p></section><div className="co-filters"><label><Search size={18} /><input aria-label={t.search} placeholder={t.search} value={query} onChange={(e) => setQuery(e.target.value)} /></label><select aria-label={t.all} value={category} onChange={(e) => setCategory(e.target.value)}><option value="">{t.all}</option>{categories.map((c) => <option key={c.id} value={c.id}>{lang === 'ar' ? c.name_ar : c.name_en}</option>)}</select><select aria-label={t.popular} value={sort} onChange={(e) => setSort(e.target.value)}><option value="popular">{t.popular}</option><option value="newest">{t.newest}</option><option value="low">{t.low}</option><option value="high">{t.high}</option></select></div>{shown.length ? <div className="co-grid">{shown.map((c) => <Link className="co-tile" href={`/courses/${c.slug}`} key={c.id}><div className="co-cover">{cover(c.cover_path) ? <img src={cover(c.cover_path)!} alt="" width="640" height="360" loading="lazy" /> : <BookOpen size={40} />}</div><div className="co-tile-body"><p className="co-kicker">{categories.find((x) => x.id === c.category_id)?.[lang === 'ar' ? 'name_ar' : 'name_en'] ?? t.catalog}</p><h2>{c.title}</h2><p>{c.subtitle}</p><div className="co-tile-foot"><span>{money(c.price_egp, lang)} {t.egp}</span><span>{c.students_count} {t.students}</span></div></div></Link>)}</div> : <div className="co-state">{t.empty}</div>}</main>
+}
+
+function CourseDetail({ course, categories }: { course: Course | null; categories: CourseCategory[] }) {
+  const { lang } = useI18n(); const t = courseStrings[lang]; const { session } = useAuth()
+  const [sections, setSections] = useState<CourseSection[]>([]); const [lectures, setLectures] = useState<Lecture[]>([])
+  const [order, setOrder] = useState<CourseOrder | null>(null); const [enrolled, setEnrolled] = useState(false)
+  const [coupon, setCoupon] = useState(''); const [payInfo, setPayInfo] = useState<{ vodafone_cash: string; instapay: string } | null>(null)
+  const [method, setMethod] = useState<'vodafone_cash' | 'instapay'>('vodafone_cash'); const [busy, setBusy] = useState(false); const [message, setMessage] = useState('')
+  useEffect(() => { if (!course) return; let live = true; Promise.all([
+    supabase.from('course_sections').select('*').eq('course_id', course.id).order('position'),
+    supabase.from('lectures').select('id,section_id,course_id,title,type,position,duration_seconds,is_preview,created_at,updated_at').eq('course_id', course.id).order('position'),
+  ]).then(([a, b]) => { if (live) { setSections((a.data ?? []) as CourseSection[]); setLectures((b.data ?? []) as Lecture[]) } }); return () => { live = false } }, [course])
+  useEffect(() => { if (!course || !session) return; let live = true; Promise.all([
+    supabase.from('course_orders').select('*').eq('course_id', course.id).eq('student_id', session.user.id).order('created_at', { ascending: false }).limit(1),
+    supabase.from('enrollments').select('id').eq('course_id', course.id).eq('student_id', session.user.id).limit(1),
+  ]).then(([a, b]) => { if (live) { setOrder((a.data?.[0] ?? null) as CourseOrder | null); setEnrolled(Boolean(b.data?.length)) } }); return () => { live = false } }, [course, session])
+  if (!course) return <main className="co-wrap co-state">{t.empty}</main>
+  const category = categories.find((c) => c.id === course.category_id)
+  const preview = lectures.find((l) => l.id === course.trailer_lecture_id) ?? lectures.find((l) => l.is_preview && l.type === 'video')
+  const duration = lectures.reduce((n, l) => n + l.duration_seconds, 0)
+  const checkout = async () => { if (!session) { navigate(`/login?next=${encodeURIComponent(`/courses/${course.slug}`)}`); return }; setBusy(true); setMessage(''); const { data, error } = await supabase.functions.invoke<{ order_id: string; amount_egp: number; status: string; payment: { vodafone_cash: string; instapay: string } | null }>('course-checkout', { body: { course_id: course.id, coupon_code: coupon } }); setBusy(false); if (error || !data) { setMessage(t.invalidCoupon); return } if (data.status === 'paid') { setEnrolled(true); return }; setOrder({ id: data.order_id, amount_egp: data.amount_egp, status: 'pending' } as CourseOrder); setPayInfo(data.payment) }
+  const upload = async (e: ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; if (!file || !session || !order) return; if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.type) || file.size > 10 * 1024 * 1024) { setMessage(t.error); return }; setBusy(true); setMessage(''); const path = `${session.user.id}/${order.id}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]/g, '_')}`; const sent = await supabase.storage.from('course-receipts').upload(path, file, { contentType: file.type }); if (sent.error) { setMessage(t.error); setBusy(false); return }; const { error } = await supabase.functions.invoke('course-receipt', { body: { order_id: order.id, receipt_path: path, payment_method: method } }); setBusy(false); setMessage(error ? t.error : t.success); if (!error) setOrder({ ...order, status: 'awaiting_receipt' }) }
+  return <main className="co-wrap"><Link className="co-back" href="/courses">{lang === 'ar' ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}{t.back}</Link><div className="co-detail"><div><p className="co-kicker">{category?.[lang === 'ar' ? 'name_ar' : 'name_en'] ?? t.catalog}</p><h1>{course.title}</h1><p className="co-lead">{course.subtitle}</p><div className="co-facts"><span>{course.students_count} {t.students}</span><span>{course.language.toUpperCase()}</span><span>{course.level}</span></div><div className="co-mobile-preview">{preview ? <Preview lectureId={preview.id} label={t.preview} /> : <div className="co-preview co-placeholder">{t.noPreview}</div>}</div><section><h2>{t.learn}</h2><ul className="co-points">{course.learning_points.map((x) => <li key={x}><Check size={16} />{x}</li>)}</ul></section><section><h2>{t.curriculum}</h2><p>{lectures.length} {t.lessons} · {Math.round(duration / 60)} {t.minutes}</p><div className="co-outline">{sections.map((s) => <details key={s.id} open><summary>{s.title}</summary>{lectures.filter((l) => l.section_id === s.id).map((l) => <div key={l.id} className="co-lesson"><span>{l.title}</span><small>{t[l.type]} {l.is_preview && `· ${t.preview}`}</small></div>)}</details>)}</div></section><section><h2>{t.requirements}</h2><ul>{course.requirements.map((x) => <li key={x}>{x}</li>)}</ul></section><section><h2>{t.description}</h2><p className="co-description">{course.description}</p></section></div><aside id="buy" className="co-buy">{preview ? <Preview lectureId={preview.id} label={t.preview} /> : <div className="co-preview co-placeholder">{t.noPreview}</div>}<div className="co-buy-inner"><div className="co-price">{course.price_egp ? `${money(course.price_egp, lang)} ${t.egp}` : t.free}{course.compare_at_price_egp && <del>{money(course.compare_at_price_egp, lang)} {t.egp}</del>}</div>{enrolled ? <Link href={`/dashboard/learning/${course.slug}`} className="co-button">{t.access}</Link> : order?.status === 'awaiting_receipt' ? <p role="status">{t.pending}</p> : <><label className="co-coupon">{t.coupon}<input value={coupon} onChange={(e) => setCoupon(e.target.value)} /></label><button className="co-button" disabled={busy} onClick={() => void checkout()}>{busy ? t.loading : session ? t.buy : t.needLogin}</button>{order && <div className="co-payment"><h3>{t.pay}</h3><p>{t.amount}: {money(order.amount_egp, lang)} {t.egp}</p><label>{t.chooseMethod}<select value={method} onChange={(e) => setMethod(e.target.value as 'vodafone_cash' | 'instapay')}><option value="vodafone_cash">Vodafone Cash</option><option value="instapay">InstaPay</option></select></label><p dir="ltr">{method === 'vodafone_cash' ? payInfo?.vodafone_cash : payInfo?.instapay}</p><label className="co-upload">{busy ? t.upload : t.receipt}<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => void upload(e)} disabled={busy} /></label></div>}</>}{message && <p role="status">{message}</p>}<small>{t.noGuarantee}</small></div></aside></div>{!enrolled && <div className="co-mobile-buy"><strong>{money(course.price_egp, lang)} {t.egp}</strong><a href="#buy">{t.buy}</a></div>}</main>
+}

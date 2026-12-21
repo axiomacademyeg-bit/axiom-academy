@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { showNotes } from '../notes'
-import { ArrowRight, CalendarClock, CalendarPlus, Check, Clock, FolderUp, PlayCircle, Video } from 'lucide-react'
+import { ArrowRight, BookOpen, CalendarClock, CalendarPlus, Check, Clock, FolderUp, PlayCircle, Video } from 'lucide-react'
 import { Link } from '../../lib/router'
 import { Pill } from '../admin/ui'
 import { useStudent, useT } from './data'
+import { supabase } from '../../lib/supabase'
+import type { Course } from '../../lib/database.types'
 
 /** Live "starts in" label, ticking each minute. */
 function useNow(stepMs = 60000) {
@@ -25,6 +27,8 @@ export default function Home() {
   const { s, lang, fmtDate } = useT()
   const { me, data, waiting } = useStudent()
   const now = useNow()
+  const [learning, setLearning] = useState<Course[]>([])
+  useEffect(() => { if (!me.id) return; let live = true; void (async () => { const { data: rows } = await supabase.from('enrollments').select('course_id').eq('student_id', me.id).limit(3); const ids = (rows ?? []).map((x) => x.course_id); if (!ids.length) return; const { data: courses } = await supabase.from('courses').select('*').in('id', ids); if (live) setLearning((courses ?? []) as Course[]) })(); return () => { live = false } }, [me.id])
   const locale = lang === 'ar' ? 'ar' : 'en-GB'
 
   const subjectOf = (id: string | null) => data.subjects.find((x) => x.id === id)?.title ?? '—'
@@ -90,6 +94,8 @@ export default function Home() {
           </div>
         )}
       </section>
+
+      {learning.length > 0 && <section className="sh-learning"><div className="sh-sec-head"><span className="sh-label">{s.myCourses}</span><Link href="/dashboard/learning" className="more">{s.myCourses} <ArrowRight size={14} /></Link></div><div className="sh-learning-row">{learning.map((c) => <Link key={c.id} href={`/dashboard/learning/${c.slug}`}><BookOpen size={18} /><span>{c.title}</span><ArrowRight size={16} /></Link>)}</div></section>}
 
       {onboarding && (
         <ol className="sh-steps" aria-label={s.onboarding}>
