@@ -512,6 +512,24 @@ await scenario('A tutor\'s WhatsApp fails: no email (only app notification + adm
   await q('update profiles set whatsapp_failed_at=null, whatsapp_fail_reason=null where id=$1', [TU])
 })
 
+// ── Duplicate payment receipt (scenario 15) ──
+const pay = await import('../../functions/_shared/session-payment.ts')
+await scenario('The same receipt image sent for a second class: rejected at once, student asked for the right one, admin told', async () => {
+  const img = new TextEncoder().encode('fake receipt image bytes ' + Date.now())
+  const hex = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', img)), (b) => b.toString(16).padStart(2, '0')).join('')
+  const first = await mk(confirmed(now + 4 * 86400e3, { payment_state: 'proof_submitted', payment_proof_hash: hex }))
+  const second = await mk({ status: 'requested', starts_at: iso(now + 5 * 86400e3), payment_state: 'link_sent', payment_amount: 500 })
+  const t0 = Date.now()
+  const reply = await pay.receiveSessionReceipt(db, await one(second), { bytes: img, mime: 'image/png', name: 'r.png' })
+  check(reply.includes('اتبعت قبل كده'), `reply ${reply}`)
+  const s = await one(second)
+  check(s.payment_state === 'rejected' && String(s.payment_reject_reason).startsWith('duplicate_receipt'), `${s.payment_state} ${s.payment_reject_reason}`)
+  check(await logged('إيصال مكرر', t0) === 1, 'admin not told')
+  // the same image again for the class it belongs to: acknowledged, nothing changes
+  const again = await pay.receiveSessionReceipt(db, await one(first), { bytes: img, mime: 'image/png', name: 'r.png' })
+  check(again.includes('وصلنا قبل كده') && (await one(first)).payment_state === 'proof_submitted', `same-class resend: ${again}`)
+})
+
 const bad = results.filter((r) => !r.ok)
 console.log(`\n${results.length - bad.length}/${results.length} scenarios passed`)
 await pool.end()

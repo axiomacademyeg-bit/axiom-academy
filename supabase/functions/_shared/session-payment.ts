@@ -503,13 +503,42 @@ export async function sessionsAwaitingReceipt(db: SupabaseClient, studentId: str
   return data ?? []
 }
 
+async function receiptHash(bytes: Uint8Array) {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>))
+  return Array.from(d, (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** The same image already used for another class (anyone's) or an assignment. A re-send for the same class is not a duplicate. */
+async function duplicateReceipt(db: SupabaseClient, s: Row, hash: string): Promise<{ code: string; id: string | null } | null> {
+  const [{ data: other }, { data: proof }] = await Promise.all([
+    db.from('sessions').select('id, ref').eq('payment_proof_hash', hash).neq('id', s.id).limit(1),
+    db.from('assignment_payment_proofs').select('id, assignment_id').eq('sha256_hash', hash).limit(1),
+  ])
+  if (other?.[0]) return { code: other[0].ref ? `S-${other[0].ref}` : 'S-?', id: other[0].id }
+  if (proof?.[0]) return { code: 'assignment', id: null }
+  return null
+}
+
+/** Scenario 15: rejected at once; the admin can still confirm by hand (one transfer for two classes). */
+async function rejectDuplicate(db: SupabaseClient, s: Row, dup: { code: string; id: string | null }, source: string) {
+  await db.from('sessions').update({ payment_state: 'rejected', payment_reject_reason: `duplicate_receipt:${dup.code}` }).eq('id', s.id).in('payment_state', ['link_sent', 'rejected', 'pay_later', 'proof_submitted'])
+  await logSessionAudit(db, { session_id: s.id, event: 'payment_proof_duplicate', actor_id: s.student_id, detail: { source, same_as: dup.code, other_session: dup.id } })
+  await notifyAdmin(db, await sessionCard(db, s.id, { icon: '⚠️', title: 'إيصال مكرر اترفض تلقائي', extra: [['نفس الصورة اتبعتت قبل كده لـ', dup.code], ['من', source === 'portal' ? 'البورتال' : 'واتساب']],
+    ask: 'الطالب اتطلب منه الإيصال الصح. لو التحويل فعلاً كان لحصتين، أكّد الدفع يدوي من صفحة الحصة' })).catch(() => {})
+}
+
 /** Records a receipt uploaded through the student portal into private storage bucket `session-receipts`. */
 export async function recordPortalReceipt(db: SupabaseClient, studentId: string, sessionId: string, storagePath: string) {
   const { data: s } = await db.from('sessions').select('*').eq('id', sessionId).eq('student_id', studentId).maybeSingle()
   if (!s) return { ok: false, error: 'not_found' }
   if (!['link_sent', 'rejected', 'pay_later'].includes(s.payment_state)) return { ok: false, error: 'not_awaiting_receipt' }
   if (!storagePath.startsWith(`${studentId}/${sessionId}/`)) return { ok: false, error: 'invalid_path' }
+  const { data: blob } = await db.storage.from('session-receipts').download(storagePath)
+  const hash = blob ? await receiptHash(new Uint8Array(await blob.arrayBuffer())) : null
+  const dup = hash ? await duplicateReceipt(db, s, hash) : null
+  if (dup) { await rejectDuplicate(db, s, dup, 'portal'); return { ok: false, error: 'duplicate_receipt' } }
   await db.from('sessions').update({
+    payment_proof_hash: hash,
     payment_state: 'proof_submitted',
     payment_proof_drive_id: `sb:${storagePath}`,
     payment_proof_at: new Date().toISOString(),
@@ -522,8 +551,14 @@ export async function recordPortalReceipt(db: SupabaseClient, studentId: string,
 
 /** A receipt screenshot arriving on WhatsApp: stored privately, shown to admins with Confirm / Reject. */
 export async function receiveSessionReceipt(db: SupabaseClient, s: Row, file: { bytes: Uint8Array; mime: string; name: string }) {
+  const hash = await receiptHash(file.bytes)
+  if (s.payment_proof_hash && s.payment_proof_hash === hash && s.payment_state === 'proof_submitted')
+    return `✅ الإيصال ده وصلنا قبل كده لحصة *${code(s)}* وبنراجعه. مش محتاج تبعته تاني.`
+  const dup = await duplicateReceipt(db, s, hash)
+  if (dup) { await rejectDuplicate(db, s, dup, 'whatsapp'); return `⚠️ الإيصال ده اتبعت قبل كده لحصة تانية (${dup.code}). ابعت صورة إيصال التحويل الخاص بحصة *${code(s)}*.\nThis receipt was already used for another session. Please send the receipt for *${code(s)}*.` }
   const driveId = await driveUpload(await driveToken(), file.bytes, `${code(s)}_Receipt.${file.name.split('.').pop() || 'png'}`, file.mime)
   await db.from('sessions').update({
+    payment_proof_hash: hash,
     payment_state: 'proof_submitted',
     payment_proof_drive_id: driveId,
     payment_proof_at: new Date().toISOString(),

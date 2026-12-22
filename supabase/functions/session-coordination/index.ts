@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
   if (action === 'upload_receipt') {
     if (typeof session_id !== 'string' || typeof path !== 'string') return reply({ error: 'invalid_request' }, 400)
     const res = await recordPortalReceipt(db, identity.id, session_id, path)
-    return reply(res, res.ok ? 200 : 400)
+    return reply(res, res.ok || res.error === 'duplicate_receipt' ? 200 : 400)  // the page explains a duplicate
   }
   if (action === 'trial_choice') {
     if (typeof session_id !== 'string' || !['continue', 'stop'].includes(choice)) return reply({ error: 'invalid_request' }, 400)

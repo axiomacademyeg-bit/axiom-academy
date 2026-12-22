@@ -18,6 +18,7 @@ const T = {
     vfc: 'Vodafone Cash', insta: 'InstaPay', due: 'Payment deadline',
     uploadBtn: 'Upload receipt (image or PDF)', uploading: 'Uploading…', uploadOk: 'Receipt uploaded. We will review it shortly.',
     uploadErr: 'Could not upload receipt. Use PNG, JPG, WEBP, HEIC or PDF up to 10 MB.',
+    uploadDup: 'This receipt was already used for another session. Please upload the receipt for this session.',
     payHint: 'Transfer the amount above, then upload the receipt screenshot here or send it to us on WhatsApp.',
     setPrice: 'Save price & send', markPaid: 'Mark paid', verify: 'Confirm payment', reject: 'Reject',
     rejectReason: 'Reason for rejection', viewReceipt: 'View receipt', amount: 'Amount (EGP)',
@@ -39,6 +40,7 @@ const T = {
     vfc: 'Vodafone Cash', insta: 'InstaPay', due: 'المهلة',
     uploadBtn: 'ارفع الإيصال (صورة أو PDF)', uploading: 'جاري الرفع…', uploadOk: 'الإيصال وصل وهنراجعه فورًا.',
     uploadErr: 'تعذر رفع الإيصال. استخدم صورة أو PDF بحد أقصى 10 ميجا.',
+    uploadDup: 'الإيصال ده اتبعت قبل كده لحصة تانية. ارفع إيصال التحويل الخاص بالحصة دي.',
     payHint: 'حوّل المبلغ فوق، وبعدين ارفع صورة الإيصال هنا أو ابعتها لنا على الواتساب.',
     setPrice: 'احفظ السعر وابعت للطالب', markPaid: 'تسجيل مدفوعة', verify: 'تأكيد الدفع', reject: 'رفض',
     rejectReason: 'سبب الرفض', viewReceipt: 'عرض الإيصال', amount: 'المبلغ (EGP)',
@@ -143,10 +145,10 @@ export default function SessionJourney({ session, admin = false, onChanged }: { 
     const path = `${session.student_id}/${session.id}/${Date.now()}.${ext}`
     const { error: upErr } = await supabase.storage.from('session-receipts').upload(path, file, { contentType: file.type || 'application/octet-stream' })
     if (upErr) { setBusy(false); setMsg(t.uploadErr); return }
-    const { error } = await supabase.functions.invoke('session-coordination', { body: { action: 'upload_receipt', session_id: session.id, path } })
+    const { data, error } = await supabase.functions.invoke<{ ok?: boolean; error?: string }>('session-coordination', { body: { action: 'upload_receipt', session_id: session.id, path } })
     setBusy(false)
     if (fileRef.current) fileRef.current.value = ''
-    setMsg(error ? t.uploadErr : t.uploadOk)
+    setMsg(data?.error === 'duplicate_receipt' ? t.uploadDup : error || !data?.ok ? t.uploadErr : t.uploadOk)
     await onChanged?.()
   }
 
