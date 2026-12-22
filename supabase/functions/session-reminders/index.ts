@@ -68,6 +68,7 @@ Deno.serve(async (req) => {
     await db.from('assistant_state').upsert({ key: 'button_test_result', value: res.join('\n').slice(0, 2000), updated_at: new Date().toISOString() })
   }
   try { await zoomPlanCheck(db, zoomToken, (t) => notifyAdmin(db, t)) } catch (e) { await opsError('reminders: zoom plan', e) }
+  try { const z = await import('../_shared/zoom-capacity.ts'); await z.syncZoomBusy(db); await z.zoomAdvisor(db) } catch (e) { await opsError('reminders: zoom capacity', e) }
   try { await disruptionTick(db) } catch (e) { await opsError('reminders: disruptions', e) }
   try { await ((await agentOff(db)) ? deskTick : humanReminders)(db, (t) => notifyAdmin(db, t)) } catch (e) { await opsError('reminders: human chats', e) }
   try { await supportTick(db) } catch (e) { await opsError('reminders: support chat', e) }

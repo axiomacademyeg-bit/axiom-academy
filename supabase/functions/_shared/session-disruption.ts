@@ -10,6 +10,7 @@ import { askAdmin, askChoices } from './session-buttons.ts'
 import { endMeeting, meetingLive, meetingTopic, personalLinks, tutorJoinUrl } from './zoom-links.ts'
 import { markTrialStarted } from './session-payment.ts'
 import { adminCard, type CardRow } from './admin-card.ts'
+import { activeHosts, pickZoomHost, type Host } from './zoom-capacity.ts'
 
 const MIN = 60000
 export async function disruptionCfg(db: SupabaseClient): Promise<Cfg> {
@@ -288,6 +289,7 @@ export async function replacementLink(db: SupabaseClient, sessionId: string, cfg
   if (!claim?.length) return 'busy'
   const end = Date.parse(L.s.starts_at) + (L.s.duration ?? 60) * MIN
   let link: string, meetingId: string, passcode: string | null, token: string
+  let newHost: Host | null = null
   // Another booking running on the same Zoom account right now (Zoom limits meetings at once).
   const { data: running } = await db.from('session_meetings').select('session_id, sessions!inner(ref)').not('started_at', 'is', null).is('ended_at', null).neq('session_id', sessionId).limit(3)
   const clash = (running ?? []).map(x => {
@@ -297,7 +299,15 @@ export async function replacementLink(db: SupabaseClient, sessionId: string, cfg
   try {
     await requireAdminApproval(db, sessionId)
     token = await zoomToken()
-    const r = await fetch('https://api.zoom.us/v2/users/me/meetings', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({
+    // The old meeting is still open on its host, so the new one goes on another host that is free now.
+    let current: Host | null = null
+    try { // advisory: a failed capacity check keeps the old behaviour (main account)
+      const h = await activeHosts(db), hosts = Array.isArray(h) ? h : []
+      current = hosts.find((x) => x.id === L.s.zoom_host_id) ?? hosts[0] ?? null
+      const other = hosts.find((x) => x.id !== current?.id)
+      if (other) { const p = await pickZoomHost(db, sessionId, new Date().toISOString(), Math.max(20, Math.ceil((end - Date.now()) / MIN)), other.id); if (p.free && p.host && p.host.id !== current?.id) newHost = p.host }
+    } catch (e) { console.error('[zoom] capacity check', e) }
+    const r = await fetch(`https://api.zoom.us/v2/users/${encodeURIComponent((newHost ?? current)?.zoom_user_id ?? 'me')}/meetings`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({
       topic: meetingTopic(L.title), type: 2, start_time: new Date().toISOString(), timezone: 'UTC',
       duration: Math.max(20, Math.ceil((end - Date.now()) / MIN) + 10),
       settings: { join_before_host: true, jbh_time: 0, waiting_room: false, mute_upon_entry: true, auto_recording: 'cloud', meeting_authentication: false },
@@ -318,7 +328,7 @@ export async function replacementLink(db: SupabaseClient, sessionId: string, cfg
   const ids = await db.from('sessions').select('tutor_id, student_id').eq('id', sessionId).single()
   const { data: people } = await db.from('profiles').select('id, full_name, email').in('id', [ids.data?.tutor_id, ids.data?.student_id].filter(Boolean))
   const mine = await personalLinks(db, token, meetingId, sessionId, part, link, (people ?? []).find((x) => x.id === ids.data?.tutor_id) ?? null, (people ?? []).find((x) => x.id === ids.data?.student_id) ?? null).catch(() => ({ tutor: null, student: null }))
-  await db.from('sessions').update({ zoom_link: mine.student ?? link, tutor_zoom_link: mine.tutor, student_join_url: mine.student ?? link, tutor_join_url: mine.tutor ?? link, zoom_meeting_id: meetingId, zoom_passcode: passcode, replacement_links: n + 1, replacing_at: null }).eq('id', sessionId)
+  await db.from('sessions').update({ zoom_link: mine.student ?? link, tutor_zoom_link: mine.tutor, student_join_url: mine.student ?? link, tutor_join_url: mine.tutor ?? link, zoom_meeting_id: meetingId, zoom_passcode: passcode, replacement_links: n + 1, replacing_at: null, ...(newHost ? { zoom_host_id: newHost.id } : {}) }).eq('id', sessionId)
   await resolve(db, sessionId, 'new_link')
   await logEvent(db, sessionId, 'new_link', String(part), { part, meeting_id: meetingId })
   const details = (url: string) => `${url}\nرقم الاجتماع: ${meetingId}${passcode ? `\nرمز الدخول: ${passcode}` : ''}`

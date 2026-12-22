@@ -6,10 +6,15 @@ import { notifySessionTutor, type TutorNotificationResult } from './session-tuto
 import { sendSessionUpdate } from './session-messaging.ts'
 import { notifyAdmin, waNumber } from './relay.ts'
 import { pushUser } from './push.ts'
+import { activeHosts, alertZoomClash, pickZoomHost, type Host } from './zoom-capacity.ts'
 // Tutor assignment starts negotiation; only an approved revision can create Zoom and confirm the student.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
+
+let zoomScope: string | null = null
+/** Scopes of the last Zoom token (stored by the capacity sync, so the admin can see what the app may do). */
+export const lastZoomScope = () => zoomScope
 
 export async function zoomToken() {
   const id = Deno.env.get('ZOOM_ACCOUNT_ID'), cid = Deno.env.get('ZOOM_CLIENT_ID'), sec = Deno.env.get('ZOOM_CLIENT_SECRET')
@@ -19,6 +24,7 @@ export async function zoomToken() {
   })
   const d = await r.json()
   if (!d.access_token) throw new Error(`zoom_auth: ${d.reason ?? d.error ?? r.status}`)
+  zoomScope = typeof d.scope === 'string' ? d.scope : null
   return d.access_token as string
 }
 
@@ -154,6 +160,7 @@ export async function confirmSession(
   let zoomError: string | null = null
   let passcode: string | null = s.zoom_passcode ?? null
   let tutorLink: string | null = s.tutor_join_url ?? s.tutor_zoom_link ?? null
+  let zoomHost: Host | null = null, zoomClash: string[] | null = null, createdOnHost = false
 
   if (s.is_test && !zoomLink) {
     meetingId = meetingId || `sim-zm-${session_id.slice(0, 8)}`
@@ -164,6 +171,22 @@ export async function confirmSession(
     try {
       await requireAdminApproval(db, session_id, opts.coordinationRevision)
       const token = await zoomToken()
+      // One meeting per Zoom host at a time: take a host that is free at this time (scenario 59).
+      // Advisory only: if the capacity check fails, the meeting still goes on the main account.
+      let pick: Awaited<ReturnType<typeof pickZoomHost>> | null = null, hosts: Host[] = []
+      try {
+        pick = await pickZoomHost(db, session_id, s.starts_at, s.duration ?? 60, s.zoom_host_id)
+        const h = await activeHosts(db)
+        hosts = Array.isArray(h) ? h : []
+      } catch (e) { pick = null; console.error('[zoom] capacity check', e) }
+      zoomHost = pick?.host ?? null
+      if (pick && !pick.free) zoomClash = pick.clashWith
+      // The meeting sits on a busy host while another host is free: recreate it there.
+      const currentHost = hosts.find((h) => h.id === s.zoom_host_id) ?? hosts[0] ?? null
+      if (meetingId && pick?.free && zoomHost && currentHost && zoomHost.id !== currentHost.id) {
+        await fetch(`https://api.zoom.us/v2/meetings/${meetingId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }).catch(() => null)
+        meetingId = null; zoomLink = null
+      } else if (meetingId) zoomHost = currentHost                       // an existing meeting stays on its host
       const body = {
         // Tutors join this meeting, so the title must not name the academy.
         topic: meetingTopic(title),
@@ -177,9 +200,10 @@ export async function confirmSession(
         else zoomLink = s.student_join_url ?? s.zoom_link
       }
       if (!meetingId || !zoomLink) {
-        const r = await fetch('https://api.zoom.us/v2/users/me/meetings', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        const r = await fetch(`https://api.zoom.us/v2/users/${encodeURIComponent(zoomHost?.zoom_user_id ?? 'me')}/meetings`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
         const m = await r.json()
         if (!m.join_url) throw new Error(`zoom_create: ${m.message ?? r.status}`)
+        createdOnHost = true
         zoomLink = m.join_url; meetingId = String(m.id); passcode = m.password ?? null
       }
       // Personal tracked links for each side (falls back to the shared link).
@@ -210,12 +234,15 @@ export async function confirmSession(
     tutor_join_url: tutorLink,
     zoom_meeting_id: meetingId,
     zoom_passcode: passcode,
+    ...(createdOnHost && zoomHost ? { zoom_host_id: zoomHost.id } : {}),
+    ...(zoomClash ? {} : { zoom_conflict_at: null }),
     ...(typeof opts.notes === 'string' ? { notes: opts.notes.trim() || null } : {}),
   }).eq('id', session_id)
   if (opts.coordinationFinal) save = save.eq('status', 'scheduled').eq('schedule_state', 'applying').eq('starts_at', s.starts_at).eq('tutor_id', tutorId).eq('admin_approval_status', 'APPROVED').eq('admin_approval_revision', opts.coordinationRevision)
   const { data: saved, error: upErr } = await save.select('id')
   if (!upErr && !saved?.length) return { ok: false, error: 'stale_coordination' }
   if (upErr) return { ok: false, error: upErr.message }
+  if (zoomClash && !s.is_test) await alertZoomClash(db, s, zoomClash).catch((e) => console.error('[zoom] clash alert', e))
   if (opts.coordinationFinal && !s.is_test) {
     const tz = s.student_timezone ?? student?.timezone ?? 'Africa/Cairo'
     const at = (l: string) => new Date(s.starts_at).toLocaleString(l === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })

@@ -41,6 +41,95 @@ function SystemPulse() {
   )
 }
 
+type ZHost = { id: string; label: string; zoom_user_id: string; active: boolean; priority: number; last_sync_at: string | null; last_error: string | null }
+const ZOOM_T = {
+  en: { title: 'Zoom capacity', hosts: 'Licensed hosts', week: 'Next 7 days', classes: 'classes', peak: 'at once', ok: 'fits', clash: 'clash', synced: 'synced', never: 'not synced yet', add: 'Add licence', label: 'Name', email: 'Licensed user email', on: 'Active', off: 'Off', hint: 'Each Pro licence hosts one class at a time. Buy a second licence on the same Zoom account, then add its email here; new classes use it automatically.', scope: 'Zoom app is missing a scope, so only Axiom classes are counted.' },
+  ar: { title: 'سعة زوم', hosts: 'الرخص', week: 'الأيام السبعة الجاية', classes: 'حصص', peak: 'في نفس الوقت', ok: 'كفاية', clash: 'تعارض', synced: 'آخر مزامنة', never: 'لسه متزامنش', add: 'إضافة رخصة', label: 'الاسم', email: 'إيميل المستخدم المرخّص', on: 'شغالة', off: 'موقوفة', hint: 'كل رخصة Pro بتشغّل حصة واحدة في نفس الوقت. اشتري رخصة تانية على نفس حساب زوم وضيف إيميلها هنا، والحصص الجديدة هتستخدمها لوحدها.', scope: 'تطبيق زوم ناقصه صلاحية، فبنحسب حصص أكسيوم بس.' },
+}
+
+/** Most classes at once among windows (same sweep as _shared/zoom-capacity.ts peakDuring). */
+function peakOf(list: { s: number; e: number }[], bufMs: number) {
+  const ev = list.flatMap((x) => [[x.s - bufMs / 2, 1], [x.e + bufMs / 2, -1]] as [number, number][]).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  let cur = 0, peak = 0
+  for (const [, d] of ev) { cur += d; peak = Math.max(peak, cur) }
+  return peak
+}
+
+/** Licensed Zoom hosts and how full the next week is; adding a licence here is all a second account needs (scenario 59). */
+function ZoomPanel() {
+  const { lang, fmtDate } = useS()
+  const t = lang === 'ar' ? ZOOM_T.ar : ZOOM_T.en
+  const locale = lang === 'ar' ? 'ar' : 'en-GB'
+  const [hosts, setHosts] = useState<ZHost[]>([])
+  const [load, setLoad] = useState<{ capacity: number; buffer_min: number; busy: { s: string; e: string }[] } | null>(null)
+  const [label, setLabel] = useState('')
+  const [email, setEmail] = useState('')
+  const [err, setErr] = useState('')
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabase as any
+  const refresh = () => {
+    void db.from('zoom_hosts').select('*').order('priority').order('created_at').then(({ data }: { data: ZHost[] | null }) => setHosts(data ?? []))
+    const from = new Date(), to = new Date(Date.now() + 7 * DAY)
+    void supabase.rpc('zoom_busy_times' as never, { p_from: from.toISOString(), p_to: to.toISOString() } as never).then(({ data }) => setLoad(data as never))
+  }
+  useEffect(refresh, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const days = useMemo(() => {
+    if (!load) return []
+    const key = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })
+    const by = new Map<string, { s: number; e: number }[]>()
+    for (let i = 0; i < 7; i++) by.set(key(Date.now() + i * DAY), [])
+    for (const b of load.busy) { const w = { s: Date.parse(b.s), e: Date.parse(b.e) }; by.get(key(w.s))?.push(w) }
+    return [...by].map(([day, list]) => ({ day, n: list.length, peak: peakOf(list, load.buffer_min * 60000) }))
+  }, [load])
+  const add = async () => {
+    setErr('')
+    const mail = email.trim().toLowerCase()
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { setErr(t.email); return }
+    const { error } = await db.from('zoom_hosts').insert({ label: label.trim() || mail, zoom_user_id: mail, priority: 100 + hosts.length * 10 })
+    if (error) { setErr(error.message); return }
+    setLabel(''); setEmail(''); refresh()
+  }
+  const toggle = async (h: ZHost) => { await db.from('zoom_hosts').update({ active: !h.active }).eq('id', h.id); refresh() }
+  const cap = load?.capacity ?? Math.max(1, hosts.filter((h) => h.active).length)
+  const scopeMissing = hosts.some((h) => h.active && /4711|scope/i.test(h.last_error ?? ''))
+  return (
+    <Panel title={<>{t.title} <span className="ax-zcap" dir="ltr">×{cap}</span></>}>
+      <div className="ax-zoom">
+        <ol className="ax-zweek" aria-label={t.week}>
+          {days.map((d) => (
+            <li key={d.day} className={d.peak > cap ? 'clash' : d.n ? 'busy' : ''}>
+              <small>{new Date(`${d.day}T12:00`).toLocaleDateString(locale, { weekday: 'short' })}</small>
+              <b dir="ltr">{d.n}</b>
+              <span className="ax-zbar" aria-hidden><i style={{ transform: `scaleY(${Math.min(1, d.peak / Math.max(cap, 1) / 1.5)})` }} /></span>
+              <small>{d.peak > cap ? t.clash : `${d.peak}/${cap} ${t.peak}`}</small>
+            </li>
+          ))}
+        </ol>
+        <ul className="rows">
+          {hosts.map((h) => (
+            <li key={h.id}>
+              <div className="grow">
+                <b dir="auto">{h.label}</b>
+                <small><bdi dir="ltr">{h.zoom_user_id === 'me' ? 'account owner' : h.zoom_user_id}</bdi> · {h.last_sync_at ? `${t.synced} ${fmtDate(h.last_sync_at)}` : t.never}</small>
+                {h.last_error && <small className="red" dir="ltr">{h.last_error.slice(0, 140)}</small>}
+              </div>
+              <button type="button" className={`btn sm ${h.active ? '' : 'danger'}`} onClick={() => void toggle(h)} aria-pressed={h.active}>{h.active ? t.on : t.off}</button>
+            </li>
+          ))}
+        </ul>
+        {scopeMissing && <p className="ax-znote">{t.scope}</p>}
+        <p className="ax-znote">{t.hint}</p>
+        <form className="ax-zadd" onSubmit={(e) => { e.preventDefault(); void add() }}>
+          <label className="field"><span>{t.label}</span><input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Zoom 2" /></label>
+          <label className="field"><span>{t.email}</span><input type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+          <button type="submit" className="btn primary sm">{t.add}</button>
+        </form>
+        {err && <small className="red" role="alert">{err}</small>}
+      </div>
+    </Panel>
+  )
+}
+
 /** Every alert, including those that stay out of WhatsApp. */
 function ActivityLog() {
   const { s, fmtDate } = useS()
@@ -244,6 +333,7 @@ export default function Overview() {
         </Panel>
 
       </div>
+      <ZoomPanel />
       <ActivityLog />
     </>
   )

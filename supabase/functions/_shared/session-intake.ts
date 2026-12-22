@@ -111,6 +111,8 @@ async function alertOne(db: SupabaseClient, s: any, fmt: (iso: string) => string
       s.subject_id ? db.from('subjects').select('title').eq('id', s.subject_id).single() : Promise.resolve({ data: null }),
     ])
     const b = await prepareSessionRequest(db, s.id).catch((e) => { console.error('[intake]', e); return null })
+    // Zoom capacity at this time (scenario 59): one licensed Zoom user runs one meeting at a time.
+    const z = s.is_test ? null : await (async () => { const m = await import('./zoom-capacity.ts'); return m.loadLine(await m.slotLoad(db, s.id, s.starts_at, s.duration ?? 60)) })().catch(() => null)
     const rows: CardRow[] = [
       ['الطالب', `${student?.full_name ?? 'طالب'}${student?.phone ? ` (+${String(student.phone).replace(/\D/g, '')})` : ''}`],
       ['المادة', subject?.title ?? 'حصة'],
@@ -122,6 +124,7 @@ async function alertOne(db: SupabaseClient, s: any, fmt: (iso: string) => string
       ['تنبيه', b?.looks_like_assignment ? 'شكله واجب مش حصة' : null],
       ['المدرّسين المقترحين', b?.picks.length ? b.picks.map((p, i) => `${i + 1}. ${p.name}`).join('  ') : 'مفيش مدرّس متاح أو مناسب'],
       ['طلب الطالب', b?.picks[0]?.reason === 'The student asked for this tutor again' ? `نفس المدرّس اللي درّسه قبل كده (${b.picks[0].name})` : null],
+      ['زوم', z],
     ]
     // Scenario 2: a class under 3 hours away is flagged urgent so the admin picks a tutor first.
     const left = Math.round((new Date(s.starts_at).getTime() - Date.now()) / 60000)

@@ -386,6 +386,21 @@ reset role;
 select tests.login('authenticated', :admin);
 select tests.eq((select (public.system_pulse()->>'errors_15m')::int), 0, 'admin reads the system pulse');
 reset role;
+-- Zoom capacity: students see busy times only; licences are admin-only.
+insert into public.zoom_busy (meeting_id, host_id, starts_at, ends_at) select 'zt-1', id, now() + interval '300 days', now() + interval '300 days 1 hour' from public.zoom_hosts where zoom_user_id = 'me';
+select tests.login('authenticated', :student1);
+select tests.eq((select count(*) from public.zoom_hosts), 0::bigint, 'student cannot see Zoom licences');
+select tests.eq((select count(*) from public.zoom_busy), 0::bigint, 'student cannot read the Zoom mirror');
+select tests.denied($$insert into public.zoom_hosts (label, zoom_user_id) values ('x', 'x@y.z')$$, 'student cannot add a Zoom licence');
+select tests.eq((select (public.zoom_busy_times(now(), now() + interval '7 days')->>'capacity')::int), 1, 'one licence by default');
+select tests.eq((select json_array_length(public.zoom_busy_times(now() + interval '299 days', now() + interval '301 days')->'busy')), 1, 'student sees the busy window, no details');
+reset role;
+select tests.login('authenticated', :admin);
+insert into public.zoom_hosts (label, zoom_user_id, priority) values ('Zoom 2', 'second@example.com', 110);
+select tests.eq((select (public.zoom_busy_times(now(), now() + interval '7 days')->>'capacity')::int), 2, 'a second licence doubles capacity');
+update public.zoom_hosts set active = false where zoom_user_id = 'second@example.com';
+select tests.eq(public.zoom_capacity(), 1, 'a switched-off licence does not count');
+reset role;
 
 select tests.login('authenticated', :student1);
 select public.delete_my_account();

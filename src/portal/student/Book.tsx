@@ -23,6 +23,16 @@ const COUNTRY_BY_ZONE: Record<string, string> = {
   'Africa/Cairo': 'EG', 'Europe/London': 'GB', 'America/New_York': 'US', 'America/Chicago': 'US', 'America/Los_Angeles': 'US',
 }
 
+type Busy = { capacity: number; buffer: number; list: { s: number; e: number }[] }
+/** Most classes running at once inside a slot (same rule as _shared/zoom-capacity.ts peakDuring). */
+function peakDuring(s: number, e: number, b: Busy) {
+  const buf = b.buffer * 60000
+  const ev = b.list.filter((x) => s < x.e + buf && x.s < e + buf).flatMap((x) => [[Math.max(x.s, s), 1], [Math.min(x.e + buf, e + buf), -1]] as [number, number][]).sort((p, q) => p[0] - q[0] || p[1] - q[1])
+  let cur = 0, peak = 0
+  for (const [, d] of ev) { cur += d; peak = Math.max(peak, cur) }
+  return peak
+}
+
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const TIME_GROUPS = [
   ['morning', [7, 8, 9, 10, 11]],
@@ -91,6 +101,31 @@ export default function Book() {
     return Number.isNaN(start.getTime()) ? null : { start, minutes }
   }, [date, time, minutes])
   const inPast = Boolean(slot && slot.start.getTime() <= now.getTime())
+  // Zoom capacity for the chosen day: busy hours are marked and a busy pick gets nearby free times (scenario 59).
+  const [busy, setBusy] = useState<Busy | null>(null)
+  useEffect(() => {
+    if (!date) return
+    let live = true
+    const from = new Date(`${date}T00:00`), to = new Date(from.getTime() + 86400000)
+    void supabase.rpc('zoom_busy_times' as never, { p_from: from.toISOString(), p_to: to.toISOString() } as never).then(({ data: d }) => {
+      const r = d as unknown as { capacity: number; buffer_min: number; busy: { s: string; e: string }[] } | null
+      if (live && r) setBusy({ capacity: r.capacity, buffer: r.buffer_min, list: r.busy.map((x) => ({ s: Date.parse(x.s), e: Date.parse(x.e) })) })
+    })
+    return () => { live = false }
+  }, [date])
+  const isBusy = (start: Date, mins: number) => Boolean(busy && peakDuring(start.getTime(), start.getTime() + mins * 60000, busy) >= busy.capacity)
+  const slotBusy = Boolean(slot && !inPast && isBusy(slot.start, slot.minutes))
+  const freeNear = useMemo(() => {
+    if (!slot || !slotBusy) return []
+    const out: string[] = []
+    for (let k = 1; k <= 30 && out.length < 3; k++) for (const dir of [-1, 1]) {
+      const d = new Date(slot.start.getTime() + dir * k * 30 * 60000)
+      if (isoDay(d) !== date || d.getHours() < 7 || d.getTime() < Date.now() + 2 * 3600e3 || out.length >= 3) continue
+      if (!isBusy(d, slot.minutes)) out.push(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)
+    }
+    return out
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slot, slotBusy, busy, date])
   const quickDays = useMemo(() => Array.from({ length: 14 }, (_, i) => new Date(now.getTime() + i * 86400000)), [now])
 
   const subject = data.subjects.find((x) => x.id === subjectId)
@@ -326,9 +361,11 @@ export default function Book() {
                     {hours.map((h) => {
                       const t = `${String(h).padStart(2, '0')}:00`
                       const past = new Date(`${date}T${t}`).getTime() <= now.getTime()
+                      const full = !past && isBusy(new Date(`${date}T${t}`), minutes)
                       return (
-                        <button key={t} disabled={past} className={`time ${time === t ? 'on' : ''}`} onClick={() => setTime(t)} aria-pressed={time === t}>
+                        <button key={t} disabled={past} className={`time ${time === t ? 'on' : ''}${full ? ' busy' : ''}`} onClick={() => setTime(t)} aria-pressed={time === t} title={full ? s.busyHour : undefined}>
                           <b>{new Date(`2000-01-01T${t}`).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}</b>
+                          {full && <span className="sr-only">{s.busyHour}</span>}
                         </button>
                       )
                     })}
@@ -352,6 +389,13 @@ export default function Book() {
               <p className={`chosen ${inPast ? 'bad' : ''}`}>
                 {inPast ? s.errSoon : <>✓ {fmtDate(slot.start.toISOString())} · {minutes} {s.minutesShort}</>}
               </p>
+            )}
+            {slotBusy && (
+              <div className="busy-note" role="status">
+                <p>{s.busyNote}</p>
+                {freeNear.length > 0 && <div className="busy-picks">{freeNear.map((t) => <button key={t} type="button" className="btn sm" onClick={() => setTime(t)}>{new Date(`2000-01-01T${t}`).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}</button>)}</div>}
+                <small>{s.busyKeep}</small>
+              </div>
             )}
             {slot && !inPast && <LateNote at={slot.start} minutes={minutes} />}
             {slot && !inPast && slot.start.getTime() - Date.now() < 3 * 3600e3 && <p className="late-note" role="status"><span>{s.soonNote}</span></p>}

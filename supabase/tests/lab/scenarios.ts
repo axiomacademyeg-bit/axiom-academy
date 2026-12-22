@@ -1125,6 +1125,66 @@ await scenario('A student with credit: the admin gets a 5th "use credit" choice,
   } finally { await q('update profiles set free_session_credits=0 where id=$1', [ST]) }
 })
 
+// Scenario 59: one Zoom licence runs one class at a time (the account is shared with the sister academy).
+const zc = await import('../../functions/_shared/zoom-capacity.ts')
+const cairoH = (ms: number) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: 'numeric', hourCycle: 'h23' }).format(new Date(ms)))
+const zoomAt = (() => { const t = Math.floor((now + 13 * 86400e3) / 3600e3) * 3600e3; return t + (15 - cairoH(t)) * 3600e3 })()
+const zoomIds: string[] = []
+await scenario('Two classes at the same hour on one Zoom licence: the admin gets one clash card with free times', async () => {
+  const a = await mk(confirmed(zoomAt, { zoom_meeting_id: 'm-za' })), b = await mk(confirmed(zoomAt + 15 * M))
+  zoomIds.push(a, b)
+  const pick = await zc.pickZoomHost(db, b, iso(zoomAt + 15 * M), 60)
+  check(!pick.free && pick.clashWith.includes(a), `clash not seen: ${JSON.stringify(pick)}`)
+  const since = Date.now(), before = to(P.admin).length
+  const row = await one(b)
+  await zc.alertZoomClash(db, row, pick.clashWith)
+  await zc.alertZoomClash(db, row, pick.clashWith)
+  const cards = to(P.admin).slice(before).filter((m) => m.text.includes('زوم: تعارض')).length + (await logged('زوم: تعارض', since))
+  check(cards >= 1, 'no clash card')
+  check(to(P.admin).slice(before).filter((m) => m.text.includes('زوم: تعارض')).length <= 1, 'clash card sent twice')
+  check((await one(b)).zoom_conflict_at, 'zoom_conflict_at not set')
+  const l = await zc.slotLoad(db, b, iso(zoomAt + 15 * M), 60)
+  check(!l.free && l.suggestions.length > 0 && zc.loadLine(l).startsWith('زحمة'), `booking card: ${zc.loadLine(l)}`)
+})
+
+await scenario('Classes 15 min apart share one licence (10 min buffer)', async () => {
+  const c = await mk(confirmed(zoomAt + 75 * M + 60 * M))
+  zoomIds.push(c)
+  const pick = await zc.pickZoomHost(db, c, iso(zoomAt + 135 * M), 60)
+  check(pick.free, `back-to-back with a gap was called a clash: ${JSON.stringify(pick.clashWith)}`)
+})
+
+await scenario('A second licence is added: the clashing class goes on it, no clash card', async () => {
+  const [h2] = await q(`insert into zoom_hosts(label, zoom_user_id, priority) values ('Zoom 2','second@lab.test',110) returning id`)
+  try {
+    const pick = await zc.pickZoomHost(db, zoomIds[1], iso(zoomAt + 15 * M), 60)
+    check(pick.free && pick.host?.zoom_user_id === 'second@lab.test', `not put on licence 2: ${JSON.stringify(pick)}`)
+    const [busy] = await q(`select public.zoom_busy_times($1, $2) j`, [iso(zoomAt - 3600e3), iso(zoomAt + 3 * 3600e3)])
+    check(busy.j.capacity === 2, `capacity ${busy.j.capacity}`)
+  } finally { await q(`update zoom_hosts set active=false where id=$1`, [h2.id]) }
+})
+
+await scenario('Daily Zoom advice: a light clash day says move the class; a day with 5+ classes says buy a licence', async () => {
+  // Last scenario: park every other future class so only this day's classes count.
+  const c = await pool.connect()
+  try { await c.query('set session_replication_role = replica'); await c.query(`update sessions set status='cancelled' where starts_at > now() and status in ('requested','scheduled') and not (id = any($1))`, [zoomIds]) } finally { await c.query('set session_replication_role = origin'); c.release() }
+  await q(`delete from assistant_state where key='zoom_advice_day'`)
+  const since = Date.now(), before = to(P.admin).length
+  const at10 = (() => { const t = Math.floor(now / 3600e3) * 3600e3; const x = t + (10 - cairoH(t)) * 3600e3; return x < now - 12 * 3600e3 ? x + 86400e3 : x })()
+  const r = await zc.zoomAdvisor(db, at10)
+  check(r && r.clashDays >= 1 && r.heavy === 0, `advisor: ${JSON.stringify(r)}`)
+  const text = to(P.admin).slice(before).map((m) => m.text).join('\n') + (await q(`select body from assistant_log where created_at >= $1 and body ~ 'زوم: تعارض في الأسبوعين'`, [iso(since)])).map((x) => x.body).join('\n')
+  check(/نحرّك/.test(text) && !/Pro license/.test(text), `advice: ${text.slice(0, 200)}`)
+  check(await zc.zoomAdvisor(db, at10) === null, 'advice sent twice in a day')
+  for (const k of [4, 6, 8]) zoomIds.push(await mk(confirmed(zoomAt + k * 3600e3)))
+  await q(`delete from assistant_state where key='zoom_advice_day'`)
+  const before2 = to(P.admin).length, since2 = Date.now()
+  const r2 = await zc.zoomAdvisor(db, at10)
+  const text2 = to(P.admin).slice(before2).map((m) => m.text).join('\n') + (await q(`select body from assistant_log where created_at >= $1 and body ~ 'Pro license'`, [iso(since2)])).map((x) => x.body).join('\n')
+  check(r2 && r2.heavy === 1 && /Pro license/.test(text2), `busy day advice: ${JSON.stringify(r2)} ${text2.slice(0, 160)}`)
+  await q(`update sessions set status='cancelled' where id = any($1)`, [zoomIds])
+})
+
 const bad = results.filter((r) => !r.ok)
 console.log(`\n${results.length - bad.length}/${results.length} scenarios passed`)
 await pool.end()
