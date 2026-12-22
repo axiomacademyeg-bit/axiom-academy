@@ -19,6 +19,7 @@ const T = {
     uploadBtn: 'Upload receipt (image or PDF)', uploading: 'Uploading…', uploadOk: 'Receipt uploaded. We will review it shortly.',
     uploadErr: 'Could not upload receipt. Use PNG, JPG, WEBP, HEIC or PDF up to 10 MB.',
     uploadDup: 'This receipt was already used for another session. Please upload the receipt for this session.',
+    uploadShort: 'Your receipt shows {total} EGP and {required} EGP is due. Please transfer the remaining {diff} EGP and upload that receipt here.', uploadOver: 'Received. Your receipt shows {total} EGP, which is {diff} EGP more than due; the team will review the extra.', uploadSame: 'We already have this receipt. {diff} EGP is still due: please upload the receipt for the remaining amount.', stillDue: 'Still due: {diff} EGP',
     payHint: 'Transfer the amount above, then upload the receipt screenshot here or send it to us on WhatsApp.',
     setPrice: 'Save price & send', markPaid: 'Mark paid', verify: 'Confirm payment', reject: 'Reject',
     rejectReason: 'Reason for rejection', viewReceipt: 'View receipt', amount: 'Amount (EGP)',
@@ -41,6 +42,7 @@ const T = {
     uploadBtn: 'ارفع الإيصال (صورة أو PDF)', uploading: 'جاري الرفع…', uploadOk: 'الإيصال وصل وهنراجعه فورًا.',
     uploadErr: 'تعذر رفع الإيصال. استخدم صورة أو PDF بحد أقصى 10 ميجا.',
     uploadDup: 'الإيصال ده اتبعت قبل كده لحصة تانية. ارفع إيصال التحويل الخاص بالحصة دي.',
+    uploadShort: 'الإيصال فيه {total} جنيه والمطلوب {required} جنيه. حوّل الباقي ({diff} جنيه) وارفع إيصاله هنا.', uploadOver: 'وصلنا. الإيصال فيه {total} جنيه، يعني {diff} جنيه زيادة عن المطلوب، والإدارة هتراجع الزيادة.', uploadSame: 'الإيصال ده وصلنا قبل كده. فاضل {diff} جنيه: ارفع إيصال تحويل الباقي.', stillDue: 'فاضل: {diff} جنيه',
     payHint: 'حوّل المبلغ فوق، وبعدين ارفع صورة الإيصال هنا أو ابعتها لنا على الواتساب.',
     setPrice: 'احفظ السعر وابعت للطالب', markPaid: 'تسجيل مدفوعة', verify: 'تأكيد الدفع', reject: 'رفض',
     rejectReason: 'سبب الرفض', viewReceipt: 'عرض الإيصال', amount: 'المبلغ (EGP)',
@@ -137,6 +139,8 @@ export default function SessionJourney({ session, admin = false, onChanged }: { 
     if (data?.url) window.open(data.url, '_blank', 'noopener,noreferrer')
   }
 
+  // Scenario 16: a short receipt keeps the upload open for the rest of the amount.
+  const shortPaid = pay === 'proof_submitted' && String(session.payment_reject_reason ?? '').startsWith('short_payment')
   const uploadReceipt = async (file: File | undefined) => {
     if (!file) return
     const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
@@ -145,10 +149,13 @@ export default function SessionJourney({ session, admin = false, onChanged }: { 
     const path = `${session.student_id}/${session.id}/${Date.now()}.${ext}`
     const { error: upErr } = await supabase.storage.from('session-receipts').upload(path, file, { contentType: file.type || 'application/octet-stream' })
     if (upErr) { setBusy(false); setMsg(t.uploadErr); return }
-    const { data, error } = await supabase.functions.invoke<{ ok?: boolean; error?: string }>('session-coordination', { body: { action: 'upload_receipt', session_id: session.id, path } })
+    type Diff = { total: number; required: number; diff: number }
+    const { data, error } = await supabase.functions.invoke<{ ok?: boolean; error?: string; short?: Diff; over?: Diff; missing?: number }>('session-coordination', { body: { action: 'upload_receipt', session_id: session.id, path } })
     setBusy(false)
     if (fileRef.current) fileRef.current.value = ''
-    setMsg(data?.error === 'duplicate_receipt' ? t.uploadDup : error || !data?.ok ? t.uploadErr : t.uploadOk)
+    const fill = (text: string, d: Partial<Diff>) => text.replace('{total}', String(d.total ?? '')).replace('{required}', String(d.required ?? '')).replace('{diff}', String(d.diff ?? ''))
+    setMsg(data?.error === 'duplicate_receipt' ? t.uploadDup : data?.error === 'same_receipt' ? fill(t.uploadSame, { diff: data.missing })
+      : error || !data?.ok ? t.uploadErr : data.short ? fill(t.uploadShort, data.short) : data.over ? fill(t.uploadOver, data.over) : t.uploadOk)
     await onChanged?.()
   }
 
@@ -182,9 +189,10 @@ export default function SessionJourney({ session, admin = false, onChanged }: { 
         })}
       </ol>
 
-      {!admin && ['link_sent', 'rejected', 'pay_later'].includes(pay) && (
+      {!admin && (['link_sent', 'rejected', 'pay_later'].includes(pay) || shortPaid) && (
         <div style={{ marginTop: 12, display: 'grid', gap: 8 }}>
           {session.payment_amount ? <p><b>{session.payment_amount} EGP</b></p> : null}
+          {shortPaid && <p style={{ color: '#F0C062' }}>{t.stillDue.replace('{diff}', String(Math.round((Number(session.payment_amount ?? 0) - Number(session.payment_received_amount ?? 0)) * 100) / 100))}</p>}
           {payInfo.vodafone_cash && <p dir="ltr">{t.vfc}: <b>{payInfo.vodafone_cash}</b></p>}
           {payInfo.instapay && <p dir="ltr">{t.insta}: <b>{payInfo.instapay}</b></p>}
           {session.payment_due_at && (

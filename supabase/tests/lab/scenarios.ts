@@ -23,6 +23,7 @@ globalThis.fetch = (async (i: any, o: any) => {
   }
   if (url.includes('api.resend.com')) { try { emails.push(JSON.parse(body)) } catch { /* not json */ } return Response.json({ id: 'email-lab' }) }
   if (url.includes('zoom.us/oauth')) return Response.json({ access_token: 'x' })
+  if (url.includes('oauth2.googleapis.com/token')) return Response.json({ access_token: 'drive-lab' })
   if (url.includes('api.zoom.us')) return new Response(null, { status: 204 })
   if (url.includes('generativelanguage')) return Response.json({ candidates: [{ content: { parts: [{ text: '{"verdict":"clean"}' }] } }] })
   return Response.json({ id: 'x' })
@@ -630,6 +631,33 @@ await scenario('20 min after a class the student is asked for stars once; 2 star
   await q(`update session_ratings set comment='the tutor was 20 minutes late' where session_id=$1`, [id])
   await follow.ratingAlerts(db)
   check(await logged('the tutor was 20 minutes late', t0) === 1, 'changed comment did not reach the admin')
+})
+
+// ── Receipt amount (scenario 16) ──
+await scenario('A receipt for 200 of 300 EGP: student told 100 is missing, the class still takes a receipt; the 100 receipt completes it; an overpayment is flagged', async () => {
+  const realRead = pay.receiptAI.read
+  const reads = [200, 100, 350]
+  pay.receiptAI.read = async () => reads.shift() ?? null
+  try {
+    const id = await mk({ status: 'requested', starts_at: iso(now + 6 * 86400e3), payment_state: 'link_sent', payment_amount: 300 })
+    const img1 = new TextEncoder().encode('short receipt ' + Date.now())
+    const r1 = await pay.receiveSessionReceipt(db, await one(id), { bytes: img1, mime: 'image/png', name: 'a.png' })
+    check(r1.includes('فاضل *100 جنيه*'), `short reply: ${r1}`)
+    let s = await one(id)
+    check(s.payment_state === 'proof_submitted' && s.payment_reject_reason === 'short_payment:200/300' && Number(s.payment_received_amount) === 200, `${s.payment_state} ${s.payment_reject_reason} ${s.payment_received_amount}`)
+    check((await pay.sessionsAwaitingReceipt(db, ST)).some((x: { id: string }) => x.id === id), 'short class no longer takes a receipt')
+    const again = await pay.receiveSessionReceipt(db, s, { bytes: img1, mime: 'image/png', name: 'a.png' })
+    check(again.includes('وصلنا قبل كده') && again.includes('100'), `repeat: ${again}`)
+    const r2 = await pay.receiveSessionReceipt(db, await one(id), { bytes: new TextEncoder().encode('rest ' + Date.now()), mime: 'image/png', name: 'b.png' })
+    s = await one(id)
+    check(r2.includes('وصلنا الإيصال') && s.payment_reject_reason === null && Number(s.payment_received_amount) === 300, `top-up: ${r2} ${s.payment_reject_reason} ${s.payment_received_amount}`)
+    check(!(await pay.sessionsAwaitingReceipt(db, ST)).some((x: { id: string }) => x.id === id), 'complete class still asks for a receipt')
+    const over = await mk({ status: 'requested', starts_at: iso(now + 7 * 86400e3), payment_state: 'link_sent', payment_amount: 300 })
+    const t0 = Date.now()
+    const r3 = await pay.receiveSessionReceipt(db, await one(over), { bytes: new TextEncoder().encode('over ' + Date.now()), mime: 'image/png', name: 'c.png' })
+    check(r3.includes('*50 جنيه* زيادة'), `over reply: ${r3}`)
+    check(await logged('زيادة 50 EGP', t0) >= 1, 'admin not shown the extra')
+  } finally { pay.receiptAI.read = realRead }
 })
 
 const bad = results.filter((r) => !r.ok)

@@ -486,21 +486,64 @@ export async function sessionsAwaitingReceiptFor(db: SupabaseClient, number: str
   const { data: people } = await db.from('profiles').select('id, phone').eq('role', 'student').not('phone', 'is', null)
   const ids = (people ?? []).filter((p) => { const x = String(p.phone).replace(/\D/g, '').replace(/^0+/, ''); return x === d || (x.length >= 9 && d.endsWith(x)) }).map((p) => p.id)
   if (!ids.length) return []
-  const { data } = await db.from('sessions').select('*')
-    .in('student_id', ids)
-    .in('payment_state', ['link_sent', 'rejected', 'pay_later'])
-    .neq('status', 'cancelled')
-    .order('starts_at', { ascending: true })
-  return data ?? []
+  return awaitingReceipt(db, (q) => q.in('student_id', ids))
 }
 
 export async function sessionsAwaitingReceipt(db: SupabaseClient, studentId: string) {
-  const { data } = await db.from('sessions').select('*')
-    .eq('student_id', studentId)
-    .in('payment_state', ['link_sent', 'rejected', 'pay_later'])
-    .neq('status', 'cancelled')
-    .order('starts_at', { ascending: true })
-  return data ?? []
+  return awaitingReceipt(db, (q) => q.eq('student_id', studentId))
+}
+
+/** Waiting for a receipt: unpaid states, or a short receipt waiting for the rest of the amount (scenario 16). */
+// deno-lint-ignore no-explicit-any
+async function awaitingReceipt(db: SupabaseClient, who: (q: any) => any): Promise<Row[]> {
+  const [{ data: unpaid }, { data: short }] = await Promise.all([
+    who(db.from('sessions').select('*')).in('payment_state', ['link_sent', 'rejected', 'pay_later']).neq('status', 'cancelled'),
+    who(db.from('sessions').select('*')).eq('payment_state', 'proof_submitted').like('payment_reject_reason', 'short_payment%').neq('status', 'cancelled'),
+  ])
+  return [...(unpaid ?? []), ...(short ?? [])].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))
+}
+const isShort = (s: Row) => s.payment_state === 'proof_submitted' && String(s.payment_reject_reason ?? '').startsWith('short_payment')
+
+/** Scenario 16: the EGP amount written on a receipt, or null when it can't be read with confidence. Replaceable in tests. */
+export const receiptAI = {
+  read: async (bytes: Uint8Array, mime: string, name: string): Promise<number | null> => {
+    const { askJson, filePart } = await import('./ai.ts')
+    const r = await askJson<{ is_receipt: boolean; amount: number | null; currency: string | null; confident: boolean }>(
+      `You read Egyptian money-transfer receipts and screenshots (Vodafone Cash, InstaPay, Etisalat/Orange/WE Cash, bank apps, Fawry).
+Return the amount that was transferred, exactly as shown, and its currency as written. Ignore fees, the remaining balance, reference and phone numbers.
+"is_receipt": false if this is not a payment confirmation. "confident": true only if the transferred amount is clearly visible.`,
+      filePart(bytes, mime, name),
+      { type: 'object', required: ['is_receipt', 'confident'], properties: { is_receipt: { type: 'boolean' }, amount: { type: 'number', nullable: true }, currency: { type: 'string', nullable: true }, confident: { type: 'boolean' } } },
+    ).catch(() => null)
+    const amount = Number(r?.amount)
+    if (!r?.is_receipt || !r.confident || !(amount > 0)) return null
+    if (r.currency && !/^(egp|le|l\.?e\.?|e£|£|جنيه|جم|ج\.م\.?|جنيه مصري)$/i.test(r.currency.trim())) return null
+    return Math.round(amount * 100) / 100
+  },
+}
+
+type AmountCheck = { kind: 'unknown' } | { kind: 'exact' | 'short' | 'over'; total: number; required: number; diff: number }
+/** Compares what the receipt(s) show with the price. A receipt for the difference adds to an earlier short one. */
+async function checkReceiptAmount(s: Row, bytes: Uint8Array | null, mime: string, name: string): Promise<AmountCheck> {
+  const required = Number(s.payment_amount ?? 0)
+  if (!bytes || !(required > 0)) return { kind: 'unknown' }
+  const read = await receiptAI.read(bytes, mime, name).catch(() => null)
+  if (!read) return { kind: 'unknown' }
+  const before = isShort(s) ? Number(s.payment_received_amount ?? 0) : 0
+  const total = before > 0 && read < required ? Math.round((before + read) * 100) / 100 : read
+  const diff = Math.round((total - required) * 100) / 100
+  return { kind: Math.abs(diff) < 1 ? 'exact' : diff < 0 ? 'short' : 'over', total, required, diff: Math.abs(diff) }
+}
+const amountRows = (a: AmountCheck): [string, string][] => a.kind === 'unknown' ? [['المبلغ في الإيصال', 'ماتقريش تلقائي، راجعه بنفسك']]
+  : [['المبلغ في الإيصال', `${a.total} EGP`], ['الفرق', a.kind === 'exact' ? 'مطابق ✅' : a.kind === 'short' ? `ناقص ${a.diff} EGP (الطالب اتقاله يحوّل الباقي)` : `زيادة ${a.diff} EGP`]]
+const amountFields = (a: AmountCheck) => a.kind === 'unknown' ? { payment_reject_reason: null } : {
+  payment_received_amount: a.total,
+  payment_reject_reason: a.kind === 'short' ? `short_payment:${a.total}/${a.required}` : null,
+}
+function amountNote(s: Row, a: AmountCheck) {
+  if (a.kind === 'short') return `⚠️ الإيصال${isShort(s) ? 'ات' : ''} اللي وصلتنا لحصة *${code(s)}* فيها *${a.total} جنيه*، والمطلوب *${a.required} جنيه*. فاضل *${a.diff} جنيه*: حوّلهم وابعت إيصال التحويل هنا أو ارفعه من حسابك:\nhttps://axiomacademyeg.com/dashboard/sessions\nلو الإيصال فيه المبلغ كامل، ردّ علينا وهنراجعه.\n\nYour receipt shows ${a.total} EGP and ${a.required} EGP is due. Please transfer the remaining ${a.diff} EGP and send that receipt.`
+  if (a.kind === 'over') return `\nملحوظة: الإيصال فيه *${a.total} جنيه* والمطلوب *${a.required} جنيه*، يعني *${a.diff} جنيه* زيادة. الإدارة هتراجع الزيادة وتبلغك.\nNote: you sent ${a.diff} EGP more than due; the team will review it.`
+  return ''
 }
 
 async function receiptHash(bytes: Uint8Array) {
@@ -531,40 +574,49 @@ async function rejectDuplicate(db: SupabaseClient, s: Row, dup: { code: string; 
 export async function recordPortalReceipt(db: SupabaseClient, studentId: string, sessionId: string, storagePath: string) {
   const { data: s } = await db.from('sessions').select('*').eq('id', sessionId).eq('student_id', studentId).maybeSingle()
   if (!s) return { ok: false, error: 'not_found' }
-  if (!['link_sent', 'rejected', 'pay_later'].includes(s.payment_state)) return { ok: false, error: 'not_awaiting_receipt' }
+  if (!['link_sent', 'rejected', 'pay_later'].includes(s.payment_state) && !isShort(s)) return { ok: false, error: 'not_awaiting_receipt' }
   if (!storagePath.startsWith(`${studentId}/${sessionId}/`)) return { ok: false, error: 'invalid_path' }
   const { data: blob } = await db.storage.from('session-receipts').download(storagePath)
-  const hash = blob ? await receiptHash(new Uint8Array(await blob.arrayBuffer())) : null
+  const bytes = blob ? new Uint8Array(await blob.arrayBuffer()) : null
+  const hash = bytes ? await receiptHash(bytes) : null
+  if (hash && hash === s.payment_proof_hash && isShort(s)) return { ok: false, error: 'same_receipt', missing: Number(s.payment_amount ?? 0) - Number(s.payment_received_amount ?? 0) }
   const dup = hash ? await duplicateReceipt(db, s, hash) : null
   if (dup) { await rejectDuplicate(db, s, dup, 'portal'); return { ok: false, error: 'duplicate_receipt' } }
+  const amount = await checkReceiptAmount(s, bytes, blob?.type || 'image/jpeg', storagePath.split('/').pop() ?? 'receipt')
   await db.from('sessions').update({
     payment_proof_hash: hash,
     payment_state: 'proof_submitted',
     payment_proof_drive_id: `sb:${storagePath}`,
     payment_proof_at: new Date().toISOString(),
-    payment_reject_reason: null,
+    ...amountFields(amount),
   }).eq('id', s.id)
-  await logSessionAudit(db, { session_id: s.id, event: 'payment_proof_received', actor_id: studentId, detail: { source: 'portal', path: storagePath } })
-  await notifyAdmin(db, await sessionCard(db, s.id, { icon: '🧾', title: 'الطالب رفع إيصال الدفع', extra: [['المبلغ', `${s.payment_amount ?? 0} EGP`], ['من', 'البورتال']], ask: 'افتح الحصة وأكّد أو ارفض' }))
-  return { ok: true }
+  await logSessionAudit(db, { session_id: s.id, event: 'payment_proof_received', actor_id: studentId, detail: { source: 'portal', path: storagePath, amount: amount.kind === 'unknown' ? null : amount } })
+  await notifyAdmin(db, await sessionCard(db, s.id, { icon: '🧾', title: amount.kind === 'short' ? 'الطالب رفع إيصال بمبلغ ناقص' : 'الطالب رفع إيصال الدفع', extra: [['المطلوب', `${s.payment_amount ?? 0} EGP`], ...amountRows(amount), ['من', 'البورتال']], ask: amount.kind === 'short' ? 'مستنيين الباقي. لو القراءة غلط، أكّد الدفع من صفحة الحصة' : 'افتح الحصة وأكّد أو ارفض' }))
+  return amount.kind === 'short' || amount.kind === 'over' ? { ok: true, [amount.kind]: { total: amount.total, required: amount.required, diff: amount.diff } } : { ok: true }
 }
 
 /** A receipt screenshot arriving on WhatsApp: stored privately, shown to admins with Confirm / Reject. */
 export async function receiveSessionReceipt(db: SupabaseClient, s: Row, file: { bytes: Uint8Array; mime: string; name: string }) {
   const hash = await receiptHash(file.bytes)
+  if (s.payment_proof_hash && s.payment_proof_hash === hash && isShort(s))
+    return `ℹ️ الإيصال ده وصلنا قبل كده لحصة *${code(s)}*. فاضل *${Number(s.payment_amount ?? 0) - Number(s.payment_received_amount ?? 0)} جنيه*: ابعت إيصال تحويل الباقي.`
   if (s.payment_proof_hash && s.payment_proof_hash === hash && s.payment_state === 'proof_submitted')
     return `✅ الإيصال ده وصلنا قبل كده لحصة *${code(s)}* وبنراجعه. مش محتاج تبعته تاني.`
   const dup = await duplicateReceipt(db, s, hash)
   if (dup) { await rejectDuplicate(db, s, dup, 'whatsapp'); return `⚠️ الإيصال ده اتبعت قبل كده لحصة تانية (${dup.code}). ابعت صورة إيصال التحويل الخاص بحصة *${code(s)}*.\nThis receipt was already used for another session. Please send the receipt for *${code(s)}*.` }
-  const driveId = await driveUpload(await driveToken(), file.bytes, `${code(s)}_Receipt.${file.name.split('.').pop() || 'png'}`, file.mime)
+  const [driveId, amount] = await Promise.all([
+    driveUpload(await driveToken(), file.bytes, `${code(s)}_Receipt.${file.name.split('.').pop() || 'png'}`, file.mime),
+    checkReceiptAmount(s, file.bytes, file.mime, file.name),
+  ])
   await db.from('sessions').update({
     payment_proof_hash: hash,
     payment_state: 'proof_submitted',
     payment_proof_drive_id: driveId,
     payment_proof_at: new Date().toISOString(),
-    payment_reject_reason: null,
+    ...amountFields(amount),
   }).eq('id', s.id)
-  await logSessionAudit(db, { session_id: s.id, event: 'payment_proof_received', actor_id: s.student_id, detail: { source: 'whatsapp', drive_id: driveId } })
+  await logSessionAudit(db, { session_id: s.id, event: 'payment_proof_received', actor_id: s.student_id, detail: { source: 'whatsapp', drive_id: driveId, amount: amount.kind === 'unknown' ? null : amount } })
+  const read = amountRows(amount).map(([k, v]) => `${k}: ${v}`).join(' · ')
   const { data: admins } = await db.from('profiles').select('id, phone').eq('role', 'admin').not('phone', 'is', null)
   let asked = 0
   for (const a of admins ?? []) {
@@ -572,11 +624,12 @@ export async function receiveSessionReceipt(db: SupabaseClient, s: Row, file: { 
     if (!to || !(await windowOpen(db, to))) continue
     await waMedia(to, file.bytes, file.mime, file.name, `🧾 ${code(s)} receipt`).catch(() => {})
     const r = await askChoices(db, { to, party: 'admin', kind: 'session_verify', sessionId: s.id, ref: { actor_id: a.id }, expiresMin: 7 * 24 * 60,
-      body: `🧾 *${code(s)}*: إيصال دفع لمبلغ *${s.payment_amount ?? 0} EGP*. راجع التحويل، ثم:` })
+      body: `🧾 *${code(s)}*: إيصال دفع، المطلوب *${s.payment_amount ?? 0} EGP*.\n${read}\nراجع التحويل، ثم:` })
     if (r?.id) asked++
   }
-  if (!asked) await notifyAdmin(db, await sessionCard(db, s.id, { icon: '🧾', title: 'الطالب بعت إيصال دفع', extra: [['المبلغ', `${s.payment_amount ?? 0} EGP`], ['من', 'واتساب']], ask: 'افتح الحصة وأكّد أو ارفض' }))
-  return `✅ وصلنا الإيصال لحصة *${code(s)}*. هنراجعه ونأكدلك في أقرب وقت.\nWe received your receipt for *${code(s)}* and will review it shortly.`
+  if (!asked) await notifyAdmin(db, await sessionCard(db, s.id, { icon: '🧾', title: amount.kind === 'short' ? 'الطالب بعت إيصال بمبلغ ناقص' : 'الطالب بعت إيصال دفع', extra: [['المطلوب', `${s.payment_amount ?? 0} EGP`], ...amountRows(amount), ['من', 'واتساب']], ask: amount.kind === 'short' ? 'مستنيين الباقي. لو القراءة غلط، أكّد الدفع من صفحة الحصة' : 'افتح الحصة وأكّد أو ارفض' }))
+  if (amount.kind === 'short') return amountNote(s, amount)
+  return `✅ وصلنا الإيصال لحصة *${code(s)}*. هنراجعه ونأكدلك في أقرب وقت.${amountNote(s, amount)}\nWe received your receipt for *${code(s)}* and will review it shortly.`
 }
 
 async function afterSessionPaid(db: SupabaseClient, s: Row, amount: number, currency: string) {
