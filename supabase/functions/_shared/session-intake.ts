@@ -84,12 +84,22 @@ export function materialsLine(b: Brief) {
 
 export const URGENT_MIN = 180
 /** One alert per new request, after its uploads have had time to finish. */
+// Scenario 56 (exam-season bursts): up to 20 per minute, briefed 5 at a time, within a 35 s budget (the cron allows 55 s).
+const ALERT_BATCH = 20, ALERT_PARALLEL = 5, ALERT_BUDGET_MS = 35000
 export async function alertNewRequests(db: SupabaseClient, fmt: (iso: string) => string) {
+  const started = Date.now()
   const { data: due } = await db.from('sessions').select('id, ref, student_id, subject_id, starts_at, duration, request_note')
-    .eq('status', 'requested').is('request_alerted_at', null).lte('created_at', new Date(Date.now() - 60000).toISOString()).limit(5)
-  for (const s of due ?? []) {
+    .eq('status', 'requested').is('request_alerted_at', null).lte('created_at', new Date(Date.now() - 60000).toISOString()).order('starts_at').limit(ALERT_BATCH)
+  const list = due ?? []
+  for (let i = 0; i < list.length && Date.now() - started < ALERT_BUDGET_MS; i += ALERT_PARALLEL) {
+    await Promise.all(list.slice(i, i + ALERT_PARALLEL).map((s) => alertOne(db, s, fmt).catch((e) => console.error('[intake] alert', s.id, e))))
+  }
+}
+// deno-lint-ignore no-explicit-any
+async function alertOne(db: SupabaseClient, s: any, fmt: (iso: string) => string) {
+  {
     const { data: claimed } = await db.from('sessions').update({ request_alerted_at: new Date().toISOString(), lifecycle_state: 'AWAITING_ADMIN_ASSIGNMENT' }).eq('id', s.id).is('request_alerted_at', null).select('id')
-    if (!claimed?.length) continue
+    if (!claimed?.length) return
     const [{ data: student }, { data: subject }] = await Promise.all([
       db.from('profiles').select('full_name, phone').eq('id', s.student_id).single(),
       s.subject_id ? db.from('subjects').select('title').eq('id', s.subject_id).single() : Promise.resolve({ data: null }),

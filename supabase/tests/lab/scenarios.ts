@@ -705,6 +705,33 @@ await scenario('Drive at 82% warns the admin once, 96% warns again, dropping to 
   check(await logged('عدّى 80%', t0) === 2, 'did not warn again after space was freed')
 })
 
+// ── Exam-season load (scenario 56) ──
+await scenario('100 booking requests at once: inserted with every trigger fast, and every one reaches the admin within a few minute-ticks', async () => {
+  await q(`update sessions set request_alerted_at=now() where status='requested' and request_alerted_at is null`)
+  const t0 = Date.now()
+  const ids: string[] = []
+  for (let b = 0; b < 10; b++) {
+    await Promise.all(Array.from({ length: 10 }, async (_, i) => {
+      const [r] = await q(`insert into sessions(student_id, subject_id, starts_at, duration, status, created_at) values ($1,$2,$3,60,'requested',$4) returning id`,
+        [ST, SUB, iso(Date.now() + (3 + b) * 86400e3 + i * 3600e3), iso(Date.now() - 2 * M)])
+      ids.push(r.id)
+    }))
+  }
+  const insertMs = Date.now() - t0
+  let ticks = 0, slowest = 0
+  while (ticks < 30) {
+    const left = Number((await q(`select count(*) from sessions where id = any($1) and request_alerted_at is null`, [ids]))[0].count)
+    if (!left) break
+    const s0 = Date.now()
+    await intake.alertNewRequests(db, (x: string) => x)
+    slowest = Math.max(slowest, Date.now() - s0); ticks++
+  }
+  console.log(`load: 100 inserts ${insertMs} ms; alerts took ${ticks} ticks, slowest ${slowest} ms`)
+  check(insertMs < 15000, `inserts too slow: ${insertMs} ms`)
+  check(ticks <= 8, `admin alerts need ${ticks} minute-ticks (> 8 min of delay)`)
+  check(slowest < 40000, `one tick took ${slowest} ms (the cron allows 55 s)`)
+})
+
 const bad = results.filter((r) => !r.ok)
 console.log(`\n${results.length - bad.length}/${results.length} scenarios passed`)
 await pool.end()
