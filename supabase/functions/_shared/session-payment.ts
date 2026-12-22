@@ -12,6 +12,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { driveToken, driveUpload, notifyAdmin, waMedia, waNumber, windowOpen } from './relay.ts'
 import { sendSessionUpdate } from './session-messaging.ts'
 import { askChoices } from './session-buttons.ts'
+import { MENUS } from './buttons.ts'
 import { logSessionAudit } from './session-sla.ts'
 import { pushUser } from './push.ts'
 import { enqueueMetaCapiEvent } from './meta-capi.ts'
@@ -83,8 +84,9 @@ export async function askBookingChoice(db: SupabaseClient, sessionId: string, he
   if ((s.payment_state ?? 'none') === 'none') {
     await db.from('sessions').update({ payment_state: 'awaiting_price', payment_currency: 'EGP' }).eq('id', s.id).eq('payment_state', 'none')
   }
-  const [facts, elig] = await Promise.all([sessionFacts(db, s.id), isStudentTrialEligible(db, s.student_id, s.id)])
+  const [facts, elig, { data: me }] = await Promise.all([sessionFacts(db, s.id), isStudentTrialEligible(db, s.student_id, s.id), db.from('profiles').select('free_session_credits').eq('id', s.student_id).maybeSingle()])
   const count = Number(s.student_count ?? 1)
+  const credits = Number(me?.free_session_credits ?? 0)
   const choiceBlock = [
     adminCard({ icon: '💳', title: 'اختار طريقة الدفع', code: facts.code, rows: factRows(facts, count > 1 ? [['عدد الطلاب', count]] : []) }),
     '',
@@ -92,6 +94,7 @@ export async function askBookingChoice(db: SupabaseClient, sessionId: string, he
     `2️⃣ تجربة مجانية 20 دقيقة${elig.eligible ? ' (أول حصة)' : ' (غير متاحة)'}`,
     '3️⃣ ادفع بعدين — أكّد دلوقتي وسجّل المستحق',
     '4️⃣ مجانية — أكّد وسجّل السبب',
+    ...(credits > 0 ? [`5️⃣ 🎁 الطالب عنده رصيد ${credits} حصة (من حصة اتلغت) — استخدمه وأكّد مجانًا`] : []),
     '',
     facts.link,
   ].join('\n')
@@ -108,6 +111,7 @@ export async function askBookingChoice(db: SupabaseClient, sessionId: string, he
       kind: 'session_book',
       sessionId: s.id,
       body: fullBody.slice(0, 1000),
+      ...(credits > 0 ? { choices: [...MENUS.session_book.choices, { id: 'use_credit', title: `5. Use credit (${credits})` }] } : {}),
       expiresMin: 24 * 60,
     }).catch(() => ({ id: null }))
     if (r?.id) sentInteractive++
@@ -332,6 +336,25 @@ export async function confirmFreeSession(
     detail: { choice: 'free', reason: cleanReason },
   })
   return approveAgreedSession(db, s.id, admin, `🎁 ${code(s)}: Free session recorded (${cleanReason}).`)
+}
+
+/** Scenario 4: the admin uses the student's credit (from a cancelled class): one credit is taken and the class is confirmed free. */
+export async function useSessionCredit(db: SupabaseClient, sessionId: string, by: { id?: string | null; phone?: string | null }) {
+  const admin = await adminId(db, by)
+  if (!admin) return '❌ Admin identity could not be verified.'
+  const { data: s } = await db.from('sessions').select('id, ref, student_id, status, schedule_state').eq('id', sessionId).single()
+  if (!s) return '❌ Session not found.'
+  if (!['requested', 'scheduled'].includes(s.status) || s.schedule_state === 'confirmed') return `ℹ️ ${code(s)} is not waiting for a payment choice.`
+  const { data: took } = await db.rpc('consume_free_session_credit', { p_student: s.student_id, p_session: s.id })
+  if (!took) return `❌ ${code(s)}: the student has no credit left.`
+  const out = await confirmFreeSession(db, s.id, by, 'Credit from a cancelled class')
+  if (/^❌/.test(out)) {
+    const { data: p } = await db.from('profiles').select('free_session_credits').eq('id', s.student_id).maybeSingle()
+    await db.from('profiles').update({ free_session_credits: Number(p?.free_session_credits ?? 0) + 1 }).eq('id', s.student_id)
+    return out
+  }
+  await logSessionAudit(db, { session_id: s.id, event: 'credit_used', actor_id: admin, detail: { reason: 'cancelled_class_credit' } })
+  return out
 }
 
 /** Flips profiles.trial_used = true ONLY when a trial session actually starts (Zoom meeting.started or participant_joined). */

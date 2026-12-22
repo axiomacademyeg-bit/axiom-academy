@@ -156,6 +156,7 @@ export async function handlePress(db: SupabaseClient, m: any, deps: { reply: (to
       : key === 'session_book:trial' ? await pay.confirmTrialSession(db, q.session_id, by)
       : key === 'session_book:pay_later' ? await pay.openAdminPaymentInput(db, q.session_id, from, 'pay_later')
       : key === 'session_book:free' ? await pay.openAdminPaymentInput(db, q.session_id, from, 'free')
+      : key === 'session_book:use_credit' ? await pay.useSessionCredit(db, q.session_id, by)
       : key === 'session_verify:verify' ? await pay.verifySessionPayment(db, q.session_id, by)
       : await pay.rejectSessionPayment(db, q.session_id, by)
     await say(out)

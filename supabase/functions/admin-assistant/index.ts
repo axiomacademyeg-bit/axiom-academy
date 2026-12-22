@@ -146,7 +146,7 @@ export async function handleRequest(req: Request) {
       return json({ ok: true, url: `https://drive.google.com/file/d/${proof}/view` })
     }
     if (body.action === 'session_payment') {
-      const VALID_STEPS = ['price', 'link', 'trial', 'later', 'free', 'verify', 'reject', 'mark', 'retry_confirm']
+      const VALID_STEPS = ['price', 'link', 'trial', 'later', 'free', 'verify', 'reject', 'mark', 'retry_confirm', 'credit']
       if (typeof body.session_id !== 'string' || !VALID_STEPS.includes(body.step)) return json({ error: 'invalid_request' }, 400)
       const pay = await import('../_shared/session-payment.ts')
       const by = { id: user.id }
@@ -160,6 +160,7 @@ export async function handleRequest(req: Request) {
         : body.step === 'free' ? await pay.confirmFreeSession(db, body.session_id, by, reason)
         : body.step === 'verify' ? await pay.verifySessionPayment(db, body.session_id, by)
         : body.step === 'mark' ? await pay.markSessionPaid(db, body.session_id, by, amount, currency)
+        : body.step === 'credit' ? await pay.useSessionCredit(db, body.session_id, by)
         : body.step === 'retry_confirm' ? await pay.approveAgreedSession(db, body.session_id, user.id)
         : await pay.rejectSessionPayment(db, body.session_id, by, reason)
       return json({ ok: !/^❌/.test(message), message })

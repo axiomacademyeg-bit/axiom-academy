@@ -61,7 +61,7 @@ Be plain and faithful: never invent topics. If the note and files say nothing sp
   const end = new Date(Date.parse(s.starts_at) + s.duration * 60000).toISOString()
   const { data: clashes } = await db.from('sessions').select('tutor_id, starts_at, duration').eq('status', 'scheduled').not('tutor_id', 'is', null).lt('starts_at', end).gte('starts_at', new Date(Date.parse(s.starts_at) - 4 * 3600e3).toISOString())
   const busy = new Set((clashes ?? []).filter((x) => Date.parse(x.starts_at) + x.duration * 60000 > Date.parse(s.starts_at)).map((x) => x.tutor_id))
-  const picks = (await suggestTutors(db, { id: s.id, title: subject?.title ?? 'Tutoring session', details: s.request_note, ai_summary: read ? `${read.summary} Topics: ${read.topics.join(', ')}` : null, subject_id: s.subject_id, due_at: s.starts_at }).catch(() => []))
+  const picks = (await suggestTutors(db, { id: s.id, title: subject?.title ?? 'Tutoring session', details: s.request_note, ai_summary: read ? `${read.summary ?? ''} Topics: ${(read.topics ?? []).join(', ')}` : null, subject_id: s.subject_id, due_at: s.starts_at }).catch(() => []))
     .filter((p) => !busy.has(p.tutor_id))
   const { data: tutors } = picks.length ? await db.from('profiles').select('id, full_name').in('id', picks.map((p) => p.tutor_id)) : { data: [] }
   const brief: Brief = {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CreditCard, Gift, Hourglass, NotebookPen } from 'lucide-react'
+import { CreditCard, Gift, Hourglass, NotebookPen, Ticket } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import type { Session } from '../../lib/database.types'
 import { useCrm, useS } from './data'
@@ -15,6 +15,7 @@ const T = {
     free: 'Free', freeHint: 'Confirm now. Nothing is owed. A reason is required.',
     amount: 'Amount (EGP)', hours: 'Hours owed (optional)', reason: 'Reason',
     send: 'Save price and send to student', confirmTrial: 'Confirm as free trial', confirmLater: 'Confirm, pay later', confirmFree: 'Confirm as free',
+    credit: 'Use credit', creditHint: 'The student has credit from a cancelled class. One credit is used and the class is confirmed free.', confirmCredit: 'Use 1 credit and confirm',
     working: 'Working…',
   },
   ar: {
@@ -26,11 +27,12 @@ const T = {
     free: 'مجانية', freeHint: 'ثبّت دلوقتي. مفيش مبلغ مستحق. لازم تكتب السبب.',
     amount: 'المبلغ (EGP)', hours: 'عدد الساعات المستحقة (اختياري)', reason: 'السبب',
     send: 'احفظ السعر وابعت للطالب', confirmTrial: 'ثبّت كتجربة مجانية', confirmLater: 'ثبّت والدفع بعدين', confirmFree: 'ثبّت كحصة مجانية',
+    credit: 'استخدم الرصيد', creditHint: 'الطالب عنده رصيد من حصة اتلغت. هيتخصم رصيد حصة واحدة والحصة تتثبت مجانًا.', confirmCredit: 'اخصم رصيد حصة وثبّت',
     working: 'جاري التنفيذ…',
   },
 }
 
-type Choice = 'price' | 'trial' | 'later' | 'free'
+type Choice = 'price' | 'trial' | 'later' | 'free' | 'credit'
 
 export default function PaymentChoices({ session, onChanged }: { session: Session; onChanged: () => Promise<void> | void }) {
   const { lang } = useS()
@@ -45,6 +47,7 @@ export default function PaymentChoices({ session, onChanged }: { session: Sessio
   const student = data.profiles.find((p) => p.id === session.student_id)
   const otherTrial = data.sessions.some((x) => x.id !== session.id && x.student_id === session.student_id && x.status !== 'cancelled' && (x.is_trial || x.status === 'completed' || Boolean(x.finished_at)))
   const trialUsed = Boolean(student?.trial_used) || otherTrial
+  const credits = Number(student?.free_session_credits ?? 0)
 
   const run = async (step: Choice) => {
     setBusy(true); setMsg('')
@@ -63,6 +66,7 @@ export default function PaymentChoices({ session, onChanged }: { session: Sessio
     { key: 'trial', icon: Hourglass, label: t.trial, hint: t.trialHint },
     { key: 'later', icon: NotebookPen, label: t.later, hint: t.laterHint },
     { key: 'free', icon: Gift, label: t.free, hint: t.freeHint },
+    ...(credits > 0 ? [{ key: 'credit' as const, icon: Ticket, label: `${t.credit} (${credits})`, hint: t.creditHint }] : []),
   ]
   const amountOk = Number(amount) > 0
 
@@ -96,6 +100,11 @@ export default function PaymentChoices({ session, onChanged }: { session: Sessio
         <div className="contact-row">
           <input type="text" dir="auto" maxLength={300} placeholder={t.reason} aria-label={t.reason} value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy} style={{ minWidth: 220 }} />
           <button type="button" className="btn primary" disabled={busy || !reason.trim()} onClick={() => void run('free')}>{busy ? t.working : t.confirmFree}</button>
+        </div>
+      )}
+      {pick === 'credit' && (
+        <div className="contact-row">
+          <button type="button" className="btn primary" disabled={busy} onClick={() => void run('credit')}>{busy ? t.working : t.confirmCredit}</button>
         </div>
       )}
       {msg && <p role="status" className="hint">{msg}</p>}

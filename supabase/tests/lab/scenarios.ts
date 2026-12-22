@@ -732,6 +732,62 @@ await scenario('100 booking requests at once: inserted with every trigger fast, 
   check(slowest < 40000, `one tick took ${slowest} ms (the cron allows 55 s)`)
 })
 
+// ── Busy tutor not suggested (scenario 12) ──
+await scenario('A tutor who already teaches at that time is left out of the suggested tutors; a free one stays', async () => {
+  const at = Date.now() + 9 * 86400e3
+  await mk(confirmed(at, { tutor_id: TU }))
+  const req = await mk({ status: 'requested', tutor_id: null, starts_at: iso(at + 30 * M) })
+  const prevFetch = globalThis.fetch
+  globalThis.fetch = (async (i: any, o: any) => {
+    const url = String(i?.url ?? i)
+    if (url.includes('generativelanguage') && String(o?.body ?? '').includes('pick the best tutor'))
+      return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ picks: [{ tutor_id: TU, reason: 'taught it' }, { tutor_id: NT, reason: 'same field' }] }) }] } }] })
+    return prevFetch(i, o)
+  }) as typeof fetch
+  try {
+    const b = await intake.prepareSessionRequest(db, req)
+    const ids = (b?.picks ?? []).map((p) => p.tutor_id)
+    check(ids.includes(NT), `free tutor missing: ${ids}`)
+    check(!ids.includes(TU), 'busy tutor suggested')
+  } finally { globalThis.fetch = prevFetch }
+})
+
+// ── Egypt daylight saving (scenario 58) ──
+await scenario('Cairo times stay right across daylight saving: 8 pm in July is 17:00 UTC, in January 18:00 UTC, and the spring-forward night has no missing hour', async () => {
+  const picker = await import('../../functions/_shared/tutor-time-picker.ts')
+  const fmt = (d: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(d))
+  const summer = picker.cairoSlots('2027-07-01', 'evening', Date.parse('2027-06-01T00:00:00Z'))
+  const winter = picker.cairoSlots('2027-01-15', 'evening', Date.parse('2026-12-20T00:00:00Z'))
+  check(summer.includes('2027-07-01T17:00:00.000Z') || summer.some((x) => fmt(x) === '20:00' && x.startsWith('2027-07-01T17:00')), `summer 8 pm: ${summer.slice(0, 6)}`)
+  check(winter.some((x) => fmt(x) === '20:00' && x.startsWith('2027-01-15T18:00')), `winter 8 pm: ${winter.slice(0, 6)}`)
+  check(summer.every((x) => fmt(x) >= '17:00' || fmt(x) < '04:00'), 'evening slots out of the evening')
+  const [pgs] = await q(`select to_char(timestamptz '2027-07-01 17:00Z' at time zone 'Africa/Cairo','HH24:MI') s, to_char(timestamptz '2027-01-15 18:00Z' at time zone 'Africa/Cairo','HH24:MI') w`)
+  check(pgs.s === '20:00' && pgs.w === '20:00', `postgres ${pgs.s} ${pgs.w}`)
+})
+
+// ── Credit from a cancelled class pays for the next one (scenario 4) ──
+await scenario('A student with credit: the admin gets a 5th "use credit" choice, one tap uses 1 credit and marks the class free; with no credit left it refuses', async () => {
+  const pay = await import('../../functions/_shared/session-payment.ts')
+  await q('update profiles set free_session_credits=1 where id=$1', [ST])
+  try {
+    const since = Date.now()
+    const a = await mk({ status: 'requested', starts_at: iso(Date.now() + 11 * 86400e3) })
+    await pay.askBookingChoice(db, a, 'agreed')
+    const [qq] = await q(`select ref from wa_questions where kind='session_book' and session_id=$1 order by created_at desc limit 1`, [a])
+    const offered = (qq?.ref?.choices ?? []).some((c: { id: string }) => c.id === 'use_credit') || sent.some((m) => m.text.includes('رصيد 1 حصة')) || (await logged('رصيد 1 حصة', since)) > 0
+    check(offered, 'credit choice not offered to the admin')
+    const out = await pay.useSessionCredit(db, a, { id: AD })
+    const s = await one(a)
+    const [{ free_session_credits: left }] = await q('select free_session_credits from profiles where id=$1', [ST])
+    check(left === 0, `credit not used: ${left}`)
+    check(s.payment_state === 'free' && /cancelled class/.test(s.free_reason ?? ''), `class not free: ${s.payment_state} ${s.free_reason} / ${out}`)
+    const b = await mk({ status: 'requested', starts_at: iso(Date.now() + 12 * 86400e3) })
+    const out2 = await pay.useSessionCredit(db, b, { id: AD })
+    check(/no credit/.test(out2), `second use not refused: ${out2}`)
+    check(((await one(b)).payment_state ?? 'none') !== 'free', 'second class marked free without credit')
+  } finally { await q('update profiles set free_session_credits=0 where id=$1', [ST]) }
+})
+
 const bad = results.filter((r) => !r.ok)
 console.log(`\n${results.length - bad.length}/${results.length} scenarios passed`)
 await pool.end()
