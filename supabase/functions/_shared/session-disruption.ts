@@ -76,7 +76,7 @@ async function apply(db: SupabaseClient, L: NonNullable<Loaded>, actions: Action
       await finishSession(db, L.s.id, 'zoom')
     } else if (a.do === 'message') {
       // Questions to the tutor carry buttons tied to this incident and step; the numbered text stays as fallback.
-      const kind = a.to === 'tutor' && ['ask_problem', 'ask_reconnecting'].includes(a.what) ? 'early_end' : a.to === 'tutor' && a.what === 'ask_student_choice' ? 'student_choice' : a.to === 'student' && a.what === 'student_rejoin' ? 'student_problem' : null
+      const kind = a.to === 'tutor' && ['ask_problem', 'ask_reconnecting'].includes(a.what) ? 'early_end' : a.to === 'tutor' && a.what === 'ask_student_choice' ? 'student_choice' : a.to === 'student' && a.what === 'student_rejoin' ? 'student_problem' : a.to === 'student' && a.what === 'ask_tutor_absent' ? 'tutor_absent' : null
       const number = kind ? waNumber((a.to === 'tutor' ? L.tutor : L.student)?.phone) : null
       const asked = kind && number && incId ? await askChoices(db, { to: number, party: a.to, kind, sessionId: L.s.id, ref: { incident_id: incId, step },
         body: messageText(a.what, a.to, { title: L.title, code: L.code, link: a.to === 'tutor' ? tutorJoinUrl(L.s) : (L.s.student_join_url ?? L.s.zoom_link) }).replace(/\n?رد برقم.*$/s, '').trim(),
@@ -88,6 +88,8 @@ async function apply(db: SupabaseClient, L: NonNullable<Loaded>, actions: Action
       await endOpenMeetings(db, L.s.id, a.reason)
     } else if (a.do === 'review') {
       await closeForReview(db, L, a.reason, now)
+    } else if (a.do === 'cancel_absent') {
+      await cancelTutorAbsent(db, L.s.id)
     } else if (a.do === 'overrun_alert') {
       const { data } = await db.from('sessions').update({ overrun_alerted_at: new Date().toISOString() }).eq('id', L.s.id).is('overrun_alerted_at', null).select('id')
       if (data?.length) await notifyAdmin(db, adminText(L, 'overrun'))
@@ -397,6 +399,28 @@ async function emailRecordings(email: string, name: string | null, title: string
 
 /** End every meeting of this booking that Zoom still has open. Ending (not deleting) lets Zoom process the recording.
  *  Also logs a meeting.ended on our timeline in case Zoom's event is late. */
+/** The tutor never joined: cancel (reason tutor_absent → credit if paid, apology to the student), close the meeting, tell the tutor. */
+export async function cancelTutorAbsent(db: SupabaseClient, sessionId: string) {
+  const { data } = await db.from('sessions').update({ status: 'cancelled', cancel_reason: 'tutor_absent', lifecycle_state: 'CANCELLED' })
+    .eq('id', sessionId).eq('status', 'scheduled').is('finished_at', null).select('id, tutor_id, subject_id, ref, is_test')
+  const s = data?.[0]
+  if (!s) return false
+  await resolve(db, sessionId, 'tutor_absent_cancelled')
+  await endOpenMeetings(db, sessionId, 'tutor_absent').catch((e) => console.error('[absent] end meeting', e))
+  await (await import('./session-cancel.ts')).handleCancellations(db).catch((e) => console.error('[absent] cancel flow', e))
+  if (s.tutor_id && !s.is_test) {
+    const [{ data: t }, { data: sub }] = await Promise.all([
+      db.from('profiles').select('phone').eq('id', s.tutor_id).maybeSingle(),
+      s.subject_id ? db.from('subjects').select('title').eq('id', s.subject_id).maybeSingle() : Promise.resolve({ data: null }),
+    ])
+    const to = waNumber(t?.phone)
+    const title = sub?.title ?? 'الحصة'
+    const msg = `⚠️ حصة ${title} (S-${s.ref ?? '?'}) اتلغت لأنك ما دخلتش خلال 30 دقيقة من ميعادها، والطالب اتعوّض. لو حصل ظرف كلّم الإدارة.`
+    if (to) await sendSessionUpdate(db, to, 'tutor', msg, [{ name: 'session_live_update', params: [title, msg] }]).catch(() => {})
+  }
+  return true
+}
+
 export async function endOpenMeetings(db: SupabaseClient, sessionId: string, reason: string) {
   const { data: open } = await db.from('session_meetings').select('meeting_id').eq('session_id', sessionId).is('ended_at', null)
   if (!open?.length) return 0

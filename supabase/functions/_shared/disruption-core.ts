@@ -1,8 +1,8 @@
 // Pure rules for session disruptions: from the Zoom timeline + the open incident, what happens next.
 // No database or network here, so tests and the dry-run replay use exactly the live rules.
 
-export type Cfg = { near_end_grace_min: number; gone_min: number; no_show_min: number; reply_wait_min: number; follow_min: number; max_links: number; overrun_alert_min: number; alone_close_min: number; recording_wait_min: number; rejoin_window_min: number }
-export const DEFAULT_CFG: Cfg = { near_end_grace_min: 10, gone_min: 3, no_show_min: 10, reply_wait_min: 5, follow_min: 5, max_links: 2, overrun_alert_min: 30, alone_close_min: 15, recording_wait_min: 180, rejoin_window_min: 30 }
+export type Cfg = { near_end_grace_min: number; gone_min: number; no_show_min: number; reply_wait_min: number; follow_min: number; max_links: number; overrun_alert_min: number; alone_close_min: number; recording_wait_min: number; rejoin_window_min: number; absent_cancel_min: number }
+export const DEFAULT_CFG: Cfg = { near_end_grace_min: 10, gone_min: 3, no_show_min: 10, reply_wait_min: 5, follow_min: 5, max_links: 2, overrun_alert_min: 30, alone_close_min: 15, recording_wait_min: 180, rejoin_window_min: 30, absent_cancel_min: 30 }
 export const cfgFrom = (raw: string | null | undefined): Cfg => {
   try { return { ...DEFAULT_CFG, ...JSON.parse(raw ?? '{}') } } catch { return DEFAULT_CFG }
 }
@@ -23,8 +23,9 @@ export type Action =
   | { do: 'end_meeting'; reason: string }          // through the Zoom API: nobody is host, so nobody inside can end it
   | { do: 'overrun_alert' }
   | { do: 'review'; reason: string }                 // closed without the tutor confirming: the admin decides
+  | { do: 'cancel_absent' }                          // the tutor never came: cancel (credit if paid), student and tutor told
 export type Msg = 'ask_problem' | 'ask_reconnecting' | 'student_tutor_reconnecting' | 'student_rejoin' | 'tutor_student_left' | 'ask_student_choice'
-  | 'remind_join' | 'student_checking' | 'rejoin_link' | 'which_link' | 'session_over'
+  | 'remind_join' | 'student_checking' | 'rejoin_link' | 'which_link' | 'session_over' | 'ask_tutor_absent'
 
 const MIN = 60000
 
@@ -129,7 +130,11 @@ export function decide(s: State, now: number, c: Cfg = DEFAULT_CFG): Action[] {
           return []
         }
         if (p.ever.tutor && p.ever.student) return [{ do: 'resolve', resolution: 'joined' }]
+        // The student is there and the tutor isn't: the student chooses (wait / cancel); no tutor by start + absent_cancel_min → cancelled with a credit.
+        if (due && inc.step === 'reminded' && inc.who === 'tutor') return [{ do: 'step', step: 'alerted', due_min: Math.max(1, Math.ceil((s.start + c.absent_cancel_min * MIN - now) / MIN)) },
+          { do: 'alert_admin', what: 'no_show_tutor' }, { do: 'message', to: 'student', what: 'ask_tutor_absent' }]
         if (due && inc.step === 'reminded') return [{ do: 'step', step: 'alerted', due_min: null }, { do: 'alert_admin', what: `no_show_${inc.who}` }]
+        if (due && inc.who === 'tutor' && (inc.step === 'alerted' || inc.step === 'student_waiting')) return [{ do: 'step', step: 'absent_cancelled', due_min: null }, { do: 'cancel_absent' }]
         return []
       case 'unidentified':
         // Presence can't be trusted, but a meeting that ends is still a meeting-level fact.
@@ -238,6 +243,7 @@ export function messageText(what: Msg, to: 'tutor' | 'student', i: { title: stri
     case 'student_rejoin': return `يبدو إنك خرجت من حصة ${i.title}. ادخل تاني من نفس الرابط:${link}`
     case 'tutor_student_left': return `الطالب خرج من حصة ${i.title} (${i.code})، بعتناله الرابط عشان يرجع. خليك في الاجتماع من فضلك.`
     case 'ask_student_choice': return `الطالب لسه مارجعش لحصة ${i.title} (${i.code}). تحب:\n1️⃣ تستنى شوية\n2️⃣ رابط جديد\n3️⃣ ننهي الحصة\nرد برقم.`
+    case 'ask_tutor_absent': return `😔 آسفين، المدرّس لسه ما دخلش حصة ${i.title}. بنكلّمه دلوقتي. تحب تستنى شوية ولا نلغي الحصة؟ لو ما دخلش خلال ربع ساعة هنلغيها تلقائي ومش هتخسر حاجة.\n1️⃣ هستنى\n2️⃣ إلغاء الحصة\nرد برقم.`
     case 'remind_join': return `⏰ حصة ${i.title}${to === 'tutor' ? ` (${i.code})` : ''} بدأت ولسه ماانضمّتش. الرابط:${link}`
     case 'student_checking': return `حصل انقطاع في حصة ${i.title}، بنتابع مع المدرّس وهنرجعلك في أقرب وقت 🙏`
     case 'session_over': return to === 'student' ? `انتهت حصة ${i.title}. هيوصلك التسجيل والملاحظات قريبًا 🙏` : `حصة ${i.title} (${i.code}) انتهت وتم إغلاق الاجتماع. ابعت الملاحظات هنا لو عندك.`
@@ -251,7 +257,7 @@ export const ADMIN_TEXT: Record<string, [string, string]> = {
   early_end_no_reply: ['The meeting ended early and the tutor did not answer within the wait time.', 'Told the student we are checking.'],
   near_end_no_reply: ['The tutor reported a problem near the end and did not choose within the wait time.', 'Told the student we are checking.'],
   student_gone_no_reply: ['The student left and did not come back; the tutor did not choose what to do.', 'Rejoin link sent to the student.'],
-  no_show_tutor: ['The tutor has not joined.', 'Reminded the tutor with the link. Session is NOT marked finished.'],
+  no_show_tutor: ['The tutor has not joined (the student is there).', 'Reminded the tutor with the link and asked the student: wait, or cancel. If the tutor is still not in 30 min after the start, the class is cancelled automatically (credit if paid).'],
   no_show_student: ['The student has not joined.', 'Reminded the student with the link. Session is NOT marked finished.'],
   no_show_both: ['Neither the tutor nor the student has joined.', 'Reminded both with the link. Session is NOT marked finished.'],
   new_link_unused: ['A replacement link was sent but nobody has joined it.', 'Reminded both with the new link.'],

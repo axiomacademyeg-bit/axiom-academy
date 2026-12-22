@@ -81,7 +81,7 @@ export function validity(db: SupabaseClient) {
       const { data: c } = await db.from('session_coordination').select('state,revision,proposed_at').eq('session_id', q.session_id).maybeSingle()
       return Boolean(c && c.state === 'agreed' && c.revision === q.ref.revision && c.proposed_at === q.ref.at)
     }
-    if (q.kind === 'early_end' || q.kind === 'student_choice') {
+    if (q.kind === 'early_end' || q.kind === 'student_choice' || q.kind === 'tutor_absent') {
       const { data: i } = await db.from('session_incidents').select('id, step, status').eq('id', q.ref.incident_id).maybeSingle()
       return Boolean(i && i.status === 'open' && i.step === q.ref.step)
     }
@@ -229,6 +229,17 @@ export async function handlePress(db: SupabaseClient, m: any, deps: { reply: (to
     case 'student_problem:cant':
       if (q.session_id) await (await import('./student-problem.ts')).reportStudentProblem(db, q.session_id, 'الطالب مش هيقدر يحضر الحصة دلوقتي (محتاج ميعاد بديل)').catch((e) => console.error('[buttons] cant attend', e))
       await say('تمام، الإدارة هتتواصل معاك لتحديد ميعاد بديل. لو في تفاصيل تانية اكتبها هنا.'); break
+    case 'tutor_absent:wait': {
+      // Fifteen more minutes from now (the minute job cancels if the tutor still isn't in by then).
+      const due = new Date(Date.now() + 15 * 60_000).toISOString()
+      await db.from('session_incidents').update({ step: 'student_waiting', due_at: due }).eq('id', q.ref?.incident_id).eq('status', 'open').eq('step', 'alerted')
+      await say('تمام، هنستنى معاك ربع ساعة كمان وبنكلّم المدرّس. لو ما دخلش هنلغي الحصة تلقائي ومش هتخسر حاجة.'); break
+    }
+    case 'tutor_absent:cancel': {
+      const done = q.session_id ? await (await import('./session-disruption.ts')).cancelTutorAbsent(db, q.session_id).catch((e) => { console.error('[buttons] absent cancel', e); return false }) : false
+      if (!done) await say('الحصة اتقفلت خلاص أو المدرّس دخل. لو محتاج حاجة ابعتلنا هنا.')
+      break
+    }
     case 'sub_offer:accept': {
       const r = q.session_id ? await (await import('./substitute.ts')).acceptSubstitute(db, q.session_id, String(q.ref?.tutor_id ?? '')).catch((e) => { console.error('[buttons] sub accept', e); return { ok: false, error: 'failed' } }) : { ok: false, error: 'failed' }
       if (!r.ok) await say(r.error === 'taken' ? '👍 الحصة دي اتاخدت خلاص. شكرًا!' : 'حصلت مشكلة وإحنا بنحوّل الحصة لك، الإدارة هتتواصل معاك.')

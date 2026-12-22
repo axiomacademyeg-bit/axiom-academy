@@ -389,6 +389,60 @@ await scenario('A tutor busy at that time is not offered; a removed tutor\'s cla
   check(r.ok && !s.sub_candidates.includes(NT) && s.sub_candidates.includes(T3) && s.sub_reason === 'tutor_removed', `cands ${s.sub_candidates}`)
 })
 
+// ── Tutor never joins (scenario 33) ──
+async function absentClass(mid: string) {
+  const S = Date.now() - 16 * M
+  await teach(true, false)
+  const id = await mk(confirmed(S, { zoom_meeting_id: mid, zoom_link: `https://zoom.us/j/${mid}`, student_join_url: `https://zoom.us/w/${mid}?tk=s`, tutor_join_url: `https://zoom.us/w/${mid}?tk=t`, links_dispatched_at: iso(S - 5 * M) }))
+  await q(`insert into session_events(dedupe_key,session_id,meeting_id,kind,at) values ($1,$2,$3,'meeting.started',$4)`, ['st' + id, id, mid, iso(S)])
+  await q(`insert into session_events(dedupe_key,session_id,meeting_id,kind,role,participant,at) values ($1,$2,$3,'joined','student','stu',$4)`, ['sj' + id, id, mid, iso(S + M)])
+  await dis.evaluate(db, id, S + 10 * M)
+  await dis.evaluate(db, id, S + 15 * M)
+  return { id, S }
+}
+const pressStudent = async (sessionId: string, choice: string) => {
+  const [qq] = await q(`select id from wa_questions where kind='tutor_absent' and session_id=$1 order by created_at desc limit 1`, [sessionId])
+  check(qq, 'student got no wait/cancel buttons')
+  return buttons.handlePress(db, { from: P.student, type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: `q:${qq.id}:${choice}` } } }, { reply: async (to: string, _p: unknown, body: string) => { sent.push({ to, text: body }) } })
+}
+
+await scenario('Tutor never joins, student presses "wait": +15 more minutes, then cancelled with a credit; student, tutor and admin told', async () => {
+  await cancel.handleCancellations(db)  // settle earlier scenarios' cancellations so the credit count is this class's alone
+  const n0 = sent.length
+  const [{ free_session_credits: before }] = await q('select free_session_credits from profiles where id=$1', [ST])
+  const { id, S } = await absentClass('m-absent1')
+  check(sent.slice(n0).some((m) => m.to === P.tutor && m.text.includes('ماانضمّتش')), 'tutor not reminded at +10')
+  check(sent.slice(n0).some((m) => m.to === P.student && m.text.includes('المدرّس لسه ما دخلش')), 'student not asked at +15')
+  await pressStudent(id, 'wait')
+  check(sent.some((m) => m.to === P.student && m.text.includes('ربع ساعة كمان')), 'wait not acknowledged')
+  await dis.evaluate(db, id, S + 30 * M)
+  check((await one(id)).status === 'scheduled', 'cancelled although the student chose to wait')
+  await dis.evaluate(db, id, Date.now() + 16 * M)
+  const s = await one(id)
+  check(s.status === 'cancelled' && s.cancel_reason === 'tutor_absent' && s.cancel_handled_at, `status ${s.status} reason ${s.cancel_reason} handled ${s.cancel_handled_at}`)
+  const [{ free_session_credits: after }] = await q('select free_session_credits from profiles where id=$1', [ST])
+  check(after === before + 1, `credit ${before} -> ${after}`)
+  check(sent.slice(n0).some((m) => m.to === P.student && m.text.includes('المدرّس ما دخلش')), 'student not told the class is cancelled')
+  check(sent.slice(n0).some((m) => m.to === P.tutor && m.text.includes('اتلغت لأنك ما دخلتش')), 'absent tutor not told')
+  check(await logged('المدرّس ما دخلش', S) >= 1, 'admin not told')
+})
+
+await scenario('Tutor never joins, student presses "cancel": cancelled at once; tutor joining later changes nothing', async () => {
+  const { id } = await absentClass('m-absent2')
+  await pressStudent(id, 'cancel')
+  const s = await one(id)
+  check(s.status === 'cancelled' && s.cancel_reason === 'tutor_absent', `status ${s.status} ${s.cancel_reason}`)
+  check(!(await q(`select 1 from session_incidents where session_id=$1 and status='open'`, [id])).length, 'incident left open')
+})
+
+await scenario('Tutor joins at +20 after the student was asked: class goes on, nothing cancelled', async () => {
+  const { id, S } = await absentClass('m-absent3')
+  await q(`insert into session_events(dedupe_key,session_id,meeting_id,kind,role,participant,at) values ($1,$2,'m-absent3','joined','tutor','tut',$3)`, ['tj' + id, id, iso(S + 20 * M)])
+  await dis.evaluate(db, id, S + 20 * M)
+  await dis.evaluate(db, id, S + 31 * M)
+  check((await one(id)).status === 'scheduled', 'cancelled although the tutor came')
+})
+
 const bad = results.filter((r) => !r.ok)
 console.log(`\n${results.length - bad.length}/${results.length} scenarios passed`)
 await pool.end()

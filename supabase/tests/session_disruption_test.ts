@@ -188,3 +188,23 @@ Deno.test('A student-reported problem holds the class: no no-show, no finish, un
   eq(decide(st(false, [started(0), join('tutor', 0), left('tutor', 5), ended(5)]), at(70)), [])  // even an empty ended meeting does not auto-finish
   eq(decide(st(true), at(70)).some((a) => a.do === 'resolve'), true)  // finished: the report closes
 })
+
+Deno.test('33. Tutor never joins, student waiting → +10 remind, +15 student asked (wait/cancel) + admin, +30 cancelled with credit', () => {
+  const s = sim(); s.zoom(started(0)); s.zoom(join('student', 1))
+  s.tick(at(10)); eq(s.incident?.who, 'tutor'); assert(lines(s).includes('tutor: remind_join'))
+  s.tick(at(15)); assert(lines(s).includes('student: ask_tutor_absent')); assert(lines(s).includes('admin: no_show_tutor')); eq(s.incident?.step, 'alerted')
+  s.tick(at(29)); assert(!lines(s).includes('system: cancelled tutor_absent'), 'cancelled too early')
+  s.tick(at(30)); assert(lines(s).includes('system: cancelled tutor_absent'), 'not cancelled at +30')
+})
+
+Deno.test('33. Tutor joins late (+20) → nothing is cancelled', () => {
+  const s = sim(); s.zoom(started(0)); s.zoom(join('student', 1))
+  s.tick(at(15)); s.zoom(join('tutor', 20)); s.tick(at(31))
+  assert(!lines(s).includes('system: cancelled tutor_absent')); eq(s.incident, null)
+})
+
+Deno.test('33. Student missing (tutor there) → admin alerted, never auto-cancelled', () => {
+  const s = sim(); s.zoom(started(0)); s.zoom(join('tutor', 1))
+  s.tick(at(15)); s.tick(at(40))
+  assert(lines(s).includes('admin: no_show_student')); assert(!lines(s).some((l) => l.includes('ask_tutor_absent') || l.includes('cancelled')))
+})

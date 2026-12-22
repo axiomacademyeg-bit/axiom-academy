@@ -97,6 +97,7 @@ export class Sim {
       else if (a.do === 'resolve') this.incident = null
       else if (a.do === 'finish') this.finish('zoom', now)
       else if (a.do === 'review') { if (!this.finished) { this.finished = true; this.review = a.reason; this.incident = null; this.out.push({ at: now, line: `admin: needs_review (${a.reason})` }) } }
+      else if (a.do === 'cancel_absent') { if (!this.finished) { this.finished = true; this.incident = null; this.out.push({ at: now, line: 'system: cancelled tutor_absent' }) } }
       else if (a.do === 'overrun_alert') { if (!this.overrun) { this.overrun = true; this.out.push({ at: now, line: 'admin: overrun' }) } }
       else if (a.do === 'end_meeting') this.endLive(now, a.reason)
       else if (a.do === 'message') this.out.push({ at: now, line: `${a.to}: ${a.what}` })

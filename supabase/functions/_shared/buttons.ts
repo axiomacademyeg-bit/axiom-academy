@@ -8,7 +8,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 export type Party = 'student' | 'tutor' | 'admin'
 export type Kind = 'offer_student' | 'offer_tutor' | 'reminder' | 'student_problem' | 'student_menu' | 'early_end' | 'student_choice'
   | 'tutor_end' | 'admin_agreement' | 'admin_review' | 'ask_tutor' | 'admin_pay_input' | 'test'
-  | 'session_book' | 'session_verify' | 'trial_choice' | 'readiness' | 'sub_offer'
+  | 'session_book' | 'session_verify' | 'trial_choice' | 'readiness' | 'sub_offer' | 'tutor_absent'
   | 'pick_day' | 'pick_period' | 'pick_time' | 'pick_confirm'
   | 'assign_intake' | 'assign_offer' | 'assign_price' | 'assign_quote' | 'assign_pay' | 'assign_verify' | 'assign_qa'
 /** repeat: a request button — answers every time it's pressed while valid. Otherwise a decision: acts once. */
@@ -27,6 +27,7 @@ export const MENUS: Record<MenuKind, { choices: Choice[]; template: string; list
   student_problem: { template: '', choices: [{ id: 'link', title: 'ابعتلي الرابط', repeat: true }, { id: 'cant', title: 'مش هقدر أحضر' }, { id: 'support', title: 'كلّم الدعم' }] },
   student_menu: { template: 'student_session_menu', list: true, choices: [{ id: 'notes', title: 'الملاحظات', repeat: true }, { id: 'recording', title: 'التسجيل', repeat: true }, { id: 'ask', title: 'اسأل المدرّس', repeat: true }, { id: 'book', title: 'احجز حصة جديدة', repeat: true }] },
   early_end: { template: 'tutor_early_end_btn', choices: [{ id: 'problem', title: 'مشكلة - رابط جديد', typed: '1' }, { id: 'finished', title: 'الحصة خلصت', typed: '2' }] },
+  tutor_absent: { template: '', choices: [{ id: 'wait', title: 'هستنى' }, { id: 'cancel', title: 'إلغاء الحصة' }] },
   student_choice: { template: 'tutor_student_left_btn', choices: [{ id: 'wait', title: 'استنى', typed: '1' }, { id: 'link', title: 'رابط جديد', typed: '2' }, { id: 'end', title: 'إنهاء الحصة', typed: '3' }] },
   tutor_end: { template: 'tutor_session_end_btn', choices: [{ id: 'notes', title: 'رفع الملاحظات', repeat: true }, { id: 'problem', title: 'الإبلاغ عن مشكلة' }] },
   admin_agreement: { template: 'admin_agreement_btn', choices: [{ id: 'approve', title: 'Approve' }, { id: 'reject', title: 'Reject' }] },
