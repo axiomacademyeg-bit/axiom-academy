@@ -58,6 +58,7 @@ Deno.serve(async (req) => {
   try { await summarizeSessions(db) } catch (e) { await opsError('reminders: study summary', e) }
   try { await finalizeEndedSessions(db) } catch (e) { await opsError('reminders: finalize ended', e) }
   try { const c = await import('../_shared/session-cancel.ts'); await c.expireStaleRequests(db); await c.handleCancellations(db) } catch (e) { await opsError('reminders: cancellations', e) }
+  try { await (await import('../_shared/substitute.ts')).substituteTick(db) } catch (e) { await opsError('reminders: substitutes', e) }
   try { await processZoomRevocations(db) } catch (e) { await opsError('reminders: zoom revocations', e) }
   // Admin-only button self-test, requested by setting assistant_state.button_test_request (sends only to admin numbers).
   const { data: btReq } = await db.from('assistant_state').select('value').eq('key', 'button_test_request').maybeSingle()

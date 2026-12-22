@@ -141,6 +141,8 @@ export type TutorStudent = Timestamps & { id: string; tutor_id: string; student_
 export type SessionTranscript = { id: string; session_id: string; meeting_id: string; source: string; text: string; created_at: string; scanned_at: string | null; scan_error: string | null; scan_attempts: number }
 export type TranscriptFlag = { id: string; transcript_id: string; session_id: string; kind: string; severity: string; speaker: string | null; at_second: number | null; quote: string; via: string; reviewed_at: string | null; created_at: string }
 export type TutorSettings = { tutor_id: string; trial_unpaid: boolean; updated_at: string }
+/** Courses a tutor can cover; the automatic substitute search matches on these. */
+export type TutorProfile = { tutor_id: string; courses: string[]; accepts_substitutes: boolean; is_test: boolean; updated_at: string }
 
 export type Lead = Timestamps & {
   id: string
@@ -597,6 +599,7 @@ export type Database = {
       wa_message_status: GeneratedDatabase['public']['Tables']['wa_message_status']
       profiles: Table<Profile, 'id', Gen>
       tutors: Table<TutorSettings, 'tutor_id', 'updated_at'>
+      tutor_profile: Table<TutorProfile, 'tutor_id'>
       session_transcripts: Table<SessionTranscript, 'session_id' | 'meeting_id' | 'text', 'id' | 'created_at'>
       transcript_flags: Table<TranscriptFlag, 'transcript_id' | 'session_id' | 'kind' | 'quote', 'id' | 'created_at'>
       tutor_students: Table<TutorStudent, 'tutor_id' | 'student_id', Gen>

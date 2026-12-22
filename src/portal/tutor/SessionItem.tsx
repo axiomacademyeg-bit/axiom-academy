@@ -16,7 +16,7 @@ type Props = {
 export default function SessionItem({ item: x, standalone = false, materialsAction, materialsHint, onDone }: Props) {
   const { s, locale } = useT()
   const start = new Date(x.at), end = new Date(start.getTime() + x.duration * 60000)
-  const [mode, setMode] = useState<'idle' | 'suggest' | 'decline' | 'change'>(x.state === 'suggest' ? 'suggest' : 'idle')
+  const [mode, setMode] = useState<'idle' | 'suggest' | 'decline' | 'change' | 'cancel'>(x.state === 'suggest' ? 'suggest' : 'idle')
   const [date, setDate] = useState(() => localDay(start))
   const [time, setTime] = useState(() => `${pad(start.getHours())}:${pad(start.getMinutes())}`)
   const [text, setText] = useState('')
@@ -146,6 +146,7 @@ export default function SessionItem({ item: x, standalone = false, materialsActi
           <div className="tutor-actions">
             {x.join_url ? <a className="btn primary" href={x.join_url} target="_blank" rel="noreferrer"><Video size={16} aria-hidden /> {s.join}</a> : <span className="hint">{s.joinSoon}</span>}
             <button className="ink-link" onClick={() => setMode('change')}>{s.changeConfirmed}</button>
+            {x.replacing ? <span className="hint">{s.replacingNote}</span> : start.getTime() > Date.now() && <button className="ink-link" onClick={() => setMode('cancel')}>{s.cantAttend}</button>}
             {!standalone && <Link className="ink-link" href={`/tutor/sessions/${x.id}`}>{s.openSession}</Link>}
           </div>
         )}
@@ -154,6 +155,16 @@ export default function SessionItem({ item: x, standalone = false, materialsActi
             <label className="f"><span>{s.changeHint}</span><textarea rows={3} dir="auto" required maxLength={300} placeholder={s.changePlaceholder} value={text} onChange={(e) => setText(e.target.value)} /></label>
             <div className="tutor-actions">
               <button className="btn primary" disabled={busy || !text.trim()}>{s.sendRequest}</button>
+              <button type="button" className="ink-link" onClick={() => setMode('idle')}>{s.back}</button>
+            </div>
+          </form>
+        )}
+        {x.state === 'confirmed' && mode === 'cancel' && (
+          <form className="tutor-form" onSubmit={(e) => { e.preventDefault(); void send({ action: 'cancel_session', reason: text }, s.ok.cantAttend).then(() => { if (alive.current) { setMode('idle'); setText('') } }) }}>
+            <p className="hint">{s.cantAttendHint}</p>
+            <label className="f"><span>{s.cantAttendReason}</span><textarea rows={2} dir="auto" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} /></label>
+            <div className="tutor-actions">
+              <button className="btn danger" disabled={busy}>{s.cantAttendConfirm}</button>
               <button type="button" className="ink-link" onClick={() => setMode('idle')}>{s.back}</button>
             </div>
           </form>

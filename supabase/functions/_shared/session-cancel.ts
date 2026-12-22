@@ -78,6 +78,10 @@ async function handleOne(db: SupabaseClient, s: Record<string, any>) {
   const studentTo = waNumber((student as any)?.phone)
   const studentMsg = reason === 'expired'
     ? `⌛ ميعاد حصة ${title} (${at}) عدّى قبل ما الحصة تتأكد، فاتلغت. احجز ميعاد جديد من هنا:\n${BOOK}`
+    : reason === 'tutor'
+      ? `😔 للأسف المدرّس اعتذر عن حصة ${title} (${at}) وما لقيناش مدرّس بديل في نفس الميعاد، فالحصة اتلغت. آسفين جدًا.${credited ? creditLine : ''}\nتحجز ميعاد تاني من هنا: ${BOOK}`
+    : reason === 'tutor_absent'
+      ? `😔 للأسف المدرّس ما دخلش حصة ${title} (${at})، فالحصة اتلغت. آسفين جدًا.${credited ? creditLine : ''}\nتحجز ميعاد تاني من هنا: ${BOOK}`
     : reason === 'student'
       ? `✅ اتلغت حصة ${title} (${at}) زي ما طلبت.${credited ? creditLine : ''}\nتحجز ميعاد تاني من هنا: ${BOOK}`
       : `❌ للأسف حصة ${title} (${at}) اتلغت. فريقنا هيتواصل معاك.${credited ? creditLine : ''}\nتحجز ميعاد تاني من هنا: ${BOOK}`
@@ -85,7 +89,7 @@ async function handleOne(db: SupabaseClient, s: Record<string, any>) {
 
   // The tutor hears only that the class is off (no reason, no money). Only if a tutor was already on it.
   const tutorTo = waNumber((tutor as any)?.phone)
-  if (tutorTo && !s.is_test) {
+  if (tutorTo && !s.is_test && reason !== 'tutor' && reason !== 'tutor_absent') {
     const msg = `❌ حصة ${title} (${code}) يوم ${when(s.starts_at)} اتلغت. مش محتاج تعمل حاجة.`
     await sendSessionUpdate(db, tutorTo, 'tutor', msg, [{ name: 'session_live_update', params: [title, msg] }]).catch((e) => console.error('[cancel] tutor', e))
   }
@@ -97,7 +101,7 @@ async function handleOne(db: SupabaseClient, s: Record<string, any>) {
     await sendSessionUpdate(db, to, 'student', msg, [{ name: 'session_live_update', params: [title, flat(msg)] }]).catch((e) => console.error('[cancel] friend', e))
   }
 
-  const who = reason === 'expired' ? 'الميعاد عدّى قبل ما تتأكد (اتلغت تلقائي)' : reason === 'student' ? 'الطالب لغاها' : reason === 'system' ? 'النظام' : 'الأدمن'
+  const who = reason === 'expired' ? 'الميعاد عدّى قبل ما تتأكد (اتلغت تلقائي)' : reason === 'tutor' ? 'المدرّس اعتذر وما لقيناش بديل (اتلغت تلقائي)' : reason === 'tutor_absent' ? 'المدرّس ما دخلش (اتلغت تلقائي)' : reason === 'student' ? 'الطالب لغاها' : reason === 'system' ? 'النظام' : 'الأدمن'
   const n = (credited ? 1 : 0) + friendCredits.length
   await notifyAdmin(db, await sessionCard(db, s.id, { icon: '❌', title: 'حصة اتلغت', ask: null, extra: [
     ['مين لغاها', who], ['الرصيد', n ? `اتضاف ${n} حصة رصيد` : 'مفيش (ما كانتش مدفوعة)'], ['Zoom', s.zoom_meeting_id ? 'اتقفل' : 'مكانش فيه اجتماع'],

@@ -168,7 +168,7 @@ function Dashboard({ path }: { path: string }) {
               : route === 'courses' ? <Suspense fallback={null}><CourseStudio /></Suspense>
               : route === 'students' ? <Students studentId={id} />
                 : items === null ? (!failed && <p className="tutor-empty">{s.loading}</p>)
-                  : route === 'home' ? <Home items={items} unread={unread} />
+                  : route === 'home' ? <Home items={items} unread={unread} onDone={onDone} />
                     : route === 'schedule' ? <Schedule items={items} onDone={onDone} />
                       : <SessionPage items={items} id={id!} onDone={onDone} />
           )}

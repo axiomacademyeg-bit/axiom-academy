@@ -1,12 +1,63 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { COURSES_ENABLED } from '../../lib/features'
-import { CalendarClock, ChevronRight, Video } from 'lucide-react'
+import { CalendarClock, ChevronRight, LifeBuoy, Video } from 'lucide-react'
 import { Link } from '../../lib/router'
-import { useT, type Item } from './api'
+import { call, useT, type Item, type Notice } from './api'
 
 type Props = {
   items: Item[]
   unread: number
+  onDone: (n: Notice) => Promise<void>
+}
+type Offer = { id: string; code: string; starts_at: string; duration: number; title: string; deadline: string | null }
+
+// Classes another tutor dropped: the first matching tutor to accept takes them (the backend re-checks every claim).
+function SubOffers({ onDone }: { onDone: (n: Notice) => Promise<void> }) {
+  const { s, locale } = useT()
+  const [offers, setOffers] = useState<Offer[]>([])
+  const [busy, setBusy] = useState<string | null>(null)
+  const load = useCallback(async () => {
+    const { data } = await call<{ offers: Offer[] }>({ action: 'sub_offers' })
+    if (data) setOffers(data.offers)
+  }, [])
+  useEffect(() => {
+    void load()
+    const id = setInterval(() => { if (document.visibilityState === 'visible') void load() }, 30000)
+    return () => clearInterval(id)
+  }, [load])
+  const respond = async (id: string, accept: boolean) => {
+    setBusy(id)
+    const { error } = await call({ action: 'sub_respond', session_id: id, accept })
+    const known = s.err as Record<string, string>
+    await onDone(error ? { ok: false, text: known[error] ?? s.err.taken } : { ok: true, text: accept ? s.ok.subAccept : s.ok.subDecline })
+    await load()
+    setBusy(null)
+  }
+  if (!offers.length) return null
+  const when = (iso: string) => new Date(iso).toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+  const hm = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
+  return (
+    <section className="tutor-card tutor-sub-offers">
+      <div className="tutor-card-head">
+        <h2><LifeBuoy size={18} aria-hidden /> {s.subTitle} ({offers.length})</h2>
+      </div>
+      <p className="hint">{s.subSub}</p>
+      <div className="tutor-mini-list">
+        {offers.map((o) => (
+          <div key={o.id} className="tutor-mini">
+            <div className="grow">
+              <b dir="auto">{o.title} <small dir="ltr">{o.code}</small></b>
+              <small>{when(o.starts_at)} · {o.duration} {s.min}{o.deadline ? ` · ${s.subUntil} ${hm(o.deadline)}` : ''}</small>
+            </div>
+            <div className="tutor-actions">
+              <button className="btn primary sm" disabled={busy !== null} onClick={() => void respond(o.id, true)}>{s.subAccept}</button>
+              <button className="ink-link" disabled={busy !== null} onClick={() => void respond(o.id, false)}>{s.subDecline}</button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
 }
 
 function countdown(ms: number, d: string, h: string, m: string) {
@@ -19,7 +70,7 @@ function countdown(ms: number, d: string, h: string, m: string) {
   return `${Math.max(1, mins)}${m}`
 }
 
-export default function Home({ items, unread }: Props) {
+export default function Home({ items, unread, onDone }: Props) {
   const { s, locale } = useT()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -42,6 +93,7 @@ export default function Home({ items, unread }: Props) {
   return (
     <div className="tutor-home">
       {COURSES_ENABLED && <Link href="/tutor/courses" className="btn" style={{ minHeight: 44, justifyContent: 'center' }}>{s.teachCourse}</Link>}
+      <SubOffers onDone={onDone} />
       <div className="tutor-kpis">
         <Link href="/tutor/schedule" className={`tutor-kpi${needs.length ? ' warn' : ' muted'}`}>
           <small>{s.needsReplyCard}</small>

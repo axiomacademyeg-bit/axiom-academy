@@ -68,6 +68,11 @@ export function validity(db: SupabaseClient) {
       const { data: s } = await db.from('sessions').select('status, is_trial, trial_student_choice, trial_started_at, trial_prompt_sent_at').eq('id', q.session_id).maybeSingle()
       return Boolean(s && s.is_trial && s.status === 'scheduled' && s.trial_started_at && s.trial_prompt_sent_at && !s.trial_student_choice)
     }
+    if (q.kind === 'sub_offer') {
+      const { data: s } = await db.from('sessions').select('sub_state, sub_candidates, sub_declined').eq('id', q.session_id).maybeSingle()
+      const t = String(q.ref?.tutor_id ?? '')
+      return Boolean(s && s.sub_state === 'searching' && (s.sub_candidates ?? []).includes(t) && !(s.sub_declined ?? []).includes(t))
+    }
     if (q.kind === 'session_verify') {
       const { data: s } = await db.from('sessions').select('payment_state').eq('id', q.session_id).maybeSingle()
       return s?.payment_state === 'proof_submitted'
@@ -224,6 +229,14 @@ export async function handlePress(db: SupabaseClient, m: any, deps: { reply: (to
     case 'student_problem:cant':
       if (q.session_id) await (await import('./student-problem.ts')).reportStudentProblem(db, q.session_id, 'الطالب مش هيقدر يحضر الحصة دلوقتي (محتاج ميعاد بديل)').catch((e) => console.error('[buttons] cant attend', e))
       await say('تمام، الإدارة هتتواصل معاك لتحديد ميعاد بديل. لو في تفاصيل تانية اكتبها هنا.'); break
+    case 'sub_offer:accept': {
+      const r = q.session_id ? await (await import('./substitute.ts')).acceptSubstitute(db, q.session_id, String(q.ref?.tutor_id ?? '')).catch((e) => { console.error('[buttons] sub accept', e); return { ok: false, error: 'failed' } }) : { ok: false, error: 'failed' }
+      if (!r.ok) await say(r.error === 'taken' ? '👍 الحصة دي اتاخدت خلاص. شكرًا!' : 'حصلت مشكلة وإحنا بنحوّل الحصة لك، الإدارة هتتواصل معاك.')
+      break
+    }
+    case 'sub_offer:decline':
+      if (q.session_id) await (await import('./substitute.ts')).declineSubstitute(db, q.session_id, String(q.ref?.tutor_id ?? '')).catch((e) => console.error('[buttons] sub decline', e))
+      await say('تمام، شكرًا 🙏'); break
     case 'student_problem:support':
     {
       const rep = q.session_id ? await (await import('./student-problem.ts')).reportStudentProblem(db, q.session_id, `الطالب طلب التواصل مع الدعم (+${from})`).catch((e) => { console.error('[buttons] support', e); return null }) : null

@@ -165,6 +165,7 @@ async function list(db: SupabaseClient, me: string) {
       revision: c?.revision ?? null, respond_by: state === 'respond' ? s.offer_expires_at : null,
       by_student: last?.kind === 'propose' && last.actor === s.student_id,
       can_suggest: c?.tutor_id === me,
+      replacing: s.sub_state === 'searching',
       join_url: live ? tutorJoinUrl(s) : null,
       notes: state === 'past' || state === 'confirmed' ? (cleanNotesText(s.notes, clean) || null) : null,
       has_notes: Boolean(String(s.notes ?? '').trim()),
@@ -372,6 +373,37 @@ Deno.serve(async (req) => {
     if (body.action === 'save_notes') return await saveNotes(db, user.id, body)
     if (body.action === 'upload_start') return await uploadStart(db, user.id, body, req.headers.get('Origin'))
     if (body.action === 'upload_finish') return await uploadFinish(db, user.id, body)
+    if (body.action === 'get_courses') {
+      const { data } = await db.from('tutor_profile').select('courses, accepts_substitutes').eq('tutor_id', user.id).maybeSingle()
+      return json({ courses: data?.courses ?? [], accepts_substitutes: data?.accepts_substitutes ?? true })
+    }
+    if (body.action === 'save_courses') {
+      if (me?.role !== 'tutor' && me?.role !== 'admin') return json({ error: 'forbidden' }, 403)
+      const { courseKey } = await import('../_shared/substitute.ts')
+      const seen = new Set<string>()
+      const courses = (Array.isArray(body.courses) ? body.courses : []).map((c: unknown) => String(c ?? '').replace(/\s+/g, ' ').trim().slice(0, 60))
+        .filter((c: string) => { const k = courseKey(c); if (!k || seen.has(k)) return false; seen.add(k); return true }).slice(0, 40)
+      const row: Row = { tutor_id: user.id, courses, updated_at: new Date().toISOString() }
+      if (typeof body.accepts_substitutes === 'boolean') row.accepts_substitutes = body.accepts_substitutes
+      const { error } = await db.from('tutor_profile').upsert(row, { onConflict: 'tutor_id' })
+      return error ? json({ error: 'save_failed' }, 500) : json({ ok: true, courses })
+    }
+    if (body.action === 'sub_offers') return json({ offers: await (await import('../_shared/substitute.ts')).openOffersFor(db, user.id) })
+    if (body.action === 'sub_respond') {
+      const sub = await import('../_shared/substitute.ts')
+      if (typeof body.session_id !== 'string') return json({ error: 'not_found' }, 404)
+      const r = body.accept === true ? await sub.acceptSubstitute(db, body.session_id, user.id) : await sub.declineSubstitute(db, body.session_id, user.id)
+      return r.ok ? json({ ok: true }) : json({ error: (r as Row).error ?? 'unavailable' }, 409)
+    }
+    if (body.action === 'cancel_session') {
+      // The tutor can't make a confirmed class: an automatic search for a substitute starts (or, too close to the start, the class is cancelled with a credit).
+      const s = (await mySessions(db, user.id)).find((x) => x.id === body.session_id && x.tutor_id === user.id && x.status === 'scheduled' && !x.finished_at)
+      if (!s) return json({ error: 'not_found' }, 404)
+      if (Date.parse(s.starts_at) <= Date.now()) return json({ error: 'already_started' }, 409)
+      const reason = hardFilter(String(body.reason ?? '').trim().slice(0, 300)).text || null
+      const r = await (await import('../_shared/substitute.ts')).startSubstitute(db, s.id, 'tutor_cancelled', reason)
+      return r.ok ? json(r) : json({ error: r.error }, 409)
+    }
     if (body.action === 'request_change') {
       const s = (await mySessions(db, user.id)).find((x) => x.id === body.session_id && x.tutor_id === user.id && x.status === 'scheduled')
       const text = String(body.text ?? '').trim().slice(0, 300)

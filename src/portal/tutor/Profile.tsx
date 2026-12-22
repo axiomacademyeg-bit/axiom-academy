@@ -9,6 +9,74 @@ type Avail = { timezone: string; weekly: Slot[]; days_off: string[] }
 // Saturday-first order matching Egypt's week.
 const DAY_ORDER = [6, 0, 1, 2, 3, 4, 5]
 
+// Courses this tutor can cover; the substitute search matches on these. Teaching a class adds its course automatically.
+function Courses() {
+  const { s } = useT()
+  const [courses, setCourses] = useState<string[]>([])
+  const [subs, setSubs] = useState(true)
+  const [draft, setDraft] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  useEffect(() => {
+    let active = true
+    void call<{ courses: string[]; accepts_substitutes: boolean }>({ action: 'get_courses' }).then(({ data }) => {
+      if (!active) return
+      if (data) { setCourses(data.courses ?? []); setSubs(data.accepts_substitutes !== false) }
+      setLoading(false)
+    })
+    return () => { active = false }
+  }, [])
+  const add = () => {
+    const c = draft.replace(/\s+/g, ' ').trim().slice(0, 60)
+    if (!c || courses.some((x) => x.toLowerCase() === c.toLowerCase())) { setDraft(''); return }
+    setCourses((p) => [...p, c].slice(0, 40))
+    setDraft('')
+  }
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    setSaving(true)
+    setMsg(null)
+    const { data, error } = await call<{ courses: string[] }>({ action: 'save_courses', courses, accepts_substitutes: subs })
+    setSaving(false)
+    if (data?.courses) setCourses(data.courses)
+    setMsg(error ? { ok: false, text: s.err.generic } : { ok: true, text: s.coursesSaved })
+  }
+  return (
+    <section className="tutor-card">
+      <div className="tutor-card-head"><h2>{s.coursesTitle}</h2></div>
+      <p className="hint">{s.coursesSub}</p>
+      {msg && <p className={`tutor-notice ${msg.ok ? '' : 'bad'}`} role="status">{msg.text}</p>}
+      {loading ? <p className="hint">{s.loading}</p> : (
+        <form className="tutor-avail-form" onSubmit={save}>
+          <div className="tutor-dayoff-add">
+            <input dir="auto" maxLength={60} placeholder={s.coursesPlaceholder} value={draft} onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
+            <button type="button" className="btn sm" disabled={!draft.trim()} onClick={add}><Plus size={14} aria-hidden /> {s.coursesAdd}</button>
+          </div>
+          {courses.length === 0 ? <p className="hint">{s.coursesNone}</p> : (
+            <ul className="tutor-dayoff-list">
+              {courses.map((c) => (
+                <li key={c}>
+                  <span dir="auto">{c}</span>
+                  <button type="button" aria-label={s.availRemove} onClick={() => setCourses((p) => p.filter((x) => x !== c))}><X size={13} aria-hidden /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <label className="tutor-avail-toggle">
+            <input type="checkbox" checked={subs} onChange={(e) => setSubs(e.target.checked)} />
+            <b>{s.coursesSubs}</b>
+          </label>
+          <div className="tutor-actions">
+            <button className="btn primary" disabled={saving}>{saving ? s.availSaving : s.coursesSave}</button>
+          </div>
+        </form>
+      )}
+    </section>
+  )
+}
+
 export default function Profile() {
   const { s, toggle } = useT()
   const { profile, signOut } = useAuth()
@@ -81,6 +149,8 @@ export default function Profile() {
           <button className="btn" onClick={signOut}><LogOut size={16} className="flip" aria-hidden /> {s.signOut}</button>
         </div>
       </section>
+
+      <Courses />
 
       <section className="tutor-card">
         <div className="tutor-card-head">

@@ -269,6 +269,126 @@ await scenario('Recording ready in a group class: the friend is told too', async
   check(sent.slice(b).some((m) => m.to === P.friend), 'friend not told')
 })
 
+
+// ── Automatic substitute tutor (scenarios 27 / 47) ──
+const sub = await import('../../functions/_shared/substitute.ts')
+const buttons = await import('../../functions/_shared/session-buttons.ts')
+const NT = '44444444-4444-4444-8444-444444444444', T3 = '55555555-5555-4555-8555-555555555555'
+const P3 = '201000000066', PN = '201000000044'
+await q(`insert into auth.users(id,aud,role,email,raw_user_meta_data,created_at) values ($1,'authenticated','authenticated','t3@local.test','{"full_name":"Hady Third"}',now()) on conflict do nothing`, [T3])
+await q(`insert into profiles(id,email,full_name) values ($1,'t3@local.test','Hady Third') on conflict (id) do nothing`, [T3])
+await q(`alter table profiles disable trigger user`)
+await q(`update profiles set role='tutor', phone=$2 where id=$1`, [T3, P3])
+await q(`alter table profiles enable trigger user`)
+const [{ label: LABEL }] = await q(`select coalesce(nullif(course_code,''),title) label from subjects where id=$1`, [SUB])
+/** Who teaches the lab course: Nour always; the third tutor only when a scenario says so. */
+async function teach(nour: boolean, third: boolean, thirdTest = false) {
+  await q(`insert into tutor_profile(tutor_id,courses,accepts_substitutes,is_test) values ($1,$2,$3,false) on conflict (tutor_id) do update set courses=$2, accepts_substitutes=$3, is_test=false`, [NT, [LABEL], nour])
+  await q(`insert into tutor_profile(tutor_id,courses,accepts_substitutes,is_test) values ($1,$2,$3,$4) on conflict (tutor_id) do update set courses=$2, accepts_substitutes=$3, is_test=$4`, [T3, [LABEL], third, thirdTest])
+}
+const press = async (from: string, sessionId: string, choice: 'accept' | 'decline') => {
+  const [qq] = await q(`select id from wa_questions where kind='sub_offer' and session_id=$1 and to_number=$2 order by created_at desc limit 1`, [sessionId, from])
+  check(qq, `no offer buttons for ${from}`)
+  return buttons.handlePress(db, { from, type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: `q:${qq.id}:${choice}` } } }, { reply: async (to: string, _p: unknown, body: string) => { sent.push({ to, text: body }) } })
+}
+
+await scenario('Tutor can\'t make a confirmed class: matching free tutor is offered it, accepts by WhatsApp button, student told "same time, other tutor"', async () => {
+  await teach(true, false)
+  const id = await mk(confirmed(now + 3 * 60 * M))
+  const n0 = sent.length
+  const r = await sub.startSubstitute(db, id, 'tutor_cancelled', 'عندي ظرف')
+  check(r.ok && (r as any).offered === 1, `offered ${JSON.stringify(r)}`)
+  const s0 = await one(id)
+  check(s0.sub_state === 'searching' && s0.sub_old_tutor === TU && s0.sub_candidates.includes(NT) && !s0.sub_candidates.includes(TU), 'search not started right')
+  check(sent.slice(n0).some((m) => m.to === PN && m.text.includes('حصة بديلة')), 'Nour not offered')
+  check(!sent.slice(n0).some((m) => m.to === P.tutor && m.text.includes('حصة بديلة')), 'the tutor who cancelled was offered his own class')
+  check((await sub.openOffersFor(db, NT)).some((o: any) => o.id === id), 'offer missing on Nour\'s dashboard')
+  await press(PN, id, 'accept')
+  const s = await one(id)
+  check(s.tutor_id === NT && s.sub_state === 'found' && s.status === 'scheduled', `after accept tutor=${s.tutor_id} state=${s.sub_state} status=${s.status}`)
+  check(sent.slice(n0).some((m) => m.to === P.student && m.text.includes('مدرّس تاني')), 'student not told about the new tutor')
+  check(sent.slice(n0).some((m) => m.to === PN && m.text.includes('بقت معاك')), 'new tutor not confirmed')
+  check(!(await sub.openOffersFor(db, NT)).length, 'offer still open after accept')
+  check(sent.slice(n0).some((m) => m.to === P.tutor && m.text.includes('لقينا مدرّس بديل')), 'the tutor who dropped out was not told a replacement was found')
+})
+
+await scenario('Two tutors accept at once: exactly one gets the class, the other is told it is taken', async () => {
+  await teach(true, true)
+  const id = await mk(confirmed(now + 4 * 60 * M))
+  await sub.startSubstitute(db, id, 'tutor_cancelled')
+  const [a, b] = await Promise.all([sub.acceptSubstitute(db, id, NT), sub.acceptSubstitute(db, id, T3)])
+  check([a.ok, b.ok].filter(Boolean).length === 1, `winners ${a.ok} ${b.ok}`)
+  const loser = a.ok ? b : a
+  check((loser as any).error === 'taken', `loser error ${(loser as any).error}`)
+  const s = await one(id)
+  check(s.tutor_id === (a.ok ? NT : T3), 'wrong tutor on the class')
+})
+
+await scenario('Nobody accepts before the deadline: class cancelled (reason tutor), student credited + apologised to, old tutor not messaged', async () => {
+  await teach(true, false)
+  const id = await mk(confirmed(now + 3 * 60 * M, { payment_amount: 450 }))
+  await sub.startSubstitute(db, id, 'tutor_cancelled')
+  const [{ free_session_credits: before }] = await q('select free_session_credits from profiles where id=$1', [ST])
+  check(await sub.substituteTick(db, now + 30 * M) === 0, 'search ended early')
+  await sub.substituteTick(db, now + 61 * M)
+  const n0 = sent.length
+  await cancel.handleCancellations(db)
+  const s = await one(id)
+  check(s.status === 'cancelled' && s.cancel_reason === 'tutor' && s.sub_state === 'failed', `status ${s.status} reason ${s.cancel_reason} sub ${s.sub_state}`)
+  const [{ free_session_credits: after }] = await q('select free_session_credits from profiles where id=$1', [ST])
+  check(after === before + 1, `credit ${before} -> ${after}`)
+  check(sent.slice(n0).some((m) => m.to === P.student && m.text.includes('اعتذر')), 'student not told the tutor dropped out')
+  check(sent.filter((m) => m.to === P.tutor && m.text.includes('ما لقيناش مدرّس بديل')).length === 1, 'the tutor who dropped out was not told (once) that the class is off')
+})
+
+await scenario('Tutor cancels 15 minutes before the start: no search, class cancelled at once with a credit', async () => {
+  await teach(true, false)
+  const id = await mk(confirmed(now + 15 * M))
+  const n0 = sent.length
+  const r = await sub.startSubstitute(db, id, 'tutor_cancelled')
+  check((r as any).cancelled, `result ${JSON.stringify(r)}`)
+  check(!sent.slice(n0).some((m) => m.text.includes('حصة بديلة')), 'offers sent too close to the start')
+  const s = await one(id)
+  check(s.status === 'cancelled' && s.cancel_reason === 'tutor', `status ${s.status} ${s.cancel_reason}`)
+})
+
+await scenario('Everyone offered says no: the next matching tutor is offered it', async () => {
+  await teach(true, false)
+  const id = await mk(confirmed(now + 5 * 60 * M))
+  await sub.startSubstitute(db, id, 'tutor_cancelled')
+  await teach(true, true)  // the third tutor registers the course while the search runs
+  const n0 = sent.length
+  await press(PN, id, 'decline')
+  const s = await one(id)
+  check(s.sub_declined.includes(NT) && s.sub_candidates.includes(T3) && s.sub_state === 'searching', `declined ${s.sub_declined} cands ${s.sub_candidates}`)
+  check(sent.slice(n0).some((m) => m.to === P3 && m.text.includes('حصة بديلة')), 'next tutor not offered')
+  check(!(await sub.openOffersFor(db, NT)).length, 'declined offer still on Nour\'s dashboard')
+  await press(P3, id, 'accept')
+  check((await one(id)).tutor_id === T3, 'third tutor did not get the class')
+})
+
+await scenario('A test tutor is never offered a real class (and a test class never goes to a real tutor)', async () => {
+  await teach(false, true, true)
+  const real = await mk(confirmed(now + 6 * 60 * M))
+  const rest = async (id: string) => (await db.from('sessions').select('*').eq('id', id).single()).data  // as production reads it
+  const c1 = await sub.candidateTutors(db, await rest(real), [TU])
+  check(!c1.some((t: any) => t.id === T3), 'test tutor offered a real class')
+  await teach(true, true, true)
+  const test = await mk(confirmed(now + 6 * 60 * M, { is_test: true }))
+  const c2 = await sub.candidateTutors(db, await rest(test), [TU])
+  check(!c2.some((t: any) => t.id === NT) && c2.some((t: any) => t.id === T3), `test class candidates ${c2.map((t: any) => t.full_name)}`)
+})
+
+await scenario('A tutor busy at that time is not offered; a removed tutor\'s class searches the same way', async () => {
+  await teach(true, true)
+  const busyAt = now + 7 * 60 * M
+  await mk(confirmed(busyAt + 15 * M, { tutor_id: NT }))
+  const id = await mk(confirmed(busyAt))
+  const r = await sub.startSubstitute(db, id, 'tutor_removed')
+  const s = await one(id)
+  check(r.ok && !s.sub_candidates.includes(NT) && s.sub_candidates.includes(T3) && s.sub_reason === 'tutor_removed', `cands ${s.sub_candidates}`)
+})
+
 const bad = results.filter((r) => !r.ok)
 console.log(`\n${results.length - bad.length}/${results.length} scenarios passed`)
 await pool.end()

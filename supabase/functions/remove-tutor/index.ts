@@ -1,6 +1,6 @@
 import '../_shared/ops.ts'
 // Admin removes a tutor: their materials links stop working, then the login is deleted.
-// Sessions they had keep existing with no tutor (sessions.tutor_id ON DELETE SET NULL).
+// Upcoming confirmed classes start an automatic substitute search first (_shared/substitute.ts); past ones keep existing with no tutor (ON DELETE SET NULL).
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const CORS = {
@@ -28,6 +28,19 @@ Deno.serve(async (req) => {
   if (!target) return json({ error: 'not_found' }, 404)
   if (target.role !== 'tutor') return json({ error: 'only_tutors' }, 409)   // admins are demoted first, on purpose
 
+  // Their upcoming confirmed classes look for a substitute automatically; classes still being arranged go back to the admin.
+  const now = new Date().toISOString()
+  const { data: upcoming } = await db.from('sessions').select('id, ref, status, admin_approval_status').eq('tutor_id', id).in('status', ['scheduled', 'requested']).gt('starts_at', now)
+  const sub = await import('../_shared/substitute.ts')
+  const pending: string[] = []
+  for (const s of upcoming ?? []) {
+    if (s.status === 'scheduled' && s.admin_approval_status === 'APPROVED') await sub.startSubstitute(db, s.id, 'tutor_removed').catch((e) => console.error('[remove-tutor] substitute', e))
+    else pending.push(`S-${s.ref}`)
+  }
+  if (pending.length) {
+    const { notifyAdmin } = await import('../_shared/relay.ts')
+    await notifyAdmin(db, `🔁 مدرّس اتشال وكان عليه طلبات لسه بتتظبط: ${pending.join('، ')}. محتاجين مدرّس تاني ليهم.\nhttps://axiomacademyeg.com/admin/sessions`).catch(() => {})
+  }
   await db.from('share_links').delete().eq('tutor_id', id)
   const { error } = await db.auth.admin.deleteUser(id)
   if (error) return json({ error: error.message }, 500)

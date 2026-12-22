@@ -21,6 +21,8 @@ export type Item = {
   respond_by: string | null
   by_student: boolean
   can_suggest: boolean
+  /** The tutor said they can't make it; a substitute is being looked for. */
+  replacing?: boolean
   join_url: string | null
   notes?: string | null
   has_notes?: boolean

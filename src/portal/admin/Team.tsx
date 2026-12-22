@@ -40,16 +40,28 @@ export default function Team() {
   }
 
   const [memoryFor, setMemoryFor] = useState<Profile | null>(null)
-  const [editing, setEditing] = useState<{ id: string; full_name: string; phone: string; timezone: string; trial_unpaid: boolean } | null>(null)
+  const [editing, setEditing] = useState<{ id: string; full_name: string; phone: string; timezone: string; trial_unpaid: boolean; courses: string; accepts_substitutes: boolean; is_test: boolean; loaded: boolean } | null>(null)
   const [editError, setEditError] = useState(false)
   const saveTutor = async (e: FormEvent) => {
     e.preventDefault()
     if (!editing) return
-    const { id, full_name, phone, timezone, trial_unpaid } = editing
+    const { id, full_name, phone, timezone, trial_unpaid, accepts_substitutes, is_test, loaded } = editing
+    const seen = new Set<string>()
+    const courses = editing.courses.split(/[\n,،]+/).map((c) => c.replace(/\s+/g, ' ').trim().slice(0, 60))
+      .filter((c) => { const k = c.toLowerCase(); if (!c || seen.has(k)) return false; seen.add(k); return true }).slice(0, 40)
     const ok = await run(() => supabase.from('profiles').update({ full_name: full_name.trim(), phone: phone || null, timezone }).eq('id', id))
     const settingsOk = ok && await run(() => supabase.from('tutors').upsert({ tutor_id: id, trial_unpaid }))
+      && (!loaded || await run(() => supabase.from('tutor_profile').upsert({ tutor_id: id, courses, accepts_substitutes, is_test, updated_at: new Date().toISOString() })))
     setEditError(!settingsOk)
     if (settingsOk) setEditing(null)
+  }
+  const openEdit = (p: Profile) => {
+    setEditError(false)
+    setEditing({ id: p.id, full_name: p.full_name ?? '', phone: p.phone ?? '', timezone: p.timezone ?? 'Africa/Cairo', trial_unpaid: data.tutorSettings.find((x) => x.tutor_id === p.id)?.trial_unpaid ?? true, courses: '', accepts_substitutes: true, is_test: false, loaded: false })
+    void supabase.from('tutor_profile').select('courses, accepts_substitutes, is_test').eq('tutor_id', p.id).maybeSingle().then(({ data: tp, error }) => {
+      if (error) return
+      setEditing((e) => e && e.id === p.id ? { ...e, courses: (tp?.courses ?? []).join('\n'), accepts_substitutes: tp?.accepts_substitutes ?? true, is_test: tp?.is_test ?? false, loaded: true } : e)
+    })
   }
   // A one-time sign-in link the owner can hand to a tutor who can't find theirs.
   const [copied, setCopied] = useState<{ id: string; ok: boolean } | null>(null)
@@ -96,7 +108,7 @@ export default function Team() {
                 <WaLink p={p} />
                 </div>
                 <div className="tm-actions">
-                {p.role === 'tutor' && <button className="icon" aria-label={s.editTutor} title={s.editTutor} onClick={() => { setEditError(false); setEditing({ id: p.id, full_name: p.full_name ?? '', phone: p.phone ?? '', timezone: p.timezone ?? 'Africa/Cairo', trial_unpaid: data.tutorSettings.find((x) => x.tutor_id === p.id)?.trial_unpaid ?? true }) }}><Pencil size={15} /></button>}
+                {p.role === 'tutor' && <button className="icon" aria-label={s.editTutor} title={s.editTutor} onClick={() => openEdit(p)}><Pencil size={15} /></button>}
                 {p.role === 'tutor' && <button className="icon" aria-label={s.tutorLink} title={s.tutorLink} onClick={() => copyLink(p.id)}><Link2 size={15} /></button>}
                 {copied?.id === p.id && <small role="status" className={copied.ok ? 'saved' : 'red'}>{copied.ok ? s.tutorLinkCopied : t.errGeneric}</small>}
                 {p.role === 'tutor' && <button className="icon" aria-label={s.memory} title={s.memory} onClick={() => setMemoryFor(p)}><Brain size={15} /></button>}
@@ -171,7 +183,13 @@ export default function Team() {
                 {[...new Set([editing.timezone, ...ZONES])].map((z) => <option key={z} value={z}>{(z.split('/')[1] ?? z).replace('_', ' ')}</option>)}
               </select>
             </Field>
+            <Field label={lang === 'ar' ? 'المواد اللي بيدرّسها (سطر لكل مادة)' : 'Courses taught (one per line)'}>
+              <textarea rows={4} dir="auto" disabled={!editing.loaded} value={editing.courses} onChange={(e) => setEditing({ ...editing, courses: e.target.value })}
+                placeholder={lang === 'ar' ? 'MATH 101\nCalculus I' : 'MATH 101\nCalculus I'} />
+            </Field>
             <div className="form-actions full">
+              <label className="agree-check"><input type="checkbox" disabled={!editing.loaded} checked={editing.accepts_substitutes} onChange={(e) => setEditing({ ...editing, accepts_substitutes: e.target.checked })} />{lang === 'ar' ? 'يتعرض عليه حصص بديلة لما مدرّس يعتذر' : 'Offer replacement classes when a tutor drops out'}</label>
+              <label className="agree-check"><input type="checkbox" disabled={!editing.loaded} checked={editing.is_test} onChange={(e) => setEditing({ ...editing, is_test: e.target.checked })} />{lang === 'ar' ? 'حساب تجريبي (مايتعرضش على طلاب حقيقيين أبدًا)' : 'Test account (never offered to real students)'}</label>
               <label className="agree-check"><input type="checkbox" checked={editing.trial_unpaid} onChange={(e) => setEditing({ ...editing, trial_unpaid: e.target.checked })} />{lang === 'ar' ? 'أول 20 دقيقة في التجربة بدون أجر للمدرّس (إعداد داخلي)' : 'Trial first 20 minutes unpaid to tutor (internal setting)'}</label>
               {editError && <span className="red" role="alert">{t.errGeneric}</span>}
               <button className="btn primary">{s.save}</button>
