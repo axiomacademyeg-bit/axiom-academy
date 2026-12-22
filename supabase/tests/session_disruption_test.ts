@@ -1,4 +1,4 @@
-import { fromZoom, presence, readTutorReply, roleOf, type Ev } from '../functions/_shared/disruption-core.ts'
+import { decide, fromZoom, presence, readTutorReply, roleOf, type Ev } from '../functions/_shared/disruption-core.ts'
 import { Sim } from '../functions/_shared/disruption-sim.ts'
 import { recordingParts } from '../functions/_shared/session-disruption.ts'
 import { parseCommand } from '../functions/_shared/chat-mode.ts'
@@ -179,4 +179,12 @@ Deno.test('A meeting that closes before the class starts (nobody identified) ope
   s.zoom({ kind: 'meeting.started', meeting_id: 'm1', at: at(-3) }); s.zoom({ kind: 'joined', meeting_id: 'm1', at: at(-3), role: 'other', participant: 'x' })
   s.zoom({ kind: 'left', meeting_id: 'm1', at: at(-3) + 20000, role: 'other', participant: 'x' }); s.zoom({ kind: 'meeting.ended', meeting_id: 'm1', at: at(-3) + 20000 })
   eq(s.incident, null); assert(!lines(s).includes('tutor: ask_problem'))
+})
+
+Deno.test('A student-reported problem holds the class: no no-show, no finish, until it is finished or resolved', () => {
+  const inc = { kind: 'student_report' as const, step: 'reported', who: 'student', due_at: null, admin_alerted: true }
+  const st = (finished: boolean, events: Ev[] = []) => ({ start: at(0), end: at(60), finished, events, incident: inc, tracking: true })
+  eq(decide(st(false), at(20)), [])                                   // nobody joined, 20 min in: still held
+  eq(decide(st(false, [started(0), join('tutor', 0), left('tutor', 5), ended(5)]), at(70)), [])  // even an empty ended meeting does not auto-finish
+  eq(decide(st(true), at(70)).some((a) => a.do === 'resolve'), true)  // finished: the report closes
 })

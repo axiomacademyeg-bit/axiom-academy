@@ -24,7 +24,7 @@ export const MENUS: Record<MenuKind, { choices: Choice[]; template: string; list
   pick_time: { template: '', choices: [], list: true },
   pick_confirm: { template: '', choices: [] },
   reminder: { template: 'session_reminder_btn', choices: [{ id: 'join', title: 'ادخل الحصة', repeat: true }, { id: 'change', title: 'تغيير الموعد' }, { id: 'problem', title: 'عندي مشكلة', repeat: true }] },
-  student_problem: { template: '', choices: [{ id: 'link', title: 'ابعتلي الرابط', repeat: true }, { id: 'support', title: 'كلّم الدعم' }] },
+  student_problem: { template: '', choices: [{ id: 'link', title: 'ابعتلي الرابط', repeat: true }, { id: 'cant', title: 'مش هقدر أحضر' }, { id: 'support', title: 'كلّم الدعم' }] },
   student_menu: { template: 'student_session_menu', list: true, choices: [{ id: 'notes', title: 'الملاحظات', repeat: true }, { id: 'recording', title: 'التسجيل', repeat: true }, { id: 'ask', title: 'اسأل المدرّس', repeat: true }, { id: 'book', title: 'احجز حصة جديدة', repeat: true }] },
   early_end: { template: 'tutor_early_end_btn', choices: [{ id: 'problem', title: 'مشكلة - رابط جديد', typed: '1' }, { id: 'finished', title: 'الحصة خلصت', typed: '2' }] },
   student_choice: { template: 'tutor_student_left_btn', choices: [{ id: 'wait', title: 'استنى', typed: '1' }, { id: 'link', title: 'رابط جديد', typed: '2' }, { id: 'end', title: 'إنهاء الحصة', typed: '3' }] },

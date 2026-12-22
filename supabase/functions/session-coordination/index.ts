@@ -2,6 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { coordinationMaintenance } from '../_shared/session-coordination.ts'
 import { recordPortalReceipt, recordTrialChoice } from '../_shared/session-payment.ts'
 import { hasValidPaymentChoice } from '../_shared/sessions.ts'
+import { resolveStudentProblem } from '../_shared/student-problem.ts'
 
 const headers = {
   'Access-Control-Allow-Origin': '*',
@@ -19,7 +20,7 @@ Deno.serve(async (req) => {
   const { data: { user: identity } } = await user.auth.getUser()
   if (!identity) return reply({ error: 'unauthorized' }, 401)
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
-  const { session_id, revision, action, at, path, choice } = await req.json().catch(() => ({}))
+  const { session_id, revision, action, at, path, choice, note } = await req.json().catch(() => ({}))
 
   if (action === 'upload_receipt') {
     if (typeof session_id !== 'string' || typeof path !== 'string') return reply({ error: 'invalid_request' }, 400)
@@ -30,6 +31,13 @@ Deno.serve(async (req) => {
     if (typeof session_id !== 'string' || !['continue', 'stop'].includes(choice)) return reply({ error: 'invalid_request' }, 400)
     const res = await recordTrialChoice(db, session_id, identity.id, choice)
     return reply(res, res.ok ? 200 : 400)
+  }
+  if (action === 'problem_resolved') {
+    const { data: me } = await db.from('profiles').select('role').eq('id', identity.id).single()
+    if (me?.role !== 'admin') return reply({ error: 'forbidden' }, 403)
+    if (typeof session_id !== 'string') return reply({ error: 'invalid_request' }, 400)
+    const res = await resolveStudentProblem(db, session_id, typeof note === 'string' && note.trim() ? note.trim() : null)
+    return reply(res, res.ok ? 200 : 409)
   }
   if (action === 'mine') {
     const { data: open } = await db.from('session_coordination')

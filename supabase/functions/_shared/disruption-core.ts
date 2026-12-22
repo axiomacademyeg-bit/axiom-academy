@@ -9,7 +9,7 @@ export const cfgFrom = (raw: string | null | undefined): Cfg => {
 
 export type Role = 'tutor' | 'student' | 'other'
 export type Ev = { kind: 'meeting.started' | 'meeting.ended' | 'joined' | 'left'; meeting_id: string; at: number; role?: Role; participant?: string }
-export type Kind = 'early_end' | 'tutor_gone' | 'student_gone' | 'no_show' | 'near_end' | 'unidentified'
+export type Kind = 'early_end' | 'tutor_gone' | 'student_gone' | 'no_show' | 'near_end' | 'unidentified' | 'student_report'
 export type Incident = { kind: Kind; step: string; who?: string | null; due_at: number | null; admin_alerted: boolean }
 export type State = { start: number; end: number; finished: boolean; events: Ev[]; incident: Incident | null; tracking: boolean; awaiting_new?: number | null; overrun_alerted?: boolean }
 
@@ -86,6 +86,8 @@ export function decide(s: State, now: number, c: Cfg = DEFAULT_CFG): Action[] {
     && (!p.ever.tutor || gone('tutor')) && (!p.ever.student || gone('student'))
   const afterEnd = now >= s.end - c.near_end_grace_min * MIN
 
+  // The student reported a problem: nothing else moves until the admin resolves it (or the class is finished).
+  if (inc?.kind === 'student_report' && !s.finished) return []
   if (s.finished) {
     const out: Action[] = inc ? [{ do: 'resolve', resolution: 'finished' }] : []
     if (empty) return [...out, { do: 'end_meeting', reason: 'finished_and_empty' }]

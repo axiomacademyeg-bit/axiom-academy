@@ -119,7 +119,7 @@ const CASES: Case[] = [
   { kind: 'reminder', party: 'student', choice: 'change', reply: /هنتواصل معاك/, admin: /S-1042.*change the time/s },
   { kind: 'reminder', party: 'student', choice: 'problem' },
   { kind: 'student_problem', party: 'student', choice: 'link', reply: /zoom\.us\/w\/STUDENT/ },
-  { kind: 'student_problem', party: 'student', choice: 'support', reply: /الدعم/, admin: /S-1042.*Contact support/s },
+  { kind: 'student_problem', party: 'student', choice: 'support', reply: /الدعم/, admin: /S-1042.*التواصل مع الدعم/s },
   { kind: 'student_menu', party: 'student', choice: 'notes', reply: /ملاحظات الحصة/ },
   { kind: 'student_menu', party: 'student', choice: 'recording', reply: /rec\/ONE/ },
   { kind: 'student_menu', party: 'student', choice: 'ask', reply: /اكتب سؤالك للمدرّس/ },

@@ -351,6 +351,7 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
   return (
     <Drawer open title={`${session.ref ? `S-${session.ref} · ` : ''}${nameOf(session.student_id)}`} subtitle={`${subject?.title ?? '—'} · ${session.duration}′ · ${nameOf(session.tutor_id)}`} onClose={onClose}>
       {session.status === 'needs_review' && <ReviewChoice session={session} />}
+      <ProblemHold sessionId={session.id} />
       <GroupPanel session={session} />
       {!['completed', 'cancelled', 'no_show'].includes(session.status) && <Roadmap session={session} />}
       {thread
@@ -549,6 +550,33 @@ function TranscriptFlags({ sessionId }: { sessionId: string }) {
       ))}
       {rows.text && <><button type="button" className="btn sm" onClick={() => setOpen(!open)}>{open ? s.transcriptHide : s.transcriptShow}</button>
         {open && <pre dir="auto" style={{ whiteSpace: 'pre-wrap', maxHeight: 280, overflow: 'auto', fontSize: 12 }}>{rows.text.replace(/^WEBVTT\s*/i, '').replace(/\r/g, '')}</pre>}</>}
+    </div>
+  )
+}
+
+/** The student pressed "I have a problem": the class is held until the admin resolves it. */
+function ProblemHold({ sessionId }: { sessionId: string }) {
+  const { s } = useS()
+  const [open, setOpen] = useState(false)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const load = () => supabase.from('session_incidents').select('id').eq('session_id', sessionId).eq('kind', 'student_report').eq('status', 'open').limit(1).then(({ data }) => setOpen(Boolean(data?.length)))
+  useEffect(() => { void load() }, [sessionId]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!open) return null
+  const fix = async () => {
+    setBusy(true); setFailed(false)
+    const { data, error } = await supabase.functions.invoke('session-coordination', { body: { action: 'problem_resolved', session_id: sessionId, note } })
+    setBusy(false)
+    if (error || !data?.ok) { setFailed(true); return }
+    setNote(''); await load()
+  }
+  return (
+    <div className="request-box">
+      <b>🆘 {s.probTitle}</b>
+      <label className="field"><span>{s.probNote}</span><input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} /></label>
+      <div className="contact-row"><button type="button" className="btn primary sm" disabled={busy} onClick={() => void fix()}>{s.probFix}</button></div>
+      {failed && <p className="red" role="alert">{s.probFailed}</p>}
     </div>
   )
 }

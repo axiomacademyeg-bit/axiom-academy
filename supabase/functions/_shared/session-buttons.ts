@@ -210,16 +210,25 @@ export async function handlePress(db: SupabaseClient, m: any, deps: { reply: (to
         } catch (e) { console.error('[buttons] change notice to tutor', e) }
       }
       await say('تمام، وصل طلبك لتغيير الموعد وهنتواصل معاك في أقرب وقت. الحصة لسه قائمة لحد ما نأكد معاك.'); break
-    case 'reminder:problem':
-      await askChoices(db, { to: from, party: 'student', kind: 'student_problem', body: 'إيه المشكلة؟', sessionId: q.session_id, expiresMin: 120 }); break
+    case 'reminder:problem': {
+      // Report it right away: the admin and the tutor hear about it now, and the class is held until the admin resolves it.
+      const rep = q.session_id ? await (await import('./student-problem.ts')).reportStudentProblem(db, q.session_id).catch((e) => { console.error('[buttons] report problem', e); return null }) : null
+      await askChoices(db, { to: from, party: 'student', kind: 'student_problem', body: rep?.ok ? 'وصل بلاغك للإدارة وبلّغنا المدرس إن فيه مشكلة. إيه المشكلة بالظبط؟ اختار من تحت، أو اكتبها في رسالة وهتوصل للإدارة.' : 'إيه المشكلة؟', sessionId: q.session_id, expiresMin: 120 }); break
+    }
     case 'student_problem:link': {
       const msg = deps.rejoin && q.session_id ? await deps.rejoin(q.session_id) : null
       if (msg === null) await say(link ? `🔗 رابط الحصة:\n${link}` : 'الرابط هيوصلك حالًا.')
       else if (msg) await say(msg)
       break
     }
+    case 'student_problem:cant':
+      if (q.session_id) await (await import('./student-problem.ts')).reportStudentProblem(db, q.session_id, 'الطالب مش هيقدر يحضر الحصة دلوقتي (محتاج ميعاد بديل)').catch((e) => console.error('[buttons] cant attend', e))
+      await say('تمام، الإدارة هتتواصل معاك لتحديد ميعاد بديل. لو في تفاصيل تانية اكتبها هنا.'); break
     case 'student_problem:support':
-      await notifyAdmin(db, `🆘 *${code}* · the student pressed "Contact support" (+${from}). Please call or message them.`)
+    {
+      const rep = q.session_id ? await (await import('./student-problem.ts')).reportStudentProblem(db, q.session_id, `الطالب طلب التواصل مع الدعم (+${from})`).catch((e) => { console.error('[buttons] support', e); return null }) : null
+      if (!rep?.ok) await notifyAdmin(db, `🆘 *${code}* · the student pressed "Contact support" (+${from}). Please call or message them.`)
+    }
       await say('فريق الدعم هيتواصل معاك حالًا 🙏'); break
     case 'student_menu:notes': {
       const { data: files } = q.session_id ? await db.from('files').select('original_name, storage_path').eq('session_id', q.session_id).eq('from_tutor', true) : { data: [] }
