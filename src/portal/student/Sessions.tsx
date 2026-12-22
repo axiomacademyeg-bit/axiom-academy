@@ -239,6 +239,7 @@ function PastSessionCard({ session: x }: { session: Session }) {
 
       {x.tutor_id && <RateClass sessionId={x.id} />}
       {x.tutor_id && <Link href="/dashboard/ask" className="pc-ask"><MessageCircleQuestion size={20} aria-hidden /><span><b>{s.ask}</b><small>{s.askHint}</small></span><ArrowRight size={18} className="flip" aria-hidden /></Link>}
+      {x.tutor_id && x.status !== 'cancelled' && x.status !== 'no_show' && <Link href={`/dashboard/book?${x.subject_id ? `subject=${x.subject_id}&` : ''}again=${x.id}`} className="pc-ask"><CalendarPlus size={20} aria-hidden /><span><b>{s.bookAgain}</b><small>{s.bookAgainHint}</small></span><ArrowRight size={18} className="flip" aria-hidden /></Link>}
     </article>
   )
 }

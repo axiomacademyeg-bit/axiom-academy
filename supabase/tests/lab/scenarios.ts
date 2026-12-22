@@ -793,6 +793,130 @@ await scenario('Tutor silent 24 h after both reminders: the request goes to anot
   check(sent.filter((m) => m.to === P.admin && m.text.includes('ما ردش على الميعاد')).length === adm1, 'repeated on the next tick')
 })
 
+// ── Inside the Zoom class (scenarios 32, 34, 35, 36, 37) ──
+async function zClass(S: number, evs: [string, string | null, string | null, number][], extra: Record<string, unknown> = {}) {
+  const mid = 'z' + Math.random().toString(36).slice(2, 9)
+  const id = await mk(confirmed(S, { zoom_meeting_id: mid, zoom_link: `https://zoom.us/j/${mid}`, student_join_url: `https://zoom.us/w/${mid}?tk=s`, tutor_join_url: `https://zoom.us/w/${mid}?tk=t`, links_dispatched_at: iso(S - 5 * M), ...extra }))
+  await q(`insert into session_meetings(meeting_id,session_id,part) values ($1,$2,1) on conflict do nothing`, [mid, id])
+  for (const [i, [kind, role, who, at]] of evs.entries()) await q(`insert into session_events(dedupe_key,session_id,meeting_id,kind,role,participant,at) values ($1,$2,$3,$4,$5,$6,$7)`, [`${mid}-${i}`, id, mid, kind, role, who, iso(at)])
+  return { id, mid }
+}
+const toCount = (n: string, s: string) => sent.filter((m) => m.to === n && m.text.includes(s)).length
+
+await scenario('Student never joins: reminded with the link at +10, admin told 5 min later, the class is not marked finished', async () => {
+  const S = Date.now() - 11 * M
+  const { id } = await zClass(S, [['meeting.started', null, null, S], ['joined', 'tutor', 'tu', S + M]])
+  const r0 = toCount(P.student, 'لسه ماانضمّتش'), a0 = sent.filter((m) => m.to === P.admin).length
+  await dis.evaluate(db, id, S + 11 * M)
+  check(toCount(P.student, 'لسه ماانضمّتش') > r0, 'student not reminded')
+  await dis.evaluate(db, id, S + 17 * M)
+  check(sent.filter((m) => m.to === P.admin).length > a0, 'admin not told')
+  check(!(await one(id)).finished_at, 'no-show class marked finished')
+})
+
+await scenario('Student drops out mid-class: student gets the same link, tutor asked to stay; when the student is back the issue closes', async () => {
+  const S = Date.now() - 30 * M
+  const { id, mid } = await zClass(S, [['meeting.started', null, null, S], ['joined', 'tutor', 'tu', S + M], ['joined', 'student', 'st', S + 2 * M], ['left', 'student', 'st', S + 20 * M]])
+  const s0 = toCount(P.student, 'خرجت من حصة'), t0 = toCount(P.tutor, 'الطالب خرج')
+  await dis.evaluate(db, id, S + 25 * M)
+  check(toCount(P.student, 'خرجت من حصة') > s0 && toCount(P.tutor, 'الطالب خرج') > t0, 'rejoin messages missing')
+  await q(`insert into session_events(dedupe_key,session_id,meeting_id,kind,role,participant,at) values ($1,$2,$3,'joined','student','st',$4)`, [`${mid}-back`, id, mid, iso(S + 26 * M)])
+  await dis.evaluate(db, id, S + 27 * M)
+  const [inc] = await q(`select status, resolution from session_incidents where session_id=$1 order by id desc limit 1`, [id])
+  check(inc?.status !== 'open', `issue still open: ${JSON.stringify(inc)}`)
+})
+
+await scenario('Zoom closes 30 min early: the tutor is asked "problem or finished?"; answering 2 finishes the class', async () => {
+  const S = Date.now() - 32 * M
+  const { id } = await zClass(S, [['meeting.started', null, null, S], ['joined', 'tutor', 'tu', S + M], ['joined', 'student', 'st', S + 2 * M], ['meeting.ended', null, null, S + 30 * M]])
+  const t0 = toCount(P.tutor, 'انتهت قبل موعدها') + toCount(P.tutor, 'tutor_early_end_btn')
+  await dis.evaluate(db, id, S + 31 * M)
+  const [qq] = await q(`select id from wa_questions where kind='early_end' and session_id=$1`, [id])
+  check(qq || toCount(P.tutor, 'انتهت قبل موعدها') + toCount(P.tutor, 'tutor_early_end_btn') > t0, 'tutor not asked')
+  await dis.tutorDisruptionReply(db, id, '2')
+  check((await one(id)).finished_at, 'class not finished after "2"')
+})
+
+await scenario('Class runs 30+ min over with both inside: one admin alert, meeting left open, never twice', async () => {
+  const S = Date.now() - 95 * M
+  const { id } = await zClass(S, [['meeting.started', null, null, S], ['joined', 'tutor', 'tu', S + M], ['joined', 'student', 'st', S + 2 * M]])
+  const acts = await dis.evaluate(db, id, S + 92 * M)
+  check(acts.some((a: any) => a.do === 'overrun_alert'), `no overrun alert: ${JSON.stringify(acts)}`)
+  check((await one(id)).overrun_alerted_at, 'overrun not stamped')
+  const again = await dis.evaluate(db, id, S + 95 * M)
+  check(!again.some((a: any) => a.do === 'overrun_alert' || a.do === 'end_meeting'), `repeated or ended: ${JSON.stringify(again)}`)
+})
+
+await scenario('Someone unknown joins: one admin alert, and no wrong "you did not join" message to the student', async () => {
+  const S = Date.now() - 12 * M
+  const { id } = await zClass(S, [['meeting.started', null, null, S], ['joined', 'tutor', 'tu', S + M], ['joined', 'other', 'xx', S + 2 * M]])
+  const r0 = toCount(P.student, 'لسه ماانضمّتش')
+  const acts = await dis.evaluate(db, id, S + 11 * M)
+  check(acts.some((a: any) => a.do === 'alert_admin' && a.what === 'unidentified'), `no unknown alert: ${JSON.stringify(acts)}`)
+  check(toCount(P.student, 'لسه ماانضمّتش') === r0, 'student wrongly told they did not join')
+  const again = await dis.evaluate(db, id, S + 14 * M)
+  check(!again.some((a: any) => a.do === 'alert_admin'), 'alerted twice')
+})
+
+// ── Links, recordings, transcripts (scenarios 20, 39, 42, 43) ──
+await scenario('Readiness check never answered: the Zoom link still reaches the student 5 min before', async () => {
+  const S = Date.now() + 4 * M
+  const id = await mk(confirmed(S, { zoom_meeting_id: 'm-rd', zoom_link: 'https://zoom.us/j/7777', student_join_url: 'https://zoom.us/w/7777?tk=READY', tutor_join_url: 'https://zoom.us/w/7777?tk=t', readiness_reminder_sent_at: iso(S - 60 * M) }))
+  const b = sent.length
+  await life.dispatchZoomLinks(db, { sessionId: id, nowMs: Date.now() })
+  check(sent.slice(b).some((m) => m.to === P.student && m.text.includes('7777')), 'student got no link')
+  check((await one(id)).links_dispatched_at, 'links not stamped')
+})
+
+await scenario('Contact details said out loud in class: the transcript is flagged and the admin gets one card', async () => {
+  const id = await mk({ ...confirmed(Date.now() - 3 * 60 * M), status: 'completed', finished_at: iso(Date.now() - 2 * 60 * M) })
+  const vtt = 'WEBVTT\n\n1\n00:10:00.000 --> 00:10:05.000\nKarim Test: كلمني على الواتس 01012345678 بعد الحصة\n'
+  await q(`insert into session_transcripts(session_id,meeting_id,text) values ($1,'m-tr',$2)`, [id, vtt])
+  const cards: string[] = []
+  const r = await (await import('../../functions/_shared/transcript-scan.ts')).scanTranscripts(db, { ai: async () => [], alert: async (_db, text) => { cards.push(text) }, limit: 20 })
+  const flags = await q(`select kind from transcript_flags where session_id=$1`, [id])
+  check(flags.length > 0, `no flag (scanned ${r.scanned})`)
+  check(cards.some((c) => c.includes('بيانات تواصل')), 'admin not told')
+})
+
+await scenario('Recording ready for a one-to-one class: the student is told', async () => {
+  const id = await mk({ ...confirmed(Date.now() - 5 * 60 * M), status: 'completed', finished_at: iso(Date.now() - 4 * 60 * M), recording_drive_id: 'drv-solo' })
+  const b = sent.length
+  await rec.notifyReadyRecordings(db, { now: Date.now(), sendEmail: async () => true, push: (async () => {}) as any })
+  check(sent.slice(b).some((m) => m.to === P.student) || (await q(`select recording_ready_notified_at from sessions where id=$1`, [id]))[0]?.recording_ready_notified_at, 'student not told')
+})
+
+await scenario('Recording copy to Drive keeps failing: admin told once when it gives up, and once when a copy is stuck', async () => {
+  const id = await mk({ ...confirmed(Date.now() - 5 * 60 * M), status: 'completed', finished_at: iso(Date.now() - 4 * 60 * M) })
+  await q(`insert into recording_transfers(session_id,meeting_uuid,zoom_file_id,size,status,attempts,error) values ($1,'u1',$2,100,'failed',30,'drive_put 500')`, [id, 'f-' + id])
+  await q(`insert into recording_transfers(session_id,meeting_uuid,zoom_file_id,size,status,attempts,updated_at,created_at) values ($1,'u2',$2,100,'pending',2,$3,$3)`, [id, 'g-' + id, iso(Date.now() - 45 * M)])
+  const b = sent.filter((m) => m.to === P.admin).length
+  const r1 = await rec.checkRecordingTransfers(db)
+  check(r1.alerted >= 2 && sent.filter((m) => m.to === P.admin).length >= b + 2, `alerts ${r1.alerted}`)
+  const r2 = await rec.checkRecordingTransfers(db)
+  check(r2.alerted === 0, 'alerted twice')
+})
+
+// ── Book again with the same tutor (scenario 46) ──
+await scenario('"Same tutor again": the tutor who taught the student is first in the admin\'s list when free; a stranger is dropped; a busy one is not first', async () => {
+  const t = Date.now()
+  await mk({ ...confirmed(t - 4 * 86400e3, { tutor_id: NT }), status: 'completed', finished_at: iso(t - 4 * 86400e3) })
+  const at = t + 13 * 86400e3
+  const req = await mk({ status: 'requested', tutor_id: null, starts_at: iso(at) })
+  await q('update sessions set preferred_tutor_id=$2 where id=$1', [req, NT])
+  check((await one(req)).preferred_tutor_id === NT, 'preferred tutor not kept')
+  const b = await intake.prepareSessionRequest(db, req)
+  check(b?.picks?.[0]?.tutor_id === NT, `same tutor not first: ${JSON.stringify(b?.picks)}`)
+  const stranger = await mk({ status: 'requested', tutor_id: null, starts_at: iso(at + 86400e3) })
+  await q('update sessions set preferred_tutor_id=$2 where id=$1', [stranger, T3])
+  check(!(await one(stranger)).preferred_tutor_id, 'a tutor who never taught the student was kept')
+  await mk(confirmed(at + 2 * 86400e3, { tutor_id: NT }))
+  const busy = await mk({ status: 'requested', tutor_id: null, starts_at: iso(at + 2 * 86400e3 + 15 * M) })
+  await q('update sessions set preferred_tutor_id=$2 where id=$1', [busy, NT])
+  const b2 = await intake.prepareSessionRequest(db, busy)
+  check(b2?.picks?.[0]?.tutor_id !== NT, 'busy tutor put first')
+})
+
 // ── Credit from a cancelled class pays for the next one (scenario 4) ──
 await scenario('A student with credit: the admin gets a 5th "use credit" choice, one tap uses 1 credit and marks the class free; with no credit left it refuses', async () => {
   const pay = await import('../../functions/_shared/session-payment.ts')

@@ -277,8 +277,11 @@ export async function handlePress(db: SupabaseClient, m: any, deps: { reply: (to
     case 'student_menu:ask':
       await db.from('wa_questions').insert({ id: crypto.randomUUID().replace(/-/g, '').slice(0, 12), kind: 'ask_tutor', session_id: q.session_id, party: 'student', to_number: from, expires_at: new Date(Date.now() + 60 * MIN).toISOString() })
       await say('اكتب سؤالك للمدرّس هنا، وهوصله له.'); break
-    case 'student_menu:book':
-      await say('احجز حصتك الجاية من هنا: https://axiomacademyeg.com/dashboard/book'); break
+    case 'student_menu:book': {
+      const { data: last } = q.session_id ? await db.from('sessions').select('subject_id, tutor_id').eq('id', q.session_id).maybeSingle() : { data: null }
+      const again = last?.tutor_id ? `?${last.subject_id ? `subject=${last.subject_id}&` : ''}again=${q.session_id}` : ''
+      await say(again ? `احجز حصتك الجاية مع نفس المدرّس من هنا: https://axiomacademyeg.com/dashboard/book${again}` : 'احجز حصتك الجاية من هنا: https://axiomacademyeg.com/dashboard/book'); break
+    }
     case 'tutor_end:notes':
       if (q.session_id) await openNotesWindow(db, q.session_id)
       await say('ابعت الملاحظات هنا خلال ساعة — نص أو صور أو ملفات — وبعد المراجعة هتوصل للطالب.'); break

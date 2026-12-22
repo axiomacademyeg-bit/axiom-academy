@@ -237,6 +237,7 @@ export type Session = Timestamps & {
   payment_overdue_alerted_at?: string | null
   payment_reject_reason?: string | null
   payment_received_amount?: number | null
+  preferred_tutor_id?: string | null
   payment_proof_drive_id?: string | null
   student_count?: number
   is_group?: boolean

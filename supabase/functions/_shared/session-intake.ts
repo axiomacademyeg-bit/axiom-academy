@@ -32,7 +32,7 @@ async function download(db: SupabaseClient, token: () => Promise<string>, f: Fil
 }
 
 export async function prepareSessionRequest(db: SupabaseClient, sessionId: string): Promise<Brief | null> {
-  const { data: s } = await db.from('sessions').select('id, subject_id, request_note, starts_at, duration').eq('id', sessionId).single()
+  const { data: s } = await db.from('sessions').select('id, subject_id, request_note, starts_at, duration, preferred_tutor_id').eq('id', sessionId).single()
   if (!s) return null
   const { data: subject } = s.subject_id ? await db.from('subjects').select('title, course_code').eq('id', s.subject_id).single() : { data: null }
   const files = await bookingFiles(db, sessionId)
@@ -63,6 +63,11 @@ Be plain and faithful: never invent topics. If the note and files say nothing sp
   const busy = new Set((clashes ?? []).filter((x) => Date.parse(x.starts_at) + x.duration * 60000 > Date.parse(s.starts_at)).map((x) => x.tutor_id))
   const picks = (await suggestTutors(db, { id: s.id, title: subject?.title ?? 'Tutoring session', details: s.request_note, ai_summary: read ? `${read.summary ?? ''} Topics: ${(read.topics ?? []).join(', ')}` : null, subject_id: s.subject_id, due_at: s.starts_at }).catch(() => []))
     .filter((p) => !busy.has(p.tutor_id))
+  // Scenario 46: the student asked for the same tutor again → first in the list when free (never a test tutor).
+  if (s.preferred_tutor_id && !busy.has(s.preferred_tutor_id)) {
+    const { data: tp } = await db.from('tutor_profile').select('is_test').eq('tutor_id', s.preferred_tutor_id).maybeSingle()
+    if (!tp?.is_test) picks.splice(0, picks.length, { tutor_id: s.preferred_tutor_id, reason: 'The student asked for this tutor again' } as typeof picks[number], ...picks.filter((p) => p.tutor_id !== s.preferred_tutor_id))
+  }
   const { data: tutors } = picks.length ? await db.from('profiles').select('id, full_name').in('id', picks.map((p) => p.tutor_id)) : { data: [] }
   const brief: Brief = {
     summary: read?.summary ?? '', topics: read?.topics ?? [], level: read?.level ?? null, looks_like_assignment: Boolean(read?.looks_like_assignment),
@@ -115,6 +120,7 @@ async function alertOne(db: SupabaseClient, s: any, fmt: (iso: string) => string
       ['الملفات', b ? materialsLine(b) : null],
       ['تنبيه', b?.looks_like_assignment ? 'شكله واجب مش حصة' : null],
       ['المدرّسين المقترحين', b?.picks.length ? b.picks.map((p, i) => `${i + 1}. ${p.name}`).join('  ') : 'مفيش مدرّس متاح أو مناسب'],
+      ['طلب الطالب', b?.picks[0]?.reason === 'The student asked for this tutor again' ? `نفس المدرّس اللي درّسه قبل كده (${b.picks[0].name})` : null],
     ]
     // Scenario 2: a class under 3 hours away is flagged urgent so the admin picks a tutor first.
     const left = Math.round((new Date(s.starts_at).getTime() - Date.now()) / 60000)

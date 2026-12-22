@@ -122,3 +122,21 @@ begin
  if (select alerted_at from session_ratings where session_id = done) is not null then raise exception 'a changed rating did not re-alert'; end if;
 end $$;
 rollback;
+
+-- Scenario 46: "same tutor again" keeps a tutor who taught the student; any other tutor is quietly dropped
+begin;
+do $$
+declare s uuid := gen_random_uuid(); t1 uuid := gen_random_uuid(); t2 uuid := gen_random_uuid(); past uuid := gen_random_uuid(); a uuid := gen_random_uuid(); b uuid := gen_random_uuid();
+begin
+ perform set_config('request.jwt.claims', '{}', true); perform set_config('request.jwt.claim.sub', '', true);
+ insert into auth.users (id) values (s), (t1), (t2);
+ insert into public.profiles (id, role, full_name) values (s, 'student', 'Again'), (t1, 'tutor', 'Taught'), (t2, 'tutor', 'Stranger') on conflict (id) do update set role = excluded.role;
+ set local session_replication_role = replica;
+ insert into sessions(id,student_id,tutor_id,starts_at,duration,status,finished_at) values (past,s,t1,now()-interval '3 days',60,'completed',now()-interval '3 days');
+ set local session_replication_role = origin;
+ insert into sessions(id,student_id,starts_at,duration,status,preferred_tutor_id) values (a,s,now()+interval '4 days',60,'requested',t1);
+ insert into sessions(id,student_id,starts_at,duration,status,preferred_tutor_id) values (b,s,now()+interval '5 days',60,'requested',t2);
+ if (select preferred_tutor_id from sessions where id=a) is distinct from t1 then raise exception 'tutor who taught the student was dropped'; end if;
+ if (select preferred_tutor_id from sessions where id=b) is not null then raise exception 'a tutor who never taught the student was kept'; end if;
+end $$;
+rollback;

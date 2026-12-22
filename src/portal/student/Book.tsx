@@ -48,6 +48,10 @@ export default function Book() {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
   }, [step])
   const [subjectId, setSubjectId] = useState<string>(() => new URLSearchParams(window.location.search).get('subject') ?? '')
+  // Scenario 46: "book again with the same tutor" from a past class (?again=<session id>).
+  const againId = useMemo(() => new URLSearchParams(window.location.search).get('again'), [])
+  const againTutor = data.sessions.find((x) => x.id === againId && x.student_id === me?.id && x.tutor_id)?.tutor_id ?? null
+  const [sameTutor, setSameTutor] = useState(true)
   const [newTitle, setNewTitle] = useState(() => new URLSearchParams(window.location.search).get('topic') ?? '')
   const [newCode, setNewCode] = useState('')
   // Any date, any time, any length — in the student's own (device) timezone.
@@ -144,6 +148,7 @@ export default function Book() {
       student_id: me.id, subject_id: subjectId, starts_at: slot.start.toISOString(), duration: slot.minutes,
       status: 'requested', request_note: note.trim() || null, student_timezone: deviceTimeZone(),
       ...(group ? { is_group: true, group_size: groupSize } : {}),
+      ...(againTutor && sameTutor ? { preferred_tutor_id: againTutor } : {}),
     }).select().single()
 
     // Scenario 3: the same request is already open, so this one joins it (files and note) instead of a second request.
@@ -426,6 +431,7 @@ export default function Book() {
               <dt>{s.files}</dt><dd>{files.length + reuse.length ? [...files.map((f) => f.name), ...data.files.filter((f) => reuse.includes(f.id)).map((f) => f.original_name)].join(', ') : '—'}</dd>
               <dt>{s.reviewWho}</dt><dd dir="auto">{!group ? s.reviewSolo : pickedFriends.length ? s.reviewFriends.replace('{names}', (friendList ?? []).filter((f) => pickedFriends.includes(f.student_id)).map((f) => f.first_name).join(', ')) : s.reviewNoFriends}</dd>
               <dt>{s.note}</dt><dd dir="auto" style={{ whiteSpace: 'pre-line' }}>{note.trim() || '—'}</dd>
+              {againTutor && <><dt>{s.tutorPref}</dt><dd><label style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={sameTutor} onChange={(e) => setSameTutor(e.target.checked)} /> {s.sameTutor}</label></dd></>}
             </dl>
             {(askName || askPhone) && (
               <div className="new-subject" style={{ display: 'grid', gap: 10, marginTop: 18 }}>
