@@ -687,6 +687,24 @@ await scenario('Meta pauses a template: admin told once, messages skip it and re
   }
 })
 
+// ── Drive filling up (scenario 57) ──
+await scenario('Drive at 82% warns the admin once, 96% warns again, dropping to 60% resets so a later 85% warns again', async () => {
+  await q(`update assistant_state set value='0' where key='drive_quota_alert'`)
+  const G = 1024 ** 3
+  const at = (pct: number) => async () => ({ usage: pct / 100 * 100 * G, limit: 100 * G })
+  const t0 = Date.now()
+  await follow.driveQuotaCheck(db, Date.now(), at(50))
+  check(await logged('Google Drive', t0) === 0, 'warned at 50%')
+  await follow.driveQuotaCheck(db, Date.now(), at(82))
+  await follow.driveQuotaCheck(db, Date.now(), at(83))
+  check(await logged('عدّى 80%', t0) === 1, '80% not warned exactly once')
+  await follow.driveQuotaCheck(db, Date.now(), at(96))
+  check(await logged('قرب يتملي', t0) === 1, '95% not warned')
+  await follow.driveQuotaCheck(db, Date.now(), at(60))
+  await follow.driveQuotaCheck(db, Date.now(), at(85))
+  check(await logged('عدّى 80%', t0) === 2, 'did not warn again after space was freed')
+})
+
 const bad = results.filter((r) => !r.ok)
 console.log(`\n${results.length - bad.length}/${results.length} scenarios passed`)
 await pool.end()

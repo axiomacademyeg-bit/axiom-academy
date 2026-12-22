@@ -178,3 +178,33 @@ export async function ratingAlerts(db: SupabaseClient) {
     await notifyAdmin(db, await sessionCard(db, r.session_id, { icon: '⭐', title: `تقييم ضعيف للحصة (${r.stars} من 5)`, extra: [['اللي قيّم', `${st?.full_name ?? 'طالب'}${st?.phone ? ` (+${String(st.phone).replace(/\D/g, '')})` : ''}`], ['التعليق', r.comment ? `"${String(r.comment).slice(0, 300)}"` : 'من غير تعليق'], ['من', r.source === 'whatsapp' ? 'واتساب' : 'المنصة']], ask: 'كلّم الطالب وشوف إيه اللي حصل مع المدرّس' })).catch(() => {})
   }
 }
+
+/** Scenario 57: the shared Google Drive (recordings, notes, receipts) filling up. Checked every 6 hours; the admin
+ *  hears at 80% and again at 95%, once per level, and the level resets when usage drops below 75%. */
+export async function driveQuotaCheck(db: SupabaseClient, now: number, read?: () => Promise<{ usage: number; limit: number } | null>) {
+  const slot = new Date(now).toISOString().slice(0, 13).replace(/T(\d\d)$/, (_, h) => `T${String(Math.floor(Number(h) / 6) * 6).padStart(2, '0')}`)
+  const { data: st } = await db.from('assistant_state').select('value').eq('key', 'drive_quota_checked').maybeSingle()
+  if (!read && st?.value === slot) return null
+  await db.from('assistant_state').upsert({ key: 'drive_quota_checked', value: slot, updated_at: new Date(now).toISOString() })
+  const q = await (read ?? (async () => {
+    const { driveToken } = await import('./relay.ts')
+    const r = await fetch('https://www.googleapis.com/drive/v3/about?fields=storageQuota', { headers: { Authorization: `Bearer ${await driveToken()}` } })
+    const d = await r.json().catch(() => null)
+    const usage = Number(d?.storageQuota?.usage), limit = Number(d?.storageQuota?.limit)
+    if (!r.ok) throw new Error(`drive_about ${r.status}: ${String(d?.error?.message ?? '').slice(0, 120)}`)
+    return Number.isFinite(usage) && limit > 0 ? { usage, limit } : null   // no limit = unlimited plan
+  }))()
+  if (!q) return null
+  const pct = Math.round((q.usage / q.limit) * 1000) / 10
+  const level = pct >= 95 ? 2 : pct >= 80 ? 1 : 0
+  const { data: prev } = await db.from('assistant_state').select('value').eq('key', 'drive_quota_alert').maybeSingle()
+  const before = Number(prev?.value ?? 0)
+  await db.from('assistant_state').upsert({ key: 'drive_quota', value: JSON.stringify({ pct, usage: q.usage, limit: q.limit, at: new Date(now).toISOString() }), updated_at: new Date(now).toISOString() })
+  if (level > before) {
+    const gb = (b: number) => `${(b / 1024 ** 3).toFixed(1)} GB`
+    await notifyAdmin(db, adminCard({ icon: level === 2 ? '🚨' : '⚠️', title: level === 2 ? 'Google Drive قرب يتملي' : 'Google Drive عدّى 80%', rows: [['المستخدم', `${gb(q.usage)} من ${gb(q.limit)} (${pct}%)`], ['الفاضي', gb(Math.max(q.limit - q.usage, 0))],
+      ['لو اتملى', 'التسجيلات والملاحظات والإيصالات الجديدة مش هتترفع']], ask: 'امسح تسجيلات قديمة أو كبّر مساحة الحساب' })).catch(() => {})
+  }
+  if (level !== before && (level > before || pct < 75)) await db.from('assistant_state').upsert({ key: 'drive_quota_alert', value: String(level), updated_at: new Date(now).toISOString() })
+  return { pct, level }
+}

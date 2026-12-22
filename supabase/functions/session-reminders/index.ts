@@ -119,6 +119,7 @@ Deno.serve(async (req) => {
   await assignmentFollowUps(db, now)
   await ensureSessionTemplates(db).catch(() => {})
   try { await (await import('../_shared/session-templates.ts')).templateHealth(db) } catch (e) { await opsError('reminders: template health', e) }
+  try { await (await import('../_shared/session-followups.ts')).driveQuotaCheck(db, Date.now()) } catch (e) { await opsError('reminders: drive quota', e) }
   await newActivity(db)
   await morningSummary(db)
   // Connects the Axiom line as soon as we have access; the last error is kept for troubleshooting.
