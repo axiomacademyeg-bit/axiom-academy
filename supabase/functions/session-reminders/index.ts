@@ -85,6 +85,8 @@ Deno.serve(async (req) => {
   // After-session notes: asked once by finishSession (tutor done / Zoom end / auto-complete), then reminded here.
   try { await (await import('../_shared/session-followups.ts')).notesReminders(db, now) } catch (e) { await opsError('reminders: notes reminders', e) }
   try { await (await import('../_shared/session-followups.ts')).unpaidBeforeStart(db, now) } catch (e) { await opsError('reminders: unpaid before start', e) }
+  try { await (await import('../_shared/session-followups.ts')).coordinationNudges(db, now) } catch (e) { await opsError('reminders: time nudges', e) }
+  try { await (await import('../_shared/session-followups.ts')).approvalNudges(db, now) } catch (e) { await opsError('reminders: approval nudges', e) }
 
   // Recordings: remind 12 hours before Zoom deletes them (48 h after ready), then clear dead links.
   const h = (n: number) => new Date(now - n * 3600e3).toISOString()

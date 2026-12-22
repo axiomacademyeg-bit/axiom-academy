@@ -530,6 +530,50 @@ await scenario('The same receipt image sent for a second class: rejected at once
   check(again.includes('وصلنا قبل كده') && (await one(first)).payment_state === 'proof_submitted', `same-class resend: ${again}`)
 })
 
+// ── Stalled time agreement / approval (scenarios 10, 11, 13) ──
+await scenario('A proposed time nobody answers: the student is reminded at 1 h and 6 h, never twice, and a new proposal starts over', async () => {
+  const id = await mk({ status: 'requested', starts_at: iso(now + 3 * 86400e3), lifecycle_state: 'SLOT_NEGOTIATING' })
+  await q(`insert into session_coordination(session_id,tutor_id,student_id,proposed_at,expected_party,revision,state,updated_at) values ($1,$2,$3,$4,'student',3,'open',$5)`, [id, TU, ST, iso(now + 3 * 86400e3), iso(now - 30 * M)])
+  const k = async () => Number((await q(`select nudges from session_coordination where session_id=$1 and nudged_revision=revision`, [id]))[0]?.nudges ?? 0)
+  const asked = (to: string) => sent.filter((m) => m.to === to && m.text.includes('لسه مستنيين ردك')).length
+  await follow.coordinationNudges(db, now)
+  check(await k() === 0, 'reminded before an hour')
+  const s0 = asked(P.student)
+  await follow.coordinationNudges(db, now + 31 * M)
+  check(await k() === 1 && asked(P.student) > s0, 'no reminder at 1 h')
+  await follow.coordinationNudges(db, now + 40 * M)
+  check(await k() === 1, 'reminded twice at 1 h')
+  await follow.coordinationNudges(db, now + 6 * 60 * M)
+  check(await k() === 2, 'no reminder at 6 h')
+  await follow.coordinationNudges(db, now + 11 * 60 * M)
+  check(await k() === 2, 'a third reminder')
+  // the tutor answers with a new time: now the tutor is waited for, from zero
+  await q(`update session_coordination set revision=4, expected_party='tutor', updated_at=$2 where session_id=$1`, [id, iso(now)])
+  const t0 = asked(P.tutor)
+  await follow.coordinationNudges(db, now + 61 * M)
+  check(await k() === 1 && asked(P.tutor) > t0, 'tutor not reminded after the new proposal')
+  // an offer still waiting for a tutor is the offer engine's job, not a reminder
+  const off = await mk({ status: 'requested', starts_at: iso(now + 3 * 86400e3), lifecycle_state: 'TUTOR_OFFERED' })
+  await q(`insert into session_coordination(session_id,tutor_id,student_id,proposed_at,expected_party,revision,state,updated_at) values ($1,$2,$3,$4,'tutor',1,'open',$5)`, [off, TU, ST, iso(now + 3 * 86400e3), iso(now - 2 * 60 * M)])
+  await follow.coordinationNudges(db, now)
+  check(!(await q(`select 1 from session_coordination where session_id=$1 and nudges>0`, [off])).length, 'reminded an unaccepted offer')
+})
+
+await scenario('An agreed class waits for the admin: reminders at 30 min and 2 h, then quiet', async () => {
+  const id = await mk({ status: 'requested', starts_at: iso(now + 2 * 86400e3), lifecycle_state: 'PENDING_ADMIN_APPROVAL', admin_approval_status: 'PENDING' })
+  await q(`insert into session_coordination(session_id,tutor_id,student_id,proposed_at,expected_party,revision,state,agreed_at) values ($1,$2,$3,$4,'tutor',2,'agreed',$5)`, [id, TU, ST, iso(now + 2 * 86400e3), iso(now - 10 * M)])
+  const t0 = Date.now()
+  await follow.approvalNudges(db, now)
+  check(await logged('مستنية موافقتك', t0) === 0, 'too early')
+  await follow.approvalNudges(db, now + 21 * M)
+  check(await logged('مستنية موافقتك', t0) === 1, 'no reminder at 30 min')
+  await follow.approvalNudges(db, now + 25 * M)
+  await follow.approvalNudges(db, now + 111 * M)
+  check(await logged('مستنية موافقتك', t0) === 2, 'no second reminder at 2 h')
+  await follow.approvalNudges(db, now + 600 * M)
+  check(await logged('مستنية موافقتك', t0) === 2, 'more than two reminders')
+})
+
 const bad = results.filter((r) => !r.ok)
 console.log(`\n${results.length - bad.length}/${results.length} scenarios passed`)
 await pool.end()

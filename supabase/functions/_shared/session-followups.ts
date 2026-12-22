@@ -45,3 +45,56 @@ export async function unpaidBeforeStart(db: SupabaseClient, now: number) {
     await notifyAdmin(db, await sessionCard(db, s.id, { icon: '💳', title: 'الحصة بعد أقل من ساعتين والدفع لسه ما خلصش', extra: [['الحالة', state], ['المبلغ', s.payment_amount ? `${s.payment_amount} EGP` : null], ['الحصة', 'ما اتلغتش تلقائي']], ask: 'كلّم الطالب أو أكّد الدفع' })).catch(() => {})
   }
 }
+
+const H = 3600e3
+/** Scenarios 10/11: the person who has to answer a proposed time hears again after 1 h and 6 h without a reply.
+ *  (The tutor-offer stage has its own SLA nudge; 12 h of silence still goes to the admin in coordinationMaintenance.) */
+export const NUDGE_AFTER_H = [1, 6]
+export async function coordinationNudges(db: SupabaseClient, now: number) {
+  const { data } = await db.from('session_coordination').select('session_id, revision, expected_party, proposed_at, updated_at, state, student_id, tutor_id, nudged_revision, nudges')
+    .eq('state', 'open').lt('updated_at', new Date(now - NUDGE_AFTER_H[0] * H).toISOString()).limit(50)
+  for (const c of data ?? []) {
+    const k = c.nudged_revision === c.revision ? Number(c.nudges ?? 0) : 0
+    if (k >= NUDGE_AFTER_H.length || now < Date.parse(c.updated_at) + NUDGE_AFTER_H[k] * H) continue
+    if (!c.proposed_at || Date.parse(c.proposed_at) < now + 30 * 60000) continue   // too close: the admin path takes over
+    const { data: s } = await db.from('sessions').select('id, ref, subject_id, lifecycle_state, status, is_test, student_timezone').eq('id', c.session_id).maybeSingle()
+    if (!s || s.lifecycle_state === 'TUTOR_OFFERED' || !['requested', 'scheduled'].includes(s.status) || s.is_test) continue
+    const { data: claimed } = await db.from('session_coordination').update({ nudged_revision: c.revision, nudges: k + 1 })
+      .eq('session_id', c.session_id).eq('revision', c.revision).eq('state', 'open').select('session_id')
+    if (!claimed?.length) continue
+    const tutor = c.expected_party === 'tutor'
+    const who = tutor ? c.tutor_id : c.student_id
+    const [{ data: p }, { data: sub }] = await Promise.all([
+      db.from('profiles').select('phone, timezone').eq('id', who).maybeSingle(),
+      s.subject_id ? db.from('subjects').select('title').eq('id', s.subject_id).maybeSingle() : Promise.resolve({ data: null }),
+    ])
+    const to = waNumber(p?.phone)
+    if (!to) continue
+    const title = sub?.title ?? 'الحصة'
+    const tz = (tutor ? null : s.student_timezone) || p?.timezone || 'Africa/Cairo'
+    const at = new Intl.DateTimeFormat('ar-EG', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(c.proposed_at))
+    const link = tutor ? `https://axiomacademyeg.com/tutor/sessions/${s.id}` : 'https://axiomacademyeg.com/dashboard/sessions'
+    const msg = `⏰ تذكير: لسه مستنيين ردك على ميعاد حصة ${title}${tutor && s.ref ? ` (S-${s.ref})` : ''} المقترح: ${at}. وافق أو اقترح ميعاد تاني من هنا: ${link}`
+    await sendSessionUpdate(db, to, tutor ? 'tutor' : 'student', msg, [{ name: 'session_live_update', params: [title, msg] }]).catch((e) => console.error('[nudge]', e))
+  }
+}
+
+/** Scenario 13: an agreed class waiting for the admin's approval → reminders 30 min and 2 h after the agreement (approval stays manual). */
+export const APPROVAL_NUDGE_MIN = [30, 120]
+export async function approvalNudges(db: SupabaseClient, now: number) {
+  const { data } = await db.from('sessions').select('id, approval_nudges, starts_at, is_test')
+    .eq('lifecycle_state', 'PENDING_ADMIN_APPROVAL').neq('admin_approval_status', 'APPROVED').in('status', ['requested', 'scheduled'])
+    .lt('approval_nudges', APPROVAL_NUDGE_MIN.length).limit(50)
+  for (const s of data ?? []) {
+    if (s.is_test) continue
+    const { data: c } = await db.from('session_coordination').select('agreed_at').eq('session_id', s.id).maybeSingle()
+    if (!c?.agreed_at) continue
+    const k = Number(s.approval_nudges ?? 0)
+    const waited = Math.round((now - Date.parse(c.agreed_at)) / 60000)
+    if (waited < APPROVAL_NUDGE_MIN[k]) continue
+    const { data: claimed } = await db.from('sessions').update({ approval_nudges: k + 1 }).eq('id', s.id).eq('approval_nudges', k).select('id')
+    if (!claimed?.length) continue
+    const left = Math.round((Date.parse(s.starts_at) - now) / 60000)
+    await notifyAdmin(db, await sessionCard(db, s.id, { icon: '⏳', title: 'حصة متفق عليها مستنية موافقتك', extra: [['مستنية بقالها', waited >= 60 ? `${Math.floor(waited / 60)} ساعة ${waited % 60 ? `و${waited % 60} دقيقة` : ''}` : `${waited} دقيقة`], ['فاضل على الحصة', left >= 60 ? `${Math.floor(left / 60)} ساعة` : `${left} دقيقة`]], ask: 'افتح الحصة واختار طريقة الدفع ووافق' })).catch(() => {})
+  }
+}
