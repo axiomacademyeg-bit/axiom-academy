@@ -39,8 +39,10 @@ export async function coordinationMaintenance(db: SupabaseClient) {
   const { data: abandoned } = await db.from('session_coordination_jobs').update({ status: 'failed', error: 'interrupted_delivery_review_required' }).eq('status', 'processing').lt('claimed_at', new Date(Date.now() - 10 * 60000).toISOString()).select('session_id')
   for (const job of abandoned ?? []) await notifyAdmin(db, `⚠️ تنسيق الحصة توقف أثناء الإرسال. راجع آخر رسائل الطرفين قبل إعادة الإرسال: ${job.session_id}`)
   await db.from('session_coordination_jobs').update({ status: 'pending' }).eq('kind', 'offer').in('delivery_state', ['waiting_template','failed']).lte('retry_after', new Date().toISOString())
-  const { data: jobs } = await db.from('session_coordination_jobs').select('*').eq('status', 'pending').order('created_at').limit(20)
-  for (const job of jobs ?? []) {
+  const { data: queued } = await db.from('session_coordination_jobs').select('*').eq('status', 'pending').order('created_at').limit(50)
+  // A job waiting to retry (Zoom was down) stays queued until its time.
+  const jobs = (queued ?? []).filter((j: { retry_after?: string | null }) => !j.retry_after || Date.parse(j.retry_after) <= Date.now()).slice(0, 20)
+  for (const job of jobs) {
     if (await whatsAppRepliesPaused(db)) return
     const { data: claimed } = await db.from('session_coordination_jobs').update({ status: 'processing', claimed_at: new Date().toISOString() }).eq('id', job.id).eq('status', 'pending').select('id')
     if (!claimed?.length) continue
@@ -89,7 +91,7 @@ export async function coordinationMaintenance(db: SupabaseClient) {
         await notifyAdmin(db, await sessionCard(db, c.session_id, { icon: '⚠️', title: 'الميعاد محتاج قرارك', extra: [['المشكلة', why[c.review_reason ?? ''] ?? `ميعاد ${at} قرب أو واقف من غير رد`]], ask: 'حدد الميعاد من الحصة' }))
       } else if (job.kind === 'finish') {
         const result = await confirmSession(db, c.session_id, { coordinationFinal: true, coordinationRevision: c.revision })
-        if (!result.ok || result.zoom_error) throw new Error('تعذر تحديث Zoom؛ يلزم مراجعة الموعد')
+        if (!result.ok || result.zoom_error) throw new Error(result.zoom_error || result.error === 'zoom_sync_failed' ? `zoom_sync_failed: ${result.zoom_error ?? ''}` : 'تعذر تحديث Zoom؛ يلزم مراجعة الموعد')
         const { data: finalized, error: finalError } = await db.from('sessions').update({ schedule_state: 'confirmed', lifecycle_state: 'CONFIRMED' }).eq('id', c.session_id)
           .eq('schedule_state', 'applying').eq('admin_approval_status', 'APPROVED').eq('admin_approval_revision', c.revision).select('id')
         if (finalError || !finalized?.length) throw new Error('stale_admin_approval')
@@ -172,6 +174,17 @@ export async function coordinationMaintenance(db: SupabaseClient) {
       if (job.kind === 'finish' && !(session as { is_test?: boolean }).is_test) await notifyAdmin(db, await sessionCard(db, c.session_id, { icon: '✅', title: 'تم الاتفاق على موعد الحصة' }))
       await db.from('session_coordination_jobs').update({ status: 'sent' }).eq('id', job.id)
     } catch (e) {
+      // Zoom down while confirming: try again every minute while there is time; the admin hears after 15 tries and takes over under 30 minutes.
+      if (job.kind === 'finish' && String(e).includes('zoom_sync_failed')) {
+        const { data: ss } = await db.from('sessions').select('starts_at').eq('id', job.session_id).maybeSingle()
+        const left = ss?.starts_at ? Date.parse(ss.starts_at) - Date.now() : 0
+        const attempts = Number(job.attempts ?? 0) + 1
+        if (left > 30 * 60000) {
+          await db.from('session_coordination_jobs').update({ status: 'pending', attempts, retry_after: new Date(Date.now() + 60000).toISOString(), error: String(e).slice(0, 500) }).eq('id', job.id)
+          if (attempts === 15) await notifyAdmin(db, await sessionCard(db, job.session_id, { icon: '⏳', title: 'Zoom مش راضي يعمل الاجتماع', extra: [['المحاولات', `${attempts} (لسه بنحاول كل دقيقة)`], ['الخطأ', String(e).slice(0, 160)]], ask: 'لو Zoom سليم عندك، راجع صلاحيات تطبيق Zoom. لو فضل كده هتتبلغ تاني قبل الحصة بـ30 دقيقة' })).catch(() => {})
+          continue
+        }
+      }
       if (job.kind === 'finish') {
         const { data: held } = await db.from('session_coordination').update({ state: 'needs_admin', revision: job.revision + 1, updated_at: new Date().toISOString() }).eq('session_id', job.session_id).eq('revision', job.revision).eq('state', 'applying').select('session_id')
         if (held?.length) await db.from('sessions').update({ schedule_state: 'needs_admin' }).eq('id', job.session_id).eq('schedule_state', 'applying')

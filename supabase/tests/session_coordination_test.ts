@@ -72,14 +72,15 @@ for (const scenario of ['quoted acceptance', 'unquoted acceptance', 'stale accep
  })
 }
 
-for (const scenario of ['finish', 'zoom failure', 'offer email fallback', 'recovery clarification'] as const) {
+for (const scenario of ['finish', 'zoom failure', 'zoom failure close', 'offer email fallback', 'recovery clarification'] as const) {
  Deno.test(`Scheduling worker: ${scenario}`, async () => {
   const previousFetch=globalThis.fetch
   const keys=['ZOOM_ACCOUNT_ID','ZOOM_CLIENT_ID','ZOOM_CLIENT_SECRET','RESEND_API_KEY','WHATSAPP_PHONE_ID']
   const previous=keys.map(k=>Deno.env.get(k));keys.forEach(k=>Deno.env.set(k,k==='WHATSAPP_PHONE_ID'?'neutral-tutoring':'test-only'))
-  const session: any={id:'session',student_id:'student',tutor_id:'tutor',subject_id:'subject',admin_approval_status:'APPROVED',admin_approved_by:'admin',admin_approved_at:new Date().toISOString(),admin_approval_revision:2,status:'scheduled',schedule_state:'applying',starts_at:new Date(Date.now()+86400000).toISOString(),duration:60,payment_state:'free',free_reason:'Test fixture',zoom_meeting_id:'123',zoom_link:'https://zoom.us/j/test',student_timezone:'Asia/Qatar'}
+  const session: any={id:'session',student_id:'student',tutor_id:'tutor',subject_id:'subject',admin_approval_status:'APPROVED',admin_approved_by:'admin',admin_approved_at:new Date().toISOString(),admin_approval_revision:2,status:'scheduled',schedule_state:'applying',starts_at:new Date(Date.now()+(scenario==='zoom failure close'?20*60000:86400000)).toISOString(),duration:60,payment_state:'free',free_reason:'Test fixture',zoom_meeting_id:'123',zoom_link:'https://zoom.us/j/test',student_timezone:'Asia/Qatar'}
   const thread: any={session_id:'session',student_id:'student',tutor_id:'tutor',proposed_at:session.starts_at,revision:2,expected_party:'student',state:['offer email fallback','recovery clarification'].includes(scenario)?'open':'applying'}
   const job: any={id:'job',session_id:'session',revision:2,status:'pending',kind:scenario==='offer email fallback'?'offer':scenario==='recovery clarification'?'clarify':'finish'}
+  const isZoomFail = scenario==='zoom failure'||scenario==='zoom failure close'
   const people=[{id:'student',role:'student',full_name:'Sara Example',email:'student@example.invalid',phone:'97412345678',timezone:'Asia/Qatar'},{id:'tutor',role:'tutor',full_name:'Tutor',email:null,phone:'201234567890',timezone:'Africa/Cairo'}]
   const emails: any[]=[], messages: any[]=[]
   const db={rpc: (name:string) => Promise.resolve({ data: name==='claim_session_confirmation' ? true : {}, error: null }),from(table:string){
@@ -97,7 +98,7 @@ for (const scenario of ['finish', 'zoom failure', 'offer email fallback', 'recov
   globalThis.fetch=async(input,init)=>{
    const url=String(input)
    if(url.startsWith('https://zoom.us/oauth/token'))return Response.json({access_token:'zoom-test'})
-   if(url.startsWith('https://api.zoom.us/'))return new Response(null,{status:scenario==='zoom failure'?503:204})
+   if(url.startsWith('https://api.zoom.us/'))return new Response(null,{status:isZoomFail?503:204})
    if(url==='https://api.resend.com/emails'){emails.push(JSON.parse(String(init?.body)));return Response.json({id:'email-test'})}
    if(url.includes('graph.facebook.com')){const p=JSON.parse(String(init?.body));messages.push(p);return scenario==='offer email fallback'?Response.json({error:{message:'Outside customer service window'}},{status:400}):Response.json({messages:[{id:'wamid-test'}]})}
    if(url.includes('/rest/v1/whatsapp_outbox'))return Response.json({})
@@ -111,6 +112,10 @@ for (const scenario of ['finish', 'zoom failure', 'offer email fallback', 'recov
     assert(messages.every(x=>!JSON.stringify(x).match(/axiom|academy/i)))
     assert(emails[0].to[0]==='student@example.invalid')
    }else if(scenario==='zoom failure'){
+    // a day away: kept for a retry in a minute, nothing changed, nobody told yet
+    assert(session.schedule_state==='applying'&&thread.state==='applying'&&job.status==='pending'&&job.attempts===1&&Date.parse(job.retry_after)>Date.now())
+    assert(messages.length===0&&emails.length===0)
+   }else if(scenario==='zoom failure close'){
     assert(session.schedule_state==='needs_admin'&&thread.state==='needs_admin'&&thread.revision===3&&job.status==='failed')
     assert(messages.length===0&&emails.length===0)
    }else if(scenario==='recovery clarification'){
