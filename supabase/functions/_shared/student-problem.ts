@@ -25,7 +25,9 @@ export async function reportStudentProblem(db: SupabaseClient, sessionId: string
   if (!L || L.s.finished_at || L.s.status === 'cancelled') return { ok: false, first: false }
   // One open incident per booking: if another kind is already open (e.g. a Zoom disruption) it keeps running; the report is still logged and sent.
   const { data: ins } = await db.from('session_incidents').insert({ session_id: sessionId, kind: 'student_report', step: 'reported', who: 'student' }).select('id').single()
-  const first = Boolean(ins)
+  // first = no report was open yet. If another incident kind blocked the insert, this is still the first report: alert anyway.
+  const { data: already } = ins ? { data: null } : await db.from('session_incidents').select('id').eq('session_id', sessionId).eq('kind', 'student_report').eq('status', 'open').limit(1)
+  const first = Boolean(ins) || !already?.length
   const start = L.s.starts_at ? Date.parse(L.s.starts_at) : null
   const mins = start ? Math.round((start - Date.now()) / MIN) : null
   const timing = mins === null ? null : mins > 0 ? `الحصة تبدأ بعد ${mins} دقيقة` : `الحصة بدأت من ${-mins} دقيقة`
