@@ -451,7 +451,8 @@ const coord = await import('../../functions/_shared/session-coordination.ts')
 const sessionsMod = await import('../../functions/_shared/sessions.ts')
 await scenario('Offer expires with no answer: auto-offered to the next matching tutors (2 rounds, nobody twice), then the admin picks', async () => {
   await teach(true, true)
-  const id = await mk({ status: 'requested', tutor_id: null, starts_at: iso(now + 2 * 86400e3) })
+  // 6 h out: under 12 h so Cairo quiet hours (23:00-08:00) never pause the expiry, over 3 h so rounds still run.
+  const id = await mk({ status: 'requested', tutor_id: null, starts_at: iso(now + 6 * 3600e3) })
   const a = await sessionsMod.assignSessionTutor(db, id, { tutorIds: [TU] })
   check(a.ok, `first offer ${JSON.stringify(a)}`)
   const expire = async () => { await q(`update sessions set offer_expires_at=$2 where id=$1`, [id, iso(Date.now() - M)]); await coord.checkTutorOfferSla(db) }

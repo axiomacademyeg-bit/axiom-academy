@@ -20,7 +20,7 @@ function tutorDb(fail = false) {
 
 Deno.test('public line recognises tutor phone formatting and linked usernames', async () => {
   const { db } = tutorDb()
-  assert(await isTutorContact(db, '00201100359496'), 'international prefix normalised')
+  assert(await isTutorContact(db, '00201000000000'), 'international prefix normalised')
   assert(await isTutorContact(db, '', 'tutor-user'), 'linked username recognised')
   assert(!await isTutorContact(db, '97412345678'), 'different number allowed')
 })
@@ -28,7 +28,7 @@ Deno.test('public line recognises tutor phone formatting and linked usernames', 
 Deno.test('public line blocks tutor messages from both AI and admin assistant', async () => {
   const { db } = tutorDb()
   for (const author of ['ai', 'assistant'] as const) {
-    const result = await academyText(db, '201100359496', 'must never be sent', author)
+    const result = await academyText(db, '201000000000', 'must never be sent', author)
     assert(!result.id && result.error?.includes('Tutoring number'), 'send blocked before network access')
   }
 })

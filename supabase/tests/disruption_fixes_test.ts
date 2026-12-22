@@ -129,7 +129,7 @@ Deno.test('Fix 4: one email with every recording part, in order', async () => {
     await deliverRecordings(db, 's')
     eq(mails.length, 1)
     const html = JSON.parse(mails[0]).html as string
-    assert(html.indexOf('rec/ONE') < html.indexOf('rec/TWO') && html.includes('Part 1') && html.includes('Part 2'), 'parts in order')
+    assert(html.indexOf('rec/ONE') < html.indexOf('rec/TWO') && html.includes('PART 1') && html.includes('PART 2'), 'parts in order')
   } finally { globalThis.fetch = orig }
 })
 

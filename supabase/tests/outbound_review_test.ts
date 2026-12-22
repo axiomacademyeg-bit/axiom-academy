@@ -28,9 +28,9 @@ Deno.test("the admin's own words and the decline reply reach a student, but exac
   assertEquals(await decide('💬 Your tutor · X\n\nhi', student, hold), 'Price negotiation with student')
 })
 
-Deno.test('a tutor never sees a student phone, the academy or a student price', () => {
+Deno.test('a tutor never sees a student phone or a student price (Axiom tutors know the academy)', () => {
   assertEquals(ruleCheck('Call 201000000001', tutor), "contains a student's phone number")
-  assertEquals(ruleCheck('Welcome to Axiom Academy', tutor), 'names the academy to a tutor')
+  assertEquals(ruleCheck('Welcome to Axiom Academy', tutor), null)
   assertEquals(ruleCheck('The student pays 200 AED', tutor), 'shows a non-EGP amount (student price) to a tutor')
   assertEquals(ruleCheck('الطالب دفع ٢٠٠ درهم', tutor), 'shows a non-EGP amount (student price) to a tutor')
 })
@@ -47,8 +47,8 @@ Deno.test("a student never sees the tutor's cost or phone, but sees their own pr
   assertEquals(ruleCheck('The price is 500 AED: https://pay.ziina.com/x', student), null)
 })
 
-Deno.test('the academy stays hidden from unverified numbers on the Tutoring line only', () => {
-  assertEquals(ruleCheck('Axiom Academy here', stranger), 'names the academy to an unverified number')
+Deno.test('Axiom names itself to anyone (the hide-the-academy rule was dropped)', () => {
+  assertEquals(ruleCheck('Axiom Academy here', stranger), null)
   assertEquals(ruleCheck('Axiom Academy here', student), null)
   assertEquals(ruleCheck('Axiom Academy here', { ...stranger, line: 'academy' }), null)
 })

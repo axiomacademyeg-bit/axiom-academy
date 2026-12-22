@@ -40,6 +40,9 @@ begin
  select count(*) into n from claim_whatsapp_purchase();
  if n<>0 then raise exception 'disabled queue dispatched'; end if;
  update whatsapp_conversion_settings set enabled=true;
+ -- Claims also need a passing Meta health check from the last hour (migration 072).
+ insert into whatsapp_conversion_checks(checked_at,token_digest,token_valid,permissions_valid,phone_valid,dataset_linked)
+ values(now(),'test',true,true,true,true) on conflict (id) do update set checked_at=now(),token_valid=true,permissions_valid=true,phone_valid=true,dataset_linked=true;
  select * into r from claim_whatsapp_purchase();
  if r.id is null or r.attempts<>1 then raise exception 'claim failed'; end if;
  select count(*) into n from claim_whatsapp_purchase();

@@ -120,7 +120,7 @@ Deno.test('CRM confirmation runs once and never sends assistant replies to Whats
   assert(rejected && writes === 1, 'duplicate confirmation never repeats action')
 })
 
-Deno.test('CRM messages use the shared Haiku tool loop and save the returned reply', async () => {
+Deno.test('CRM messages use the shared Claude tool loop and save the returned reply', async () => {
   const previousFetch = globalThis.fetch
   const previousKey = Deno.env.get('ANTHROPIC_API_KEY')
   Deno.env.set('ANTHROPIC_API_KEY', 'test-only')
@@ -136,10 +136,10 @@ Deno.test('CRM messages use the shared Haiku tool loop and save the returned rep
     return chain
   } } as unknown as SupabaseClient
   globalThis.fetch = async (input, init) => {
-    assert(String(input) === 'https://api.anthropic.com/v1/messages', 'only Haiku called, no WhatsApp replies')
+    assert(String(input) === 'https://api.anthropic.com/v1/messages', 'only Claude called, no WhatsApp replies')
     const body = JSON.parse(String(init?.body))
-    assert(body.model === 'claude-haiku-5-5' && body.tools.length > 0, 'same model and CRM tools')
-    assert(body.messages[0].content === 'Show me today’s sessions', 'user request reaches Haiku')
+    assert(body.model === (Deno.env.get('BRAIN_WORK_MODEL') || 'claude-sonnet-5-5') && body.tools.length > 0, 'same model and CRM tools')
+    assert(body.messages[0].content === 'Show me today’s sessions', 'user request reaches Claude')
     return Response.json({ content: [{ type: 'text', text: 'I can check today’s sessions.' }] })
   }
   try {

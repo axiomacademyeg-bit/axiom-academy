@@ -1,3 +1,4 @@
+import { TUTOR_SESSION_RATE_EGP } from '../functions/_shared/outbound-review.ts'
 import { assert, assertEquals } from 'jsr:@std/assert@1'
 import { assignmentSection, type Audience, BUSINESS_RULES, isDecline, replyPricesOk, workerPrompt } from '../functions/_shared/worker.ts'
 
@@ -57,22 +58,16 @@ Deno.test('each side sees only its own session terms', () => {
   const tutor = workerPrompt({ kind: 'tutor', context: '' })
   const neutral = workerPrompt({ kind: 'neutral', name: null })
   for (const p of [student, lead]) {
-    assert(p.includes('alone 150'))
-    assert(!p.includes('600'), 'student side shows the tutor rate')
+    assert(p.includes('Never state a number or amount'), 'students get no fixed price list (the admin sets prices)')
+    assert(!p.includes(`${TUTOR_SESSION_RATE_EGP} EGP`), 'student side shows the tutor rate')
   }
-  assert(tutor.includes('600 EGP'))
-  assert(!/\b(150|130|120)\b/.test(tutor) && !tutor.includes('AED'), 'tutor side shows student rates')
-  assert(!neutral.includes('alone 150') && !neutral.includes('600 EGP'))
+  assert(tutor.includes(`${TUTOR_SESSION_RATE_EGP} EGP`))
+  assert(!tutor.includes('Never state a number or amount') && !tutor.includes('AED'), 'tutor side shows student pricing terms')
+  assert(!neutral.includes(`${TUTOR_SESSION_RATE_EGP} EGP`))
 })
 
-Deno.test('a session rate passes only when the reply is about sessions', () => {
-  assertEquals(replyPricesOk('الساعة 150 درهم', [quoted]), true)
-  assertEquals(replyPricesOk('ممكن 150 درهم', [quoted]), false)
-  assertEquals(replyPricesOk('الحصة 999 درهم', [quoted]), false)
-})
-
-Deno.test('proportional session prices pass, odd amounts do not', () => {
-  assertEquals(replyPricesOk('ساعة ونص لوحدك 225 درهم', [quoted]), true)
-  assertEquals(replyPricesOk('ساعتين لاتنين 260 درهم للفرد', [quoted]), true)
-  assertEquals(replyPricesOk('الحصة 170 درهم', [quoted]), false)
+Deno.test('with no published price list, a session amount never passes on its own', () => {
+  assertEquals(replyPricesOk('الساعة 150 جنيه', [quoted]), false)
+  assertEquals(replyPricesOk('ساعة ونص لوحدك 225 جنيه', [quoted]), false)
+  assertEquals(replyPricesOk('السعر 200 درهم', [quoted]), true)
 })

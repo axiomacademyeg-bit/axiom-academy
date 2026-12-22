@@ -4,7 +4,7 @@ export type AlertRoute = { level: 'send' | 'record'; key: string | null }
 const SMALL_TALK = /^(hi|hello|hey|thanks?|thank you|ok(ay)?|good (morning|evening)|السلام عليكم|سلام|اهلا|أهلا|مساء الخير|مساء النور|صباح الخير|صباح النور|شكرا|شكرًا|تمام|ماشي|اوك|أوك|[👍🙏🌷❤️]+)[\s.!؟?]*$/iu
 
 /** A chat is known by its number, else its request code, else the start of the alert. */
-const chatKey = (text: string) => text.match(/\+\d{6,}/)?.[0] ?? text.match(/\bA-\d+/)?.[0] ?? text.slice(0, 40)
+const chatKey = (text: string) => text.match(/\+?\d{9,}/)?.[0]?.replace('+', '') ?? text.match(/\bA-\d+/)?.[0] ?? text.slice(0, 40)
 
 export function routeAlert(text: string): AlertRoute {
   if (/Reply \*yes\*/.test(text)) return { level: 'send', key: null }
