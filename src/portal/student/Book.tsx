@@ -41,6 +41,12 @@ export default function Book() {
     const qSub = new URLSearchParams(window.location.search).get('subject')
     return qSub ? 2 : 1
   })
+  // Every step starts at the top of the page (so the step bar and heading show), like a fresh load.
+  const firstStep = useRef(true)
+  useEffect(() => {
+    if (firstStep.current) { firstStep.current = false; return }
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+  }, [step])
   const [subjectId, setSubjectId] = useState<string>(() => new URLSearchParams(window.location.search).get('subject') ?? '')
   const [newTitle, setNewTitle] = useState(() => new URLSearchParams(window.location.search).get('topic') ?? '')
   const [newCode, setNewCode] = useState('')
