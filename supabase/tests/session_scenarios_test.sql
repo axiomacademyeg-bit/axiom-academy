@@ -60,3 +60,37 @@ begin
  insert into sessions(student_id,subject_id,starts_at,duration,status) values(a,subj,now()+interval '2 days',60,'requested');
 end $$;
 rollback;
+
+-- Scenario 48: a student deletes their account with classes booked
+begin;
+do $$
+declare s uuid := gen_random_uuid(); s2 uuid := gen_random_uuid(); t uuid := gen_random_uuid();
+ subj uuid; solo uuid := gen_random_uuid(); grp uuid := gen_random_uuid(); past uuid := gen_random_uuid(); n record;
+begin
+ perform set_config('request.jwt.claims', '{}', true); perform set_config('request.jwt.claim.sub', '', true);
+ insert into auth.users (id) values (s), (s2), (t);
+ insert into public.profiles (id, role, full_name) values (s, 'student', 'Leaving'), (s2, 'student', 'Classmate'), (t, 'tutor', 'Tutor')
+   on conflict (id) do update set role = excluded.role, full_name = excluded.full_name;
+ insert into subjects(student_id,title) values(s,'Thermo') returning id into subj;
+ set local session_replication_role = replica;   -- seed approved, confirmed classes as they exist live
+ insert into sessions(id,student_id,tutor_id,subject_id,starts_at,duration,status,zoom_meeting_id,admin_approval_status,lifecycle_state) values(solo,s,t,subj,now()+interval '2 days',60,'scheduled','999001','APPROVED','CONFIRMED');
+ insert into sessions(id,student_id,tutor_id,subject_id,starts_at,duration,status,is_group,group_size,admin_approval_status,lifecycle_state) values(grp,s,t,subj,now()+interval '3 days',60,'scheduled',true,3,'APPROVED','CONFIRMED');
+ insert into session_participants(session_id,student_id,joined_at) values(grp,s,now()-interval '1 hour'),(grp,s2,now());
+ insert into sessions(id,student_id,tutor_id,subject_id,starts_at,duration,status) values(past,s,t,subj,now()-interval '5 days',60,'completed');
+ set local session_replication_role = origin;
+ perform set_config('request.jwt.claims', json_build_object('sub', s, 'role', 'authenticated')::text, true);
+ perform set_config('request.jwt.claim.sub', s::text, true);
+ perform delete_my_account();
+ if exists(select 1 from auth.users where id=s) then raise exception 'account not deleted'; end if;
+ -- the solo class is gone, its Zoom meeting queued for deletion, and a notice waits for the tutor
+ if exists(select 1 from sessions where id=solo) then raise exception 'solo class survived'; end if;
+ if not exists(select 1 from zoom_revocations where meeting_id='999001' and status='pending') then raise exception 'zoom not queued'; end if;
+ select * into n from account_deletion_notices where session_id=solo;
+ if n.kind<>'cancelled' or n.tutor_id<>t or n.subject<>'Thermo' or n.student_name<>'Leaving' then raise exception 'bad solo notice: %', row_to_json(n); end if;
+ -- the group class stays, now organised by the classmate
+ if (select student_id from sessions where id=grp) is distinct from s2 then raise exception 'group class not handed over'; end if;
+ if not exists(select 1 from account_deletion_notices where session_id=grp and kind='handed_over' and new_owner=s2) then raise exception 'no hand-over notice'; end if;
+ -- past classes make no notice
+ if exists(select 1 from account_deletion_notices where session_id=past) then raise exception 'notice for a past class'; end if;
+end $$;
+rollback;

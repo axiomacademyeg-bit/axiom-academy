@@ -3,7 +3,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { notifyAdmin, waNumber } from './relay.ts'
 import { sendSessionUpdate } from './session-messaging.ts'
-import { sessionCard } from './admin-card.ts'
+import { adminCard, sessionCard } from './admin-card.ts'
 /** Owner's schedule: notes reminders 15, 30 and 60 minutes after the ask, then every 10 minutes, for up to 3 hours.
  *  The admin hears about it once, at 60 minutes. Stops as soon as notes arrive. */
 export const NOTES_REMINDER_MIN = (k: number) => k < 3 ? [15, 30, 60][k] : 60 + 10 * (k - 2)
@@ -96,5 +96,41 @@ export async function approvalNudges(db: SupabaseClient, now: number) {
     if (!claimed?.length) continue
     const left = Math.round((Date.parse(s.starts_at) - now) / 60000)
     await notifyAdmin(db, await sessionCard(db, s.id, { icon: '⏳', title: 'حصة متفق عليها مستنية موافقتك', extra: [['مستنية بقالها', waited >= 60 ? `${Math.floor(waited / 60)} ساعة ${waited % 60 ? `و${waited % 60} دقيقة` : ''}` : `${waited} دقيقة`], ['فاضل على الحصة', left >= 60 ? `${Math.floor(left / 60)} ساعة` : `${left} دقيقة`]], ask: 'افتح الحصة واختار طريقة الدفع ووافق' })).catch(() => {})
+  }
+}
+
+/** Scenario 48: a student deleted their account with classes booked (queued by delete_my_account).
+ *  Cancelled class → the tutor hears the time is free again (the Zoom meeting is already queued for deletion).
+ *  Group class handed to a classmate → that classmate is told they now organise it. The admin always gets a card. */
+export async function accountDeletionNotices(db: SupabaseClient) {
+  const { data } = await db.from('account_deletion_notices').select('*').is('handled_at', null).order('created_at').limit(20)
+  for (const n of data ?? []) {
+    const { data: claimed } = await db.from('account_deletion_notices').update({ handled_at: new Date().toISOString() }).eq('id', n.id).is('handled_at', null).select('id')
+    if (!claimed?.length) continue
+    const title = n.subject ?? 'الحصة'
+    const when = (tz: string) => n.starts_at ? new Intl.DateTimeFormat('ar-EG', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(n.starts_at)) : ''
+    const code = n.ref ? `S-${n.ref}` : undefined
+    let told = 'محدش'
+    if (n.kind === 'cancelled' && n.tutor_id && n.status === 'scheduled') {
+      const { data: t } = await db.from('profiles').select('phone').eq('id', n.tutor_id).maybeSingle()
+      const to = waNumber(t?.phone)
+      if (to) {
+        const msg = `❌ حصة ${title}${code ? ` (${code})` : ''} يوم ${when('Africa/Cairo')} اتلغت، لأن الطالب قفل حسابه على المنصة. الميعاد ده بقى فاضي عندك.`
+        await sendSessionUpdate(db, to, 'tutor', msg, [{ name: 'session_live_update', params: [title, msg] }]).then(() => { told = 'المدرّس' }).catch((e) => console.error('[deleted-account]', e))
+      }
+    }
+    if (n.kind === 'handed_over' && n.new_owner) {
+      const { data: p } = await db.from('profiles').select('phone, timezone').eq('id', n.new_owner).maybeSingle()
+      const to = waNumber(p?.phone)
+      if (to) {
+        const msg = `👥 صاحب الحصة الجماعية ${title} يوم ${when(p?.timezone || 'Africa/Cairo')} قفل حسابه. الحصة لسه في ميعادها، وانت بقيت المسؤول عنها: https://axiomacademyeg.com/dashboard/sessions`
+        await sendSessionUpdate(db, to, 'student', msg, [{ name: 'session_live_update', params: [title, msg] }]).then(() => { told = 'الطالب اللي استلم الحصة' }).catch((e) => console.error('[deleted-account]', e))
+      }
+    }
+    await notifyAdmin(db, adminCard({
+      icon: '🗑️', title: n.kind === 'cancelled' ? 'طالب قفل حسابه وحصته اتلغت' : 'طالب قفل حسابه وحصته الجماعية اتنقلت', code,
+      rows: [['الطالب', n.student_name], ['المادة', title], ['الميعاد', `${when('Africa/Cairo')} (القاهرة)`], ['الحالة قبلها', n.status], ['الدفع', n.payment_state], ['اتبلغ', told], ['Zoom', n.kind === 'cancelled' ? 'الاجتماع هيتمسح تلقائي' : null]],
+      ask: ['paid', 'proof_submitted'].includes(n.payment_state) ? 'كان دافع أو باعت إيصال: قرر لو هترجع الفلوس' : undefined,
+    })).catch(() => {})
   }
 }

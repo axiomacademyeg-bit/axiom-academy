@@ -587,6 +587,22 @@ await scenario('A booking for 2 hours from now reaches the admin as urgent; one 
   check((await one(soon)).request_alerted_at && (await one(later)).request_alerted_at, 'not marked alerted')
 })
 
+// ── Deleted account (scenario 48) ──
+await scenario('A student who deleted their account: the tutor hears the class is cancelled, a classmate hears they took over a group class, the admin gets both', async () => {
+  const sid = crypto.randomUUID(), gid = crypto.randomUUID()
+  await q(`insert into account_deletion_notices(session_id,ref,kind,student_name,tutor_id,subject,starts_at,status,payment_state) values ($1,9101,'cancelled','Leaving',$2,'Thermo',$3,'scheduled','paid')`, [sid, TU, iso(Date.now() + 2 * 86400e3)])
+  await q(`insert into account_deletion_notices(session_id,ref,kind,student_name,tutor_id,new_owner,subject,starts_at,status) values ($1,9102,'handed_over','Leaving',$2,$3,'Thermo',$4,'scheduled')`, [gid, TU, ST, iso(Date.now() + 3 * 86400e3)])
+  const t0 = Date.now()
+  await follow.accountDeletionNotices(db)
+  check(sent.some((m) => m.to === P.tutor && m.text.includes('S-9101') && m.text.includes('قفل حسابه')), 'tutor not told')
+  check(!sent.some((m) => m.to === P.tutor && m.text.includes('Leaving')), 'tutor got the student name')
+  check(sent.some((m) => m.to === P.student && m.text.includes('بقيت المسؤول')), 'new organiser not told')
+  check(await logged('حصته اتلغت', t0) === 1 && await logged('حصته الجماعية اتنقلت', t0) === 1, 'admin cards missing')
+  check(await logged('قرر لو هترجع الفلوس', t0) === 1, 'paid class not flagged')
+  await follow.accountDeletionNotices(db)
+  check(await logged('قفل حسابه', t0) === 2, 'notices handled twice')
+})
+
 const bad = results.filter((r) => !r.ok)
 console.log(`\n${results.length - bad.length}/${results.length} scenarios passed`)
 await pool.end()

@@ -61,7 +61,7 @@ const en = {
   // profile
   fullName: 'Full name', phone: 'WhatsApp number', country: 'Country', university: 'University', major: 'Major / programme',
   email: 'Email', save: 'Save changes', saved: 'Saved', language: 'Language',
-  deleteTitle: 'Delete account', deleteBody: 'This permanently deletes your account, subjects, files, bookings and payment history. It cannot be undone.',
+  deleteTitle: 'Delete account', deleteBody: 'This permanently deletes your account, subjects, files, bookings and payment history. Upcoming classes are cancelled and your tutor is told; a group class passes to a classmate. It cannot be undone.',
   deleteConfirm: 'Type DELETE to confirm', deleteBtn: 'Delete my account', deleting: 'Deleting…',
   // assignments
   assignments: 'Assignments', newAssignment: 'New assignment', kindAssignment: 'Assignment', kindCapstone: 'Capstone project',
@@ -213,7 +213,7 @@ const ar: typeof en = {
   pkg: 'الباقة', amount: 'المبلغ', status: 'الحالة', date: 'التاريخ', noPayments: 'لا توجد مدفوعات بعد.',
   fullName: 'الاسم الكامل', phone: 'رقم واتساب', country: 'الدولة', university: 'الجامعة', major: 'التخصص',
   email: 'البريد الإلكتروني', save: 'حفظ التغييرات', saved: 'تم الحفظ', language: 'اللغة',
-  deleteTitle: 'حذف الحساب', deleteBody: 'سيؤدي هذا إلى حذف حسابك ومواد الدراسة والملفات والحجوزات وسجل المدفوعات نهائيًا. لا يمكن التراجع عن ذلك.',
+  deleteTitle: 'حذف الحساب', deleteBody: 'سيؤدي هذا إلى حذف حسابك ومواد الدراسة والملفات والحجوزات وسجل المدفوعات نهائيًا. تُلغى حصصك القادمة ويُبلَّغ المدرّس، والحصة الجماعية تنتقل لأحد زملائك. لا يمكن التراجع عن ذلك.',
   deleteConfirm: 'اكتب DELETE للتأكيد', deleteBtn: 'حذف حسابي', deleting: 'جارٍ الحذف…',
   assignments: 'الواجبات', newAssignment: 'واجب جديد', kindAssignment: 'واجب', kindCapstone: 'مشروع تخرّج',
   aTitle: 'العنوان', aTitlePh: 'مثال: خطة تسويق لمقهى', aDetails: 'ما المطلوب؟',
