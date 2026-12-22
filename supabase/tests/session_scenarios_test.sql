@@ -31,3 +31,32 @@ begin
  if (select cancel_reason from sessions where id=sid)<>'expired' then raise exception 'explicit reason overwritten'; end if;
 end $$;
 rollback;
+
+-- Scenario 3: a student's second request for the same subject near the same time is refused with the first one's id
+begin;
+do $$
+declare a uuid; subj uuid; first uuid; msg text;
+begin
+ select id into a from profiles where role='student' order by id limit 1;
+ insert into subjects(student_id,title) values(a,'Dup test') returning id into subj;
+ perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+ perform set_config('request.jwt.claim.sub', a::text, true);
+ insert into sessions(student_id,subject_id,starts_at,duration,status) values(a,subj,now()+interval '2 days',60,'requested') returning id into first;
+ begin
+  insert into sessions(student_id,subject_id,starts_at,duration,status) values(a,subj,now()+interval '2 days 1 hour',60,'requested');
+  raise exception 'duplicate accepted';
+ exception when others then msg := sqlerrm;
+ end;
+ if msg <> 'duplicate_request:'||first then raise exception 'wrong error: %', msg; end if;
+ -- the second request's note joins the first
+ perform merge_request_note(first, 'Chapter 4 please');
+ perform merge_request_note(first, 'Chapter 4 please');
+ if (select request_note from sessions where id=first) <> 'Chapter 4 please' then raise exception 'note not merged once: %', (select request_note from sessions where id=first); end if;
+ -- another time far away, or a group class, is a new request
+ insert into sessions(student_id,subject_id,starts_at,duration,status) values(a,subj,now()+interval '5 days',60,'requested');
+ insert into sessions(student_id,subject_id,starts_at,duration,status,is_group,group_size) values(a,subj,now()+interval '2 days',60,'requested',true,2);
+ -- a cancelled request does not block booking the same time again
+ update sessions set status='cancelled' where id=first;
+ insert into sessions(student_id,subject_id,starts_at,duration,status) values(a,subj,now()+interval '2 days',60,'requested');
+end $$;
+rollback;

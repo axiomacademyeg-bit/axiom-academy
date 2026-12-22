@@ -71,6 +71,7 @@ export default function Book() {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [failedUploads, setFailedUploads] = useState<string[]>([])
+  const [merged, setMerged] = useState(false)
   // New students (often straight from Google sign-in) have no name or WhatsApp yet: ask on the last step, not in a separate form.
   const { refreshProfile } = useAuth()
   const askName = !me.full_name?.trim()
@@ -145,17 +146,22 @@ export default function Book() {
       ...(group ? { is_group: true, group_size: groupSize } : {}),
     }).select().single()
 
-    if (err || !session) {
+    // Scenario 3: the same request is already open, so this one joins it (files and note) instead of a second request.
+    const dupId = /duplicate_request:([0-9a-f-]{36})/.exec(err?.message ?? '')?.[1]
+    if ((err && !dupId) || (!session && !dupId)) {
       const m = err?.message ?? ''
       setError(m.includes('in_past') ? s.errSoon : s.errGeneric)
       setSending(false)
       if (m.includes('in_past')) setStep(2)
       return
     }
-    setInviteCode(group ? session.invite_code ?? null : null)
-    if (group && pickedFriends.length) { const r = await addFriendsToSession(session.id, pickedFriends); setInvitedCount(r.added); setSkippedCount(r.skipped) }
-    if (reuse.length) await supabase.from('session_files').insert(reuse.map((file_id) => ({ session_id: session.id, file_id })))
-    const failed = files.length ? await uploadAll(files, subjectId, session.id) : []
+    const target = dupId ? { id: dupId, invite_code: null as string | null } : session!
+    setMerged(Boolean(dupId))
+    if (dupId && note.trim()) await supabase.rpc('merge_request_note', { p_session: dupId, p_note: note.trim() })
+    setInviteCode(group ? target.invite_code ?? null : null)
+    if (group && pickedFriends.length) { const r = await addFriendsToSession(target.id, pickedFriends); setInvitedCount(r.added); setSkippedCount(r.skipped) }
+    if (reuse.length) await supabase.from('session_files').upsert(reuse.map((file_id) => ({ session_id: target.id, file_id })), { ignoreDuplicates: true })
+    const failed = files.length ? await uploadAll(files, subjectId, target.id) : []
     if (!files.length) await reload()
     trackGrowthEvent({ name: 'Schedule', params: { subject_name: subject?.title ?? 'Tutoring' } })
     setFailedUploads(failed.map((f) => f.name))
@@ -163,7 +169,7 @@ export default function Book() {
     setStep('done')
   }
 
-  const reset = () => { setGroup(false); setPickedFriends([]); setInvitedCount(0); setSkippedCount(0); setInviteCode(null); setStep(1); setTime(''); setNote(''); setFiles([]); setReuse([]); setFailedUploads([]); setError(null) }
+  const reset = () => { setGroup(false); setPickedFriends([]); setInvitedCount(0); setSkippedCount(0); setInviteCode(null); setStep(1); setTime(''); setNote(''); setFiles([]); setReuse([]); setFailedUploads([]); setMerged(false); setError(null) }
 
   if (step === 'done' && slot) {
     const ref = `AX-${slot.start.getTime().toString(36).slice(-5).toUpperCase()}`
@@ -178,7 +184,7 @@ export default function Book() {
 
           <div className="slip-body">
             <span className="stamp" aria-hidden>{s.stamp}</span>
-            <p className="slip-kicker">{s.done}</p>
+            <p className="slip-kicker">{merged ? s.dupMerged : s.done}</p>
             <div className="slip-date">
               <b>{slot.start.toLocaleDateString(locale, { day: 'numeric' })}</b>
               <div>
@@ -343,6 +349,7 @@ export default function Book() {
               </p>
             )}
             {slot && !inPast && <LateNote at={slot.start} minutes={minutes} />}
+            {slot && !inPast && slot.start.getTime() - Date.now() < 3 * 3600e3 && <p className="late-note" role="status"><span>{s.soonNote}</span></p>}
             <p className="tz-note">🌍 {s.timesIn}: <b>{zoneCity(deviceTimeZone())}</b> <span dir="ltr">({deviceTimeZone()})</span></p>
           </>
         )}

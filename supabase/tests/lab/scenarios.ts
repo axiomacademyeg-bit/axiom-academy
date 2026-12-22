@@ -574,6 +574,19 @@ await scenario('An agreed class waits for the admin: reminders at 30 min and 2 h
   check(await logged('مستنية موافقتك', t0) === 2, 'more than two reminders')
 })
 
+// ── Urgent booking (scenario 2) ──
+const intake = await import('../../functions/_shared/session-intake.ts')
+await scenario('A booking for 2 hours from now reaches the admin as urgent; one 3 days away stays a normal booking', async () => {
+  await q(`update sessions set request_alerted_at=now() where status='requested' and request_alerted_at is null`)
+  const soon = await mk({ status: 'requested', starts_at: iso(Date.now() + 2 * 3600e3), created_at: iso(Date.now() - 5 * M) })
+  const later = await mk({ status: 'requested', starts_at: iso(Date.now() + 3 * 86400e3), created_at: iso(Date.now() - 5 * M) })
+  const t0 = Date.now()
+  await intake.alertNewRequests(db, (x: string) => x)
+  check(await logged('حجز عاجل', t0) === 1, 'no urgent card')
+  check(await logged('حجز جديد', t0) === 1, 'the far booking was not a normal card')
+  check((await one(soon)).request_alerted_at && (await one(later)).request_alerted_at, 'not marked alerted')
+})
+
 const bad = results.filter((r) => !r.ok)
 console.log(`\n${results.length - bad.length}/${results.length} scenarios passed`)
 await pool.end()

@@ -82,6 +82,7 @@ export function materialsLine(b: Brief) {
   return parts.length ? parts.join(' · ') : 'none attached'
 }
 
+export const URGENT_MIN = 180
 /** One alert per new request, after its uploads have had time to finish. */
 export async function alertNewRequests(db: SupabaseClient, fmt: (iso: string) => string) {
   const { data: due } = await db.from('sessions').select('id, ref, student_id, subject_id, starts_at, duration, request_note')
@@ -105,7 +106,11 @@ export async function alertNewRequests(db: SupabaseClient, fmt: (iso: string) =>
       ['تنبيه', b?.looks_like_assignment ? 'شكله واجب مش حصة' : null],
       ['المدرّسين المقترحين', b?.picks.length ? b.picks.map((p, i) => `${i + 1}. ${p.name}`).join('  ') : 'مفيش مدرّس متاح أو مناسب'],
     ]
-    const lines = [adminCard({ icon: '📅', title: 'حجز جديد', code: `S-${s.ref}`, rows, ask: b?.picks.length ? 'ابعت رقم المدرّس أو اسمه' : 'ابعت اسم المدرّس' })]
+    // Scenario 2: a class under 3 hours away is flagged urgent so the admin picks a tutor first.
+    const left = Math.round((new Date(s.starts_at).getTime() - Date.now()) / 60000)
+    const urgent = left < URGENT_MIN
+    if (urgent) rows.unshift(['فاضل على الحصة', left >= 60 ? `${Math.floor(left / 60)} ساعة${left % 60 ? ` و${left % 60} دقيقة` : ''}` : `${Math.max(left, 0)} دقيقة`])
+    const lines = [adminCard({ icon: urgent ? '🚨' : '📅', title: urgent ? 'حجز عاجل (أقل من 3 ساعات)' : 'حجز جديد', code: `S-${s.ref}`, rows, ask: urgent ? 'اختار مدرّس متاح دلوقتي، أو كلّم الطالب لميعاد تاني' : b?.picks.length ? 'ابعت رقم المدرّس أو اسمه' : 'ابعت اسم المدرّس' })]
     await notifyAdmin(db, lines.join('\n'))
   }
 }

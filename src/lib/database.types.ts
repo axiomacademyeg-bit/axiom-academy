@@ -670,6 +670,7 @@ export type Database = {
       admin_growth_intelligence: { Args: Record<string, never>; Returns: Record<string, unknown> }
       public_course_banner: { Args: Record<string, never>; Returns: { active?: boolean; text_en?: string; text_ar?: string; href?: string } | null }
       public_course_refund_policy: { Args: Record<string, never>; Returns: { en?: string; ar?: string } | null }
+      merge_request_note: { Args: { p_session: string; p_note: string }; Returns: null }
       verify_course_certificate: { Args: { p_code: string }; Returns: { valid: boolean; code?: string; student_name?: string; course_title?: string; issued_at?: string } }
     }
     Enums: {
