@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 import { reviewSession } from '../_shared/session-disruption.ts'
 import { agentOff, readWhatsAppReplyState, WHATSAPP_PAUSE_KEY } from '../_shared/whatsapp-control.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'

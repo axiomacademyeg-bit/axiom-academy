@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 // Dry-run test bench for the assistant (brain.ts): decides on a real chat, sends and changes nothing.
 // Protected by the BRAIN_EVAL_TOKEN secret. Body: { number, line, text? , image_b64?, image_mime?, before? }
 import { createClient } from 'npm:@supabase/supabase-js@2'

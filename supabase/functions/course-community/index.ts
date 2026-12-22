@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 import { courseRequest, reply, uuid } from '../_shared/course-api.ts'
 import { adminCard } from '../_shared/admin-card.ts'
 import { routeAlert } from '../_shared/admin-alerts.ts'

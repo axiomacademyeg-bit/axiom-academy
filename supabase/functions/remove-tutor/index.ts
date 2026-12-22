@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 // Admin removes a tutor: their materials links stop working, then the login is deleted.
 // Sessions they had keep existing with no tutor (sessions.tutor_id ON DELETE SET NULL).
 import { createClient } from 'npm:@supabase/supabase-js@2'

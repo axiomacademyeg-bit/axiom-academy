@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 // Assignments & capstones. Admin: send to tutor, review held messages, write to either side, deliver.
 // Student (from the app): send a message or file to the tutor — checked and relayed like WhatsApp messages.
 // Also keeps the WhatsApp templates this feature needs submitted to Meta (action "templates").

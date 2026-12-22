@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 // Meta Lead Ads (Instant Forms) → meta_leads → admin push/email + WhatsApp welcome (Migration 75).
 // Also receives Messenger + Instagram DMs (entry.messaging) for the unified inbox (Migration 81).
 // GET  : Meta webhook verification (META_LEADS_VERIFY_TOKEN).

@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 import { courseRequest, reply, uuid } from '../_shared/course-api.ts'
 import { buildCertificatePdf } from '../_shared/course-certificate-pdf.ts'
 

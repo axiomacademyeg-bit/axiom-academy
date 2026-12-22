@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 import { notifySessionTutor } from '../_shared/session-tutor.ts'
 import { assignSessionTutor } from '../_shared/sessions.ts'
 // "Send to tutor": copy the session's files into a fresh Google Drive folder (neutral account),

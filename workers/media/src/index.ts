@@ -2,11 +2,14 @@
 // Inbox: WhatsApp voice notes and photos live in R2 (bucket axiom-inbox); /inbox/* is written by Supabase (INBOX_KEY) and read with signed links.
 // Video bytes pass through Cloudflare only; Supabase is used for small reads/writes (sessions, recording_transfers).
 import { issueCourseToken, streamCourse } from './course-video'
+import { backup, copyFiles, opsCheck, opsRoute, type OpsEnv } from './ops'
 export interface Env {
   SUPABASE_URL: string; SITE_ORIGIN: string; SUPABASE_SERVICE_KEY: string; SIGNING_KEY: string
   ZOOM_ACCOUNT_ID: string; ZOOM_CLIENT_ID: string; ZOOM_CLIENT_SECRET: string
   GOOGLE_DRIVE_CLIENT_ID: string; GOOGLE_DRIVE_CLIENT_SECRET: string; GOOGLE_DRIVE_REFRESH_TOKEN: string
   INBOX: R2Bucket; INBOX_KEY: string
+  BACKUPS: OpsEnv['BACKUPS']; WHATSAPP_TOKEN?: string; WHATSAPP_PHONE_ID?: string; RESEND_API_KEY?: string
+  OPS_ALERT_NUMBERS?: string; OPS_ALERT_EMAILS?: string; OPS_KEY?: string
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any
@@ -282,13 +285,18 @@ export default {
     const url = new URL(req.url)
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(env) })
     if (req.method === 'POST' && url.pathname === '/token') return issueToken(req, env)
+    if (req.method === 'POST' && url.pathname === '/ops/run') return opsRoute(req, env, url)
     if (req.method === 'POST' && url.pathname === '/course-token') return issueCourseToken(req, env)
     if (req.method === 'GET' && url.pathname.startsWith('/course-v/')) return streamCourse(req, env, url.pathname.slice(10))
     if (url.pathname.startsWith('/inbox/') && (req.method === 'GET' || req.method === 'PUT')) return inbox(req, env, url.pathname.slice(7), url)
     if (req.method === 'GET' && url.pathname.startsWith('/v/')) return stream(req, env, url.pathname.slice(3))
     return new Response('not found', { status: 404 })
   },
-  async scheduled(_e: ScheduledEvent, env: Env, ctx: ExecutionContext) {
+  async scheduled(e: ScheduledEvent, env: Env, ctx: ExecutionContext) {
+    const at = new Date(e.scheduledTime)
+    if (at.getUTCMinutes() % 5 === 0) ctx.waitUntil(opsCheck(env).catch((err) => console.error('ops check', err)))
+    if (at.getUTCHours() === 23 && at.getUTCMinutes() === 0) ctx.waitUntil(backup(env).then(() => {}, (err) => console.error('backup', err))) // 01:00 Cairo
+    else if (at.getUTCMinutes() === 30) ctx.waitUntil(copyFiles(env).then(() => {}, (err) => console.error('files', err)))
     let tok: string | null = null
     const zt = async () => (tok ??= await zoomToken(env))
     ctx.waitUntil((async () => {

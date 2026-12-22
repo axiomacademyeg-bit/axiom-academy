@@ -1,3 +1,4 @@
+import { opsError } from '../_shared/ops.ts'
 import { runWhatsAppPurchases } from '../_shared/whatsapp-conversions.ts'
 import { adminCard, sessionCard } from '../_shared/admin-card.ts'
 import { coordinationMaintenance, checkTutorOfferSla } from '../_shared/session-coordination.ts'
@@ -45,19 +46,19 @@ Deno.serve(async (req) => {
   if (!env('REMINDER_SECRET') || req.headers.get('x-cron-secret') !== env('REMINDER_SECRET')) return new Response('forbidden', { status: 403 })
   const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'))
 
-  try { await runWhatsAppPurchases(db) } catch { console.error('[reminders] purchase delivery needs review') }
+  try { await runWhatsAppPurchases(db) } catch (e) { await opsError('reminders: purchase delivery', e) }
   await coordinationMaintenance(db)
-  try { await checkTutorOfferSla(db) } catch (e) { console.error('[reminders] offer sla', e) }
-  try { await checkSessionPayments(db) } catch (e) { console.error('[reminders] payments', e) }
-  try { await checkGroupPayments(db) } catch (e) { console.error('[reminders] group payments', e) }
-  try { await checkTrialSessions(db) } catch (e) { console.error('[reminders] trials', e) }
-  try { await notifyReadyRecordings(db) } catch (e) { console.error('[reminders] recording notify', e) }
-  try { await checkRecordingTransfers(db) } catch (e) { console.error('[reminders] recording transfers', e) }
-  try { await scanTranscripts(db) } catch (e) { console.error('[reminders] transcript scan', e) }
-  try { await summarizeSessions(db) } catch (e) { console.error('[reminders] study summary', e) }
-  try { await finalizeEndedSessions(db) } catch (e) { console.error('[reminders] finalize ended', e) }
-  try { const c = await import('../_shared/session-cancel.ts'); await c.expireStaleRequests(db); await c.handleCancellations(db) } catch (e) { console.error('[reminders] cancellations', e) }
-  try { await processZoomRevocations(db) } catch (e) { console.error('[reminders] zoom revocations', e) }
+  try { await checkTutorOfferSla(db) } catch (e) { await opsError('reminders: offer sla', e) }
+  try { await checkSessionPayments(db) } catch (e) { await opsError('reminders: payments', e) }
+  try { await checkGroupPayments(db) } catch (e) { await opsError('reminders: group payments', e) }
+  try { await checkTrialSessions(db) } catch (e) { await opsError('reminders: trials', e) }
+  try { await notifyReadyRecordings(db) } catch (e) { await opsError('reminders: recording notify', e) }
+  try { await checkRecordingTransfers(db) } catch (e) { await opsError('reminders: recording transfers', e) }
+  try { await scanTranscripts(db) } catch (e) { await opsError('reminders: transcript scan', e) }
+  try { await summarizeSessions(db) } catch (e) { await opsError('reminders: study summary', e) }
+  try { await finalizeEndedSessions(db) } catch (e) { await opsError('reminders: finalize ended', e) }
+  try { const c = await import('../_shared/session-cancel.ts'); await c.expireStaleRequests(db); await c.handleCancellations(db) } catch (e) { await opsError('reminders: cancellations', e) }
+  try { await processZoomRevocations(db) } catch (e) { await opsError('reminders: zoom revocations', e) }
   // Admin-only button self-test, requested by setting assistant_state.button_test_request (sends only to admin numbers).
   const { data: btReq } = await db.from('assistant_state').select('value').eq('key', 'button_test_request').maybeSingle()
   if (btReq) {
@@ -65,24 +66,24 @@ Deno.serve(async (req) => {
     const res = await buttonSelfTest(db).catch((e) => [`failed: ${String(e)}`])
     await db.from('assistant_state').upsert({ key: 'button_test_result', value: res.join('\n').slice(0, 2000), updated_at: new Date().toISOString() })
   }
-  try { await zoomPlanCheck(db, zoomToken, (t) => notifyAdmin(db, t)) } catch (e) { console.error('[reminders] zoom plan', e) }
-  try { await disruptionTick(db) } catch (e) { console.error('[reminders] disruptions', e) }
-  try { await ((await agentOff(db)) ? deskTick : humanReminders)(db, (t) => notifyAdmin(db, t)) } catch (e) { console.error('[reminders] human chats', e) }
-  try { await supportTick(db) } catch (e) { console.error('[reminders] support chat', e) }
+  try { await zoomPlanCheck(db, zoomToken, (t) => notifyAdmin(db, t)) } catch (e) { await opsError('reminders: zoom plan', e) }
+  try { await disruptionTick(db) } catch (e) { await opsError('reminders: disruptions', e) }
+  try { await ((await agentOff(db)) ? deskTick : humanReminders)(db, (t) => notifyAdmin(db, t)) } catch (e) { await opsError('reminders: human chats', e) }
+  try { await supportTick(db) } catch (e) { await opsError('reminders: support chat', e) }
   const now = Date.now()
-  try { await sendReadinessReminders(db, { nowMs: now }) } catch (e) { console.error('[reminders] readiness', e) }
+  try { await sendReadinessReminders(db, { nowMs: now }) } catch (e) { await opsError('reminders: readiness', e) }
   const out = await dispatchZoomLinks(db, { nowMs: now, clearStale: () => clearStaleMeetings(db) })
   // One no-show flow only: with Zoom participant events on, session-disruption handles it (remind at +10, admin at +15).
   try {
     const { data: tracking } = await db.from('assistant_state').select('value').eq('key', 'zoom_participant_events').maybeSingle()
     if (!tracking?.value) await runNoShowWatchdog(db, { nowMs: now })
-  } catch (e) { console.error('[reminders] watchdog', e) }
-  try { await runAssignmentOutboxWorker(db, { nowMs: now }) } catch (e) { console.error('[reminders] assignment outbox', e) }
-  try { await runExamAndChurnReminders(db, now) } catch (e) { console.error('[reminders] exam reminders', e) }
-  try { await flushMetaCapiEvents(db) } catch (e) { console.error('[reminders] meta capi flush', e) }
+  } catch (e) { await opsError('reminders: watchdog', e) }
+  try { await runAssignmentOutboxWorker(db, { nowMs: now }) } catch (e) { await opsError('reminders: assignment outbox', e) }
+  try { await runExamAndChurnReminders(db, now) } catch (e) { await opsError('reminders: exam reminders', e) }
+  try { await flushMetaCapiEvents(db) } catch (e) { await opsError('reminders: meta capi flush', e) }
   // After-session notes: asked once by finishSession (tutor done / Zoom end / auto-complete), then reminded here.
-  try { await (await import('../_shared/session-followups.ts')).notesReminders(db, now) } catch (e) { console.error('[reminders] notes reminders', e) }
-  try { await (await import('../_shared/session-followups.ts')).unpaidBeforeStart(db, now) } catch (e) { console.error('[reminders] unpaid before start', e) }
+  try { await (await import('../_shared/session-followups.ts')).notesReminders(db, now) } catch (e) { await opsError('reminders: notes reminders', e) }
+  try { await (await import('../_shared/session-followups.ts')).unpaidBeforeStart(db, now) } catch (e) { await opsError('reminders: unpaid before start', e) }
 
   // Recordings: remind 12 hours before Zoom deletes them (48 h after ready), then clear dead links.
   const h = (n: number) => new Date(now - n * 3600e3).toISOString()
@@ -117,6 +118,8 @@ Deno.serve(async (req) => {
   const ps = await academySetup(db).catch((e) => ({ ok: false, error: String(e) }))
   if (!ps.ok && 'error' in ps) await db.from('assistant_state').upsert({ key: 'academy_setup_error', value: String(ps.error).slice(0, 500), updated_at: new Date().toISOString() })
 
+  // Heartbeat: the media worker alerts the admins when this is more than 4 minutes old.
+  await db.from('assistant_state').upsert({ key: 'heartbeat_session_reminders', value: 'ok', updated_at: new Date().toISOString() }).then(() => {}, () => {})
   return new Response(JSON.stringify({ ok: true, reminded: out }), { headers: { 'Content-Type': 'application/json' } })
 })
 

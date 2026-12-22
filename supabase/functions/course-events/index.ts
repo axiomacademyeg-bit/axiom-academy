@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { handleCourseEvent, type RecordEventOutcome } from '../_shared/course-events-handler.ts'
 

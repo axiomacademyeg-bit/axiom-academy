@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 import { captureAdClick, observeCampaignInbound } from '../_shared/whatsapp-conversions.ts'
 /* eslint-disable @typescript-eslint/no-explicit-any -- Meta webhook payloads vary by event type */
 import { brain } from '../_shared/brain.ts'

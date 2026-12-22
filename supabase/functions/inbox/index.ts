@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 // Unified inbox for the CRM (Migration 81): WhatsApp, Messenger and Instagram in one list. Admin only.
 // POST {action:'list'}                         → threads, newest first, with unread counts (also pulls Messenger/Instagram from the Page, ≤ every 15 s)
 // POST {action:'thread', channel, id, watching?} → last 200 messages, marks the chat read; watching keeps the AI quiet ~90 s

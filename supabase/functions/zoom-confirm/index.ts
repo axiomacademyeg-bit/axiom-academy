@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 // Legacy CRM endpoint: assign the tutor and start negotiation. Final approval is a separate action.
 // Called by the admin's "Confirm" button. Only admins may call it; Zoom/Resend keys never leave the server.
 import { createClient } from 'npm:@supabase/supabase-js@2'

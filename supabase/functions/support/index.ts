@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 // Academic support chat, the only door to support_threads / support_messages. Signed-in students, tutors and admins.
 //   list, thread, upload, send, file, report      → everyone, limited to their own chats
 //   done, need_session                            → tutor

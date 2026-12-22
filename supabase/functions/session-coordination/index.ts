@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { coordinationMaintenance } from '../_shared/session-coordination.ts'
 import { recordPortalReceipt, recordTrialChoice } from '../_shared/session-payment.ts'

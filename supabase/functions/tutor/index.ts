@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 // The tutor dashboard's only door to the data. Tutors have no direct table access (migration 084): everything here is
 // limited to sessions offered or assigned to the caller, without price, payment or the student's contact details.
 //   enter          → spend a one-time WhatsApp link (no sign-in needed)

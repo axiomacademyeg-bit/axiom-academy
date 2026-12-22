@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 // A student changed the time (or length/subject) of a booking that is still waiting for approval.
 // The admin hears about it, and so does the tutor if one is already attached. Nothing else changes here:
 // the database already reopens the coordination for the admin when a thread exists.

@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 // Group sessions: invites, seats and each friend's own payment.
 //   Friends (signed-in students):
 //     info / join      → what an invite is for; take a seat (join_group_session locks the row, so nobody gets the last seat twice).

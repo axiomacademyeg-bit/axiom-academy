@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 import { courseRequest, reply, uuid } from '../_shared/course-api.ts'
 import { courseDriveFolder, courseVideoBelongsToFolder } from '../_shared/course-drive.ts'
 

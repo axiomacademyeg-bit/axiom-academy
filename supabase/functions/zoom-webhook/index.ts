@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 // Zoom → us. Handles Zoom's endpoint check and live session participant events.
 // Recordings are transferred Zoom → Drive by the axiom-media worker (no competing raw Zoom links here).
 // Every call is verified with the app's Secret Token (x-zm-signature); anything else is refused.

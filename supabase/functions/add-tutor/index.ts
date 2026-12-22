@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 // Admin adds a tutor directly: creates the login (no sign-up needed) and fills name, WhatsApp, timezone.
 // If the email already has an account (e.g. a student), that person is promoted to tutor instead.
 import { createClient } from 'npm:@supabase/supabase-js@2'

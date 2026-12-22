@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 // Student materials on Google Drive (neutral account), so they use no Supabase storage.
 //   start    → checks the subject/booking belong to the caller, opens a Drive resumable upload; the browser
 //              sends the file straight to Google (nothing passes through Supabase).

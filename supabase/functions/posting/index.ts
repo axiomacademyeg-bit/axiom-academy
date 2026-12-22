@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 // Posting tracker for the CRM (Migration 83). Admin only, read only: it never publishes.
 // POST {} → reads the latest Instagram and Facebook posts from Meta (at most once a minute), stores them, returns 30 days.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'

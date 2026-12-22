@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { CORS, reply, uuid } from '../_shared/course-api.ts'
 

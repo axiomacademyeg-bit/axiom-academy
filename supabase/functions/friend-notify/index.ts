@@ -1,3 +1,4 @@
+import '../_shared/ops.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { pushUser } from '../_shared/push.ts'
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type, apikey', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }
