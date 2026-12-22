@@ -86,6 +86,7 @@ Deno.serve(async (req) => {
   try { await (await import('../_shared/session-followups.ts')).notesReminders(db, now) } catch (e) { await opsError('reminders: notes reminders', e) }
   try { await (await import('../_shared/session-followups.ts')).unpaidBeforeStart(db, now) } catch (e) { await opsError('reminders: unpaid before start', e) }
   try { await (await import('../_shared/session-followups.ts')).coordinationNudges(db, now) } catch (e) { await opsError('reminders: time nudges', e) }
+  try { await (await import('../_shared/session-followups.ts')).stalledThreads(db, now) } catch (e) { await opsError('reminders: stalled time threads', e) }
   try { await (await import('../_shared/session-followups.ts')).approvalNudges(db, now) } catch (e) { await opsError('reminders: approval nudges', e) }
   try { await (await import('../_shared/session-followups.ts')).accountDeletionNotices(db) } catch (e) { await opsError('reminders: deleted accounts', e) }
   try { await (await import('../_shared/session-followups.ts')).ratingAsks(db, now) } catch (e) { await opsError('reminders: rating asks', e) }

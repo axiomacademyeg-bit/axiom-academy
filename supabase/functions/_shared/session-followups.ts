@@ -79,6 +79,36 @@ export async function coordinationNudges(db: SupabaseClient, now: number) {
   }
 }
 
+/** Scenarios 10/11: 24 h after the last change, with both reminders sent and still no answer.
+ *  The tutor is the one stalling → the request goes to other matching free tutors (nobody free → one admin card).
+ *  The student is the one stalling → nothing more is sent; the request auto-cancels when its time passes (expireStaleRequests). */
+export const STALL_REOFFER_H = 24
+export async function stalledThreads(db: SupabaseClient, now: number) {
+  const { data } = await db.from('session_coordination').select('session_id, revision, expected_party, tutor_id, nudged_revision, nudges, updated_at')
+    .eq('state', 'open').eq('expected_party', 'tutor').gte('nudges', NUDGE_AFTER_H.length).lt('nudges', NUDGE_AFTER_H.length + 1)
+    .lt('updated_at', new Date(now - STALL_REOFFER_H * H).toISOString()).limit(20)
+  for (const c of data ?? []) {
+    if (c.nudged_revision !== c.revision) continue
+    const { data: claimed } = await db.from('session_coordination').update({ nudges: NUDGE_AFTER_H.length + 1 })
+      .eq('session_id', c.session_id).eq('revision', c.revision).eq('state', 'open').eq('nudges', c.nudges).select('session_id')
+    if (!claimed?.length) continue
+    const { data: s } = await db.from('sessions').select('id, ref, subject_id, student_id, lifecycle_state, is_test').eq('id', c.session_id).maybeSingle()
+    if (!s || s.is_test || s.lifecycle_state === 'TUTOR_OFFERED') continue
+    const r = await (await import('./substitute.ts')).reofferStalled(db, s.id, now)
+    if (r.ok) {
+      const { data: old } = await db.from('profiles').select('phone').eq('id', c.tutor_id).maybeSingle()
+      const to = waNumber(old?.phone)
+      if (to) {
+        const msg = `ℹ️ طلب الحصة S-${s.ref} اتحوّل لمدرّس تاني لأن الميعاد فضل من غير رد 24 ساعة. مش مطلوب منك حاجة.`
+        await sendSessionUpdate(db, to, 'tutor', msg, [{ name: 'session_live_update', params: ['الحصة', msg] }]).catch(() => {})
+      }
+      await notifyAdmin(db, await sessionCard(db, s.id, { icon: '🔁', title: 'المدرّس ما ردش على الميعاد 24 ساعة: الطلب اتعرض على مدرّسين تانيين', extra: [['اتعرضت على', r.offered.join('، ')]] })).catch(() => {})
+    } else if (r.why === 'nobody' || r.why === 'too_close') {
+      await notifyAdmin(db, await sessionCard(db, s.id, { icon: '⏳', title: 'المدرّس ما ردش على الميعاد 24 ساعة', extra: [['السبب', r.why === 'nobody' ? 'مفيش مدرّس تاني متسجل للمادة دي وفاضي' : 'الحصة قربت ومفيش وقت لعرض جديد']], ask: 'كلّم المدرّس أو اختار مدرّس تاني من صفحة الحصة' })).catch(() => {})
+    }
+  }
+}
+
 /** Scenario 13: an agreed class waiting for the admin's approval → reminders 30 min and 2 h after the agreement (approval stays manual). */
 export const APPROVAL_NUDGE_MIN = [30, 120]
 export async function approvalNudges(db: SupabaseClient, now: number) {

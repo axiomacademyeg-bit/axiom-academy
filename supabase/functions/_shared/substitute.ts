@@ -235,3 +235,17 @@ export async function widenExpiredOffer(db: SupabaseClient, sessionId: string, n
   }
   return { ok: true as const, round: rounds + 1, of: AUTO_ROUNDS, offered: cands.map((t) => t.full_name ?? '—') }
 }
+
+/** Scenarios 10/11: the tutor stopped answering about the time → hand the request to other matching free tutors (the current one is left out). */
+export async function reofferStalled(db: SupabaseClient, sessionId: string, now = Date.now()) {
+  const { data: s } = await db.from('sessions').select('*').eq('id', sessionId).maybeSingle()
+  if (!s || !['requested', 'scheduled'].includes(s.status) || s.admin_approval_status === 'APPROVED' || s.is_test) return { ok: false as const, why: 'not_open' }
+  if (new Date(s.starts_at).getTime() - now < AUTO_MIN_LEAD_MIN * MIN) return { ok: false as const, why: 'too_close' }
+  const exclude = [...new Set([...(s.offered_tutor_ids ?? []), ...(s.candidate_tutor_ids ?? []), s.tutor_id].filter(Boolean))] as string[]
+  const cands = await candidateTutors(db, s, exclude)
+  if (!cands.length) return { ok: false as const, why: 'nobody' }
+  const { assignSessionTutor } = await import('./sessions.ts')
+  const r = await assignSessionTutor(db, sessionId, { tutorIds: cands.map((t) => t.id), nowMs: now })
+  if (!r.ok) return { ok: false as const, why: String((r as any).error ?? 'assign_failed') }
+  return { ok: true as const, offered: cands.map((t) => t.full_name ?? '—'), oldTutor: s.tutor_id as string | null }
+}

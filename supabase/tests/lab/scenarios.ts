@@ -765,6 +765,34 @@ await scenario('Cairo times stay right across daylight saving: 8 pm in July is 1
   check(pgs.s === '20:00' && pgs.w === '20:00', `postgres ${pgs.s} ${pgs.w}`)
 })
 
+// ── A tutor who stops answering about the time (scenarios 10/11) ──
+await scenario('Tutor silent 24 h after both reminders: the request goes to another matching tutor, the old one is told, nothing repeats; a silent student is left alone; nobody free → one admin card', async () => {
+  await teach(true, false)
+  const t = Date.now()
+  const stall = async (party: string, extra: Record<string, unknown> = {}) => {
+    const id = await mk({ status: 'requested', tutor_id: TU, starts_at: iso(t + 5 * 86400e3), lifecycle_state: 'SLOT_NEGOTIATING', ...extra })
+    await q(`insert into session_coordination(session_id,tutor_id,student_id,proposed_at,expected_party,revision,state,nudged_revision,nudges,updated_at) values ($1,$2,$3,$4,$5,2,'open',2,2,$6)`, [id, TU, ST, iso(t + 5 * 86400e3), party, iso(t - 25 * 3600e3)])
+    return id
+  }
+  const a = await stall('tutor')
+  const s = await stall('student')
+  const n = await stall('tutor', { offered_tutor_ids: [NT, T3] })
+  const told0 = sent.filter((m) => m.to === P.tutor && m.text.includes('اتحوّل لمدرّس تاني')).length
+  const adm0 = sent.filter((m) => m.to === P.admin && m.text.includes('ما ردش على الميعاد')).length
+  await follow.stalledThreads(db, t)
+  const A = await one(a)
+  check(A.tutor_id === NT && A.lifecycle_state === 'TUTOR_OFFERED' && !(A.candidate_tutor_ids ?? []).includes(TU), `not re-offered: ${A.tutor_id} ${A.lifecycle_state} ${A.candidate_tutor_ids}`)
+  const [ca] = await q('select revision, state, expected_party from session_coordination where session_id=$1', [a])
+  check(ca.revision > 2 && ca.state === 'open' && ca.expected_party === 'tutor', `thread not restarted: ${JSON.stringify(ca)}`)
+  check(sent.filter((m) => m.to === P.tutor && m.text.includes('اتحوّل لمدرّس تاني')).length > told0, 'old tutor not told')
+  check((await one(s)).tutor_id === TU, 'silent-student request was moved')
+  check((await one(n)).tutor_id === TU, 'request with nobody free was moved')
+  check(sent.filter((m) => m.to === P.admin && m.text.includes('ما ردش على الميعاد')).length >= adm0 + 2, 'admin not told (re-offer + nobody)')
+  const adm1 = sent.filter((m) => m.to === P.admin && m.text.includes('ما ردش على الميعاد')).length
+  await follow.stalledThreads(db, t + 60_000)
+  check(sent.filter((m) => m.to === P.admin && m.text.includes('ما ردش على الميعاد')).length === adm1, 'repeated on the next tick')
+})
+
 // ── Credit from a cancelled class pays for the next one (scenario 4) ──
 await scenario('A student with credit: the admin gets a 5th "use credit" choice, one tap uses 1 credit and marks the class free; with no credit left it refuses', async () => {
   const pay = await import('../../functions/_shared/session-payment.ts')
