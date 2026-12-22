@@ -39,6 +39,9 @@ export async function trackStatus(db: SupabaseClient, id: string, status: string
  if (error) throw new Error('message_status_update_failed')
  if (row?.kind && (status === 'delivered' || status === 'read')) await clearFlag(db, row.to_number).catch(() => {})
  if (!row?.new_failure) return Boolean(row?.kind)
+ // Scenario 49: an alert that did not reach an admin goes to that admin by email, never as another WhatsApp alert (no loop).
+ const who = await personFor(db, row.to_number)
+ if (who?.role === 'admin') { await emailAdminCopy(db, id, who, failure?.code ?? null, errorText).catch((e) => console.error('[delivery] admin copy', e)); return true }
  const fb = await fallbackDelivery(db, id, row.to_number, failure?.code ?? null, errorText).catch((e) => { console.error('[delivery] fallback', e); return { person: null, email: false, push: 0 } })
  const how = [fb.email ? 'email' : null, fb.push ? 'app notification' : null].filter(Boolean).join(' + ')
  await notifyAdmin(db, `⚠️ WhatsApp did NOT deliver a ${row.kind === 'button' ? 'button' : 'session'} message to ${fb.person ? `${fb.person} ` : ''}…${String(row.to_number ?? '').slice(-4)} (${row.detail ?? ''}).\nMeta: ${failure?.code ?? ''} ${errorText ?? ''}\n${how ? `Sent instead by ${how}. They are flagged in the CRM until WhatsApp reaches them again.` : 'No email or app on file: please contact them another way.'}`)
@@ -84,4 +87,18 @@ export async function fallbackDelivery(db: SupabaseClient, id: string, to: strin
   } catch { email = false }
  }
  return { person: p.full_name as string | null, email, push }
+}
+
+async function emailAdminCopy(db: SupabaseClient, id: string, admin: { id: string; email: string | null }, code: number | null, error: string | null) {
+ await db.from('profiles').update({ whatsapp_failed_at: new Date().toISOString(), whatsapp_fail_reason: `${code ?? ''} ${error ?? ''}`.trim().slice(0, 200) || 'failed' }).eq('id', admin.id)
+ const key = Deno.env.get('RESEND_API_KEY')
+ if (!key || !admin.email) return
+ const { data: msg } = await db.from('wa_message_status').select('body, detail').eq('wa_message_id', id).maybeSingle()
+ const text = String(msg?.body || msg?.detail || '').trim()
+ if (!text) return
+ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
+ const subject = `Admin alert (WhatsApp did not deliver): ${text.split('\n')[0].replace(/[*_]/g, '').slice(0, 90)}`
+ const html = emailShell({ cmd: 'crm --alert', kicker: `WhatsApp refused this alert (${code ?? 'error'})`, title: esc(subject), body: `<div style="white-space:pre-wrap">${esc(text.slice(0, 4000))}</div>`, cta: { href: 'https://axiomacademyeg.com/admin', label: 'Open the CRM' } })
+ await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ from: 'Axiom Academy <customerservice@axiomacademyeg.com>', to: [admin.email], subject, html }) })
 }

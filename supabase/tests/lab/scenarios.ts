@@ -1040,6 +1040,67 @@ await scenario('Unpaid group seat: last reminder under 12 h (warns about the rel
   check(s.status === 'scheduled' && Number(s.student_count) === 1, `class changed: ${s.status} ${s.student_count}`)
 })
 
+// ── Urgent booking offered at once (scenario 2) ──
+await scenario('A booking 2 h away is offered at once to the matching free tutors (a busy one is skipped), and the admin card says so', async () => {
+  await teach(true, true)
+  const t = Date.now()
+  const id = await mk({ status: 'requested', tutor_id: null, starts_at: iso(t + 2 * 3600e3), created_at: iso(t - 2 * M) })
+  await mk(confirmed(t + 2 * 3600e3 + 10 * M, { tutor_id: NT }))
+  const { ref } = await one(id)
+  const b = sent.length
+  try {
+    await intake.alertNewRequests(db, (x: string) => x)
+    const s = await one(id)
+    check(s.lifecycle_state === 'TUTOR_OFFERED' && (s.candidate_tutor_ids ?? []).includes(T3), `not offered: ${s.lifecycle_state} ${s.candidate_tutor_ids}`)
+    check(!(s.candidate_tutor_ids ?? []).includes(NT), 'busy tutor offered')
+    check(sent.slice(b).some((m) => m.to === P.admin && m.text.includes(`S-${ref}`) && m.text.includes('اتعرضت تلقائي')), 'admin card does not say it was offered')
+  } finally { await teach(true, false) }
+})
+
+// ── Admin alerts and ops monitoring (scenarios 49, 52, 53) ──
+await scenario('An admin alert WhatsApp refuses later (131049): that admin gets it by email, and no new WhatsApp alert is sent about it', async () => {
+  const relay = await import('../../functions/_shared/relay.ts')
+  const delivery = await import('../../functions/_shared/whatsapp-delivery.ts')
+  await q(`update profiles set email=coalesce(email,'admin-lab@local.test') where id=$1`, [AD])
+  const [{ email }] = await q('select email from profiles where id=$1', [AD])
+  const mark = 'Lab alert 49 ' + Date.now()
+  await relay.notifyAdmin(db, `⚠️ ${mark}`)
+  const [row] = await q(`select wa_message_id from wa_message_status where detail='admin_alert' and body like $1 order by created_at desc limit 1`, [`%${mark}%`])
+  check(row, 'admin alert not tracked')
+  const e0 = emails.length, w0 = sent.filter((m) => m.text.includes('did NOT deliver')).length
+  await delivery.trackStatus(db, row.wa_message_id, 'failed', { code: 131049, message: 'healthy ecosystem engagement' })
+  check(emails.slice(e0).some((m) => (m.to ?? []).includes(email) && m.html.includes(mark)), 'admin not emailed')
+  check(sent.filter((m) => m.text.includes('did NOT deliver')).length === w0, 'a WhatsApp alert was sent about the admin failure (loop risk)')
+})
+
+await scenario('Ops monitor: Supabase silent 9 min → one alert; back → "answers again"; function errors → listed in an alert', async () => {
+  const ops = await import('../../../workers/media/src/ops.ts')
+  const store: Record<string, string> = {}
+  const env: any = { SUPABASE_URL: 'https://ops.lab', SUPABASE_SERVICE_KEY: 'k', WHATSAPP_TOKEN: 't', WHATSAPP_PHONE_ID: 'p', OPS_ALERT_NUMBERS: '201000000999',
+    BACKUPS: { get: async (k: string) => store[k] ? { json: async () => JSON.parse(store[k]) } : null, put: async (k: string, v: string) => { store[k] = v } } }
+  let health: unknown = null
+  const prev = globalThis.fetch
+  globalThis.fetch = (async (i: any, o: any) => {
+    const url = String(i?.url ?? i)
+    if (url.startsWith('https://ops.lab')) return health ? Response.json(health) : new Response('down', { status: 503 })
+    return prev(i, o)
+  }) as typeof fetch
+  try {
+    const t0 = Date.UTC(2027, 0, 5, 10, 20)
+    const r1 = await ops.opsCheck(env, t0)
+    const r2 = await ops.opsCheck(env, t0 + 5 * M)
+    check(!r1.alerted.length && !r2.alerted.length, 'alerted before 9 min')
+    const r3 = await ops.opsCheck(env, t0 + 9 * M)
+    check(r3.alerted.some((l: string) => l.includes('not answering')), `no down alert: ${r3.alerted}`)
+    const r4 = await ops.opsCheck(env, t0 + 10 * M)
+    check(!r4.alerted.length, 'down alert repeated')
+    health = { heartbeat: new Date(t0 + 11 * M).toISOString(), errors: [{ source: 'session-reminders', message: 'boom', n: 2 }], cron_failed: 0, http_failed: { n: 0 } }
+    const r5 = await ops.opsCheck(env, t0 + 11 * M)
+    check(r5.alerted.some((l: string) => l.includes('answers again')) && r5.alerted.some((l: string) => l.includes('session-reminders: boom')), `recovery/errors missing: ${r5.alerted}`)
+    check(r5.sent.length > 0, 'alert not sent')
+  } finally { globalThis.fetch = prev }
+})
+
 // ── Credit from a cancelled class pays for the next one (scenario 4) ──
 await scenario('A student with credit: the admin gets a 5th "use credit" choice, one tap uses 1 credit and marks the class free; with no credit left it refuses', async () => {
   const pay = await import('../../functions/_shared/session-payment.ts')

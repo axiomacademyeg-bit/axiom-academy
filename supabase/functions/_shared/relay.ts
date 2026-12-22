@@ -490,6 +490,8 @@ export async function notifyAdmin(db: SupabaseClient, text: string) {
     if (!to) continue
     const r = await windowOpen(db, to) ? await waText(to, text) : await waTemplate(to, 'admin_alert', [text])
     if (!r.id) await db.from('assistant_state').upsert({ key: 'admin_alert_error', value: JSON.stringify({ to, at: new Date().toISOString(), error: r.error ?? 'unknown' }) })
+    // Scenario 49: Meta can refuse later (131049 and the like); tracked so the admin gets it by email then.
+    else await (await import('./whatsapp-delivery.ts')).registerSent(db, r.id, 'operational', to, 'admin_alert', text).catch(() => {})
   }
   // New bookings and requests that need a decision also go by email.
   if (/^(📅|🧠|🧾|🙋|📥|🕐|🎓)/u.test(text)) {

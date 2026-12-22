@@ -249,3 +249,17 @@ export async function reofferStalled(db: SupabaseClient, sessionId: string, now 
   if (!r.ok) return { ok: false as const, why: String((r as any).error ?? 'assign_failed') }
   return { ok: true as const, offered: cands.map((t) => t.full_name ?? '—'), oldTutor: s.tutor_id as string | null }
 }
+
+/** Scenario 2: a booking under 3 h away is offered right away to the matching free tutors (first to accept takes it). */
+export const URGENT_OFFER_MIN_LEAD = 45
+export async function autoOfferUrgent(db: SupabaseClient, sessionId: string, now = Date.now()) {
+  const { data: s } = await db.from('sessions').select('*').eq('id', sessionId).maybeSingle()
+  if (!s || s.status !== 'requested' || s.tutor_id || s.is_test) return { ok: false as const, why: 'not_open' }
+  if (new Date(s.starts_at).getTime() - now < URGENT_OFFER_MIN_LEAD * MIN) return { ok: false as const, why: 'too_close' }
+  const cands = await candidateTutors(db, s, [])
+  if (!cands.length) return { ok: false as const, why: 'nobody' }
+  const { assignSessionTutor } = await import('./sessions.ts')
+  const r = await assignSessionTutor(db, sessionId, { tutorIds: cands.map((t) => t.id), nowMs: now })
+  if (!r.ok) return { ok: false as const, why: String((r as any).error ?? 'assign_failed') }
+  return { ok: true as const, offered: cands.map((t) => t.full_name ?? '—') }
+}

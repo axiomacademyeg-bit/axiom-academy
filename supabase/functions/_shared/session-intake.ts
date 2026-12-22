@@ -127,7 +127,11 @@ async function alertOne(db: SupabaseClient, s: any, fmt: (iso: string) => string
     const left = Math.round((new Date(s.starts_at).getTime() - Date.now()) / 60000)
     const urgent = left < URGENT_MIN
     if (urgent) rows.unshift(['فاضل على الحصة', left >= 60 ? `${Math.floor(left / 60)} ساعة${left % 60 ? ` و${left % 60} دقيقة` : ''}` : `${Math.max(left, 0)} دقيقة`])
-    const lines = [adminCard({ icon: urgent ? '🚨' : '📅', title: urgent ? 'حجز عاجل (أقل من 3 ساعات)' : 'حجز جديد', code: `S-${s.ref}`, rows, ask: urgent ? 'اختار مدرّس متاح دلوقتي، أو كلّم الطالب لميعاد تاني' : b?.picks.length ? 'ابعت رقم المدرّس أو اسمه' : 'ابعت اسم المدرّس' })]
+    // Urgent: offer it now to the matching free tutors; the admin still approves the agreed time and the payment.
+    const auto = urgent ? await (await import('./substitute.ts')).autoOfferUrgent(db, s.id).catch(() => null) : null
+    if (auto?.ok) rows.push(['اتعرضت تلقائي على', auto.offered.join('، ')])
+    const ask = auto?.ok ? 'أول مدرّس يقبل هياخدها؛ هتوصلك للموافقة' : urgent ? 'اختار مدرّس متاح دلوقتي، أو كلّم الطالب لميعاد تاني' : b?.picks.length ? 'ابعت رقم المدرّس أو اسمه' : 'ابعت اسم المدرّس'
+    const lines = [adminCard({ icon: urgent ? '🚨' : '📅', title: urgent ? 'حجز عاجل (أقل من 3 ساعات)' : 'حجز جديد', code: `S-${s.ref}`, rows, ask })]
     await notifyAdmin(db, lines.join('\n'))
   }
 }
