@@ -126,7 +126,7 @@ export async function ask(db: SupabaseClient, s: Sender, q: { to: string; party:
       }
     }
   }
-  await registerSent(db, sent.id, 'button', q.to, `${q.kind} via ${sent.via}`).catch((e) => console.error('[buttons] delivery registration', e))
+  await registerSent(db, sent.id, 'button', q.to, `${q.kind} via ${sent.via}`, q.body).catch((e) => console.error('[buttons] delivery registration', e))
   await db.from('wa_questions').update({ wa_message_id: sent.id, sent_via: sent.via ?? null, ...(sent.error ? { send_error: String(sent.error).slice(0, 500) } : {}) }).eq('id', id)
   return { ...sent, question: id }
 }

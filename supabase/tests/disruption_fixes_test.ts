@@ -93,7 +93,7 @@ for (const together of [false, true]) Deno.test(`Fix 3 (${together ? 'both in ol
   }) as typeof fetch
   try {
     const { replacementLink } = await import('../functions/_shared/session-disruption.ts')
-    eq(await replacementLink(db, 'sid', { near_end_grace_min: 10, gone_min: 3, no_show_min: 10, reply_wait_min: 5, follow_min: 5, max_links: 2, overrun_alert_min: 30, alone_close_min: 15, recording_wait_min: 180, rejoin_window_min: 30 }), 'failed')
+    eq(await replacementLink(db, 'sid', { near_end_grace_min: 10, gone_min: 3, no_show_min: 10, reply_wait_min: 5, follow_min: 5, max_links: 2, overrun_alert_min: 30, alone_close_min: 15, recording_wait_min: 180, rejoin_window_min: 30, absent_cancel_min: 30 }), 'failed')
     const end = calls.findIndex((c) => c.includes('/meetings/OLD/status')), create = calls.findIndex((c) => c.includes('/users/me/meetings'))
     assert(end === -1 && create >= 0, 'creation failed → old meeting left open')
     assert(alerts.some((a) => a.includes('S-1042') && a.includes('too many meetings') && a.includes('S-1099')), 'admin alert with code and clash')
@@ -166,7 +166,7 @@ for (const scenario of ['delivered', 'delivery fails', 'both still inside'] as c
   }) as typeof fetch
   try {
     const { replacementLink } = await import('../functions/_shared/session-disruption.ts')
-    eq(await replacementLink(db, 'sid', { near_end_grace_min: 10, gone_min: 3, no_show_min: 10, reply_wait_min: 5, follow_min: 5, max_links: 2, overrun_alert_min: 30, alone_close_min: 15, recording_wait_min: 180, rejoin_window_min: 30 }), 'sent')
+    eq(await replacementLink(db, 'sid', { near_end_grace_min: 10, gone_min: 3, no_show_min: 10, reply_wait_min: 5, follow_min: 5, max_links: 2, overrun_alert_min: 30, alone_close_min: 15, recording_wait_min: 180, rejoin_window_min: 30, absent_cancel_min: 30 }), 'sent')
     const create = calls.findIndex((c) => c.includes('/users/me/meetings')), end = calls.findIndex((c) => c.includes('/meetings/OLD/status'))
     const lastSend = calls.map((c, i) => c.includes('graph.facebook.com') && i).filter((i) => i !== false).at(0) as number
     if (scenario === 'delivered') assert(end > create && end > lastSend, 'ended after create and sends')

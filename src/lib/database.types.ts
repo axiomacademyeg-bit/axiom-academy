@@ -91,6 +91,9 @@ export type Profile = Timestamps & {
   signup_source?: 'web' | 'ios' | 'android' | 'whatsapp'
   analytics_opt_out?: boolean
   churn_nudged_at?: string | null
+  /** WhatsApp could not deliver to this number (cleared on the next delivered message). */
+  whatsapp_failed_at?: string | null
+  whatsapp_fail_reason?: string | null
 }
 
 export type ExamKind = 'midterm' | 'final' | 'quiz'

@@ -8,7 +8,7 @@ import { Avatar, Drawer, Empty, Field, PageHeader, Pill, SearchBox } from './ui'
 const sizeLabel = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`)
 
 export default function Students() {
-  const { s, fmtDate } = useS()
+  const { s, lang, fmtDate } = useS()
   const { data, nameOf } = useCrm()
   const [q, setQ] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
@@ -52,6 +52,7 @@ export default function Students() {
                             {examSoon && <Pill value="needs_review" label={`⏰ ${s.examSoonBadge}`} />}
                             {paid >= 1 && <Pill value="paid" label={tierLabel(paid)} />}
                             {(p.free_session_credits ?? 0) > 0 && <Pill value="scheduled" label={`🎁 ${p.free_session_credits}`} />}
+                            {p.whatsapp_failed_at && <Pill value="needs_review" label={lang === 'ar' ? '📵 واتساب مش واصل' : '📵 WhatsApp not reaching'} />}
                           </div>
                           <small dir="ltr">{p.email}</small>
                         </div>
@@ -77,7 +78,7 @@ export default function Students() {
 }
 
 function StudentDrawer({ student, onClose }: { student: Profile; onClose: () => void }) {
-  const { s, status, fmtDate, fmtMoney } = useS()
+  const { s, lang, status, fmtDate, fmtMoney } = useS()
   const { data, run, nameOf } = useCrm()
   const tutors = data.profiles.filter((p) => p.role === 'tutor')
   const tutorId = data.assignments.find((a) => a.student_id === student.id)?.tutor_id ?? ''
@@ -114,6 +115,7 @@ function StudentDrawer({ student, onClose }: { student: Profile; onClose: () => 
         {student.email && <a className="btn" href={`mailto:${student.email}`}><Mail size={15} /> <span dir="ltr">{student.email}</span></a>}
         <Pill value={sessions.filter((x) => !x.is_test && x.payment_state === 'paid').length >= 1 ? 'paid' : 'new'} label={sessions.filter((x) => !x.is_test && x.payment_state === 'paid').length >= 3 ? s.tierLoyal : sessions.filter((x) => !x.is_test && x.payment_state === 'paid').length >= 1 ? s.tierActive : s.tierNew} />
         {(student.free_session_credits ?? 0) > 0 && <Pill value="scheduled" label={`🎁 ${s.freeCreditsCol}: ${student.free_session_credits}`} />}
+        {student.whatsapp_failed_at && <span title={student.whatsapp_fail_reason ?? ''}><Pill value="needs_review" label={lang === 'ar' ? '📵 رسايل الواتساب مش بتوصله (بنبعتله إيميل وإشعار بدلها)' : '📵 WhatsApp not reaching (email + app used instead)'} /></span>}
         {student.referral_code && <small className="muted" dir="ltr">Ref: {student.referral_code}</small>}
       </div>
 

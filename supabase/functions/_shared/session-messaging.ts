@@ -71,7 +71,7 @@ type Template = { name: string; params: string[]; button?: string }
  *  Operational (join links, recordings, notes): independent of the conversational-AI pause. */
 export async function sendSessionUpdate(db: SupabaseClient, to: string, party: Party, body: string, templates: Template[]) {
  const sent = await sendSessionUpdateRaw(db, to, party, body, templates)
- await registerSent(db, sent.id, 'operational', to, body.split('\n')[0]).catch(() => {})
+ await registerSent(db, sent.id, 'operational', to, body.split('\n')[0], body).catch(() => {})
  return sent
 }
 async function sendSessionUpdateRaw(db: SupabaseClient, to: string, party: Party, body: string, templates: Template[]) {

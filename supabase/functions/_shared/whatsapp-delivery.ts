@@ -1,5 +1,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
-import { notifyAdmin } from './relay.ts'
+import { notifyAdmin, waNumber } from './relay.ts'
+import { emailShell } from './email-shell.ts'
+import { pushUser } from './push.ts'
 
 type Delivery = { id?: string; status?: string; timestamp?: string; recipient_id?: string; errors?: { code?: number; message?: string; title?: string; error_data?: { details?: string } }[] }
 /** Runs even while conversational replies are paused. Signed webhook is the authority. */
@@ -17,9 +19,9 @@ export async function recordWhatsAppDelivery(db: SupabaseClient, value: Delivery
 }
 
 /** Remember a sent message and reconcile receipts that arrived before registration. */
-export async function registerSent(db: SupabaseClient, id: string | null | undefined, kind: 'button' | 'operational', to: string, detail: string) {
+export async function registerSent(db: SupabaseClient, id: string | null | undefined, kind: 'button' | 'operational', to: string, detail: string, body?: string) {
  if (!id) return
- const { error } = await db.from('wa_message_status').upsert({ wa_message_id: id, kind, to_number: to, detail: detail.slice(0, 300) }, { onConflict: 'wa_message_id', ignoreDuplicates: true })
+ const { error } = await db.from('wa_message_status').upsert({ wa_message_id: id, kind, to_number: to, detail: detail.slice(0, 300), body: body ? body.slice(0, 4000) : null }, { onConflict: 'wa_message_id', ignoreDuplicates: true })
  if (error) throw new Error('message_status_registration_failed')
  const { data: receipts, error: receiptError } = await db.from('whatsapp_delivery_receipts').select('status, error_code, error_text').eq('wa_message_id', id)
  if (receiptError) throw new Error('message_receipt_lookup_failed')
@@ -35,7 +37,51 @@ export async function trackStatus(db: SupabaseClient, id: string, status: string
  const { data: row, error } = await db.rpc('advance_wa_message_status', { p_id: id, p_status: status,
   p_code: typeof failure?.code === 'number' ? failure.code : null, p_error: errorText })
  if (error) throw new Error('message_status_update_failed')
+ if (row?.kind && (status === 'delivered' || status === 'read')) await clearFlag(db, row.to_number).catch(() => {})
  if (!row?.new_failure) return Boolean(row?.kind)
- await notifyAdmin(db, `⚠️ WhatsApp did NOT deliver a ${row.kind === 'button' ? 'button' : 'session'} message to …${String(row.to_number ?? '').slice(-4)} (${row.detail ?? ''}).\nMeta: ${failure?.code ?? ''} ${errorText ?? ''}\nPlease contact them another way.`)
+ const fb = await fallbackDelivery(db, id, row.to_number, failure?.code ?? null, errorText).catch((e) => { console.error('[delivery] fallback', e); return { person: null, email: false, push: 0 } })
+ const how = [fb.email ? 'email' : null, fb.push ? 'app notification' : null].filter(Boolean).join(' + ')
+ await notifyAdmin(db, `⚠️ WhatsApp did NOT deliver a ${row.kind === 'button' ? 'button' : 'session'} message to ${fb.person ? `${fb.person} ` : ''}…${String(row.to_number ?? '').slice(-4)} (${row.detail ?? ''}).\nMeta: ${failure?.code ?? ''} ${errorText ?? ''}\n${how ? `Sent instead by ${how}. They are flagged in the CRM until WhatsApp reaches them again.` : 'No email or app on file: please contact them another way.'}`)
  return true
+}
+
+/** Profiles saved as 010… and WhatsApp's 2010… are the same person: match on the national tail. */
+async function personFor(db: SupabaseClient, to: string | null | undefined) {
+ const tail = String(to ?? '').replace(/\D/g, '').slice(-9)
+ if (tail.length < 9) return null
+ const { data } = await db.from('profiles').select('id, role, full_name, email, phone').ilike('phone', `%${tail}`).limit(3)
+ return (data ?? []).find((p: { phone: string | null }) => waNumber(p.phone) === waNumber(to)) ?? (data?.length === 1 ? data[0] : null)
+}
+
+async function clearFlag(db: SupabaseClient, to: string | null | undefined) {
+ const p = await personFor(db, to)
+ if (p) await db.from('profiles').update({ whatsapp_failed_at: null, whatsapp_fail_reason: null }).eq('id', p.id).not('whatsapp_failed_at', 'is', null)
+}
+
+/** Scenarios 50 / 7: the same message by email (students; tutors' email stays unused) and app notification, and a CRM flag. */
+export async function fallbackDelivery(db: SupabaseClient, id: string, to: string | null | undefined, code: number | null, error: string | null) {
+ const p = await personFor(db, to)
+ if (!p) return { person: null, email: false, push: 0 }
+ const { data: msg } = await db.from('wa_message_status').select('body, detail').eq('wa_message_id', id).maybeSingle()
+ const text = String(msg?.body || msg?.detail || '').trim()
+ await db.from('profiles').update({ whatsapp_failed_at: new Date().toISOString(), whatsapp_fail_reason: `${code ?? ''} ${error ?? ''}`.trim().slice(0, 200) || 'failed' }).eq('id', p.id)
+ const student = p.role === 'student'
+ const url = student ? '/dashboard/sessions' : '/tutor'
+ const first = text.split('\n')[0].slice(0, 120) || (student ? 'تحديث عن حصتك' : 'تحديث عن حصة')
+ const push = await pushUser(db, p.id, { url, ar: { title: 'رسالة ما وصلتش على واتساب', body: first }, en: { title: 'A WhatsApp message did not reach you', body: first } }).catch(() => 0)
+ let email = false
+ const key = Deno.env.get('RESEND_API_KEY')
+ if (student && key && p.email && text) {
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
+  const html = emailShell({ cmd: 'message --resend', kicker: 'WhatsApp did not reach you', title: 'Your message from Axiom Academy',
+   body: 'WhatsApp could not deliver this message to your number, so here it is by email. If your number has changed, please update it in your account.', box: esc(text),
+   cta: { href: `https://axiomacademyeg.com${url}`, label: 'Open my sessions' },
+   ar: 'تعذّر توصيل هذه الرسالة إلى رقمك على واتساب، لذا أرسلناها إليك بالبريد الإلكتروني. إذا تغيّر رقمك فيُرجى تحديثه من حسابك.' })
+  try {
+   const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: 'Axiom Academy <customerservice@axiomacademyeg.com>', to: [p.email], subject: 'A WhatsApp message did not reach you · رسالة لم تصلك على واتساب', html }) })
+   email = r.ok
+  } catch { email = false }
+ }
+ return { person: p.full_name as string | null, email, push }
 }

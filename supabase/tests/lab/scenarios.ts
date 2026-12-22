@@ -7,6 +7,7 @@ for (const [k, v] of Object.entries({ SUPABASE_URL: 'http://127.0.0.1:54321', SU
 
 type Sent = { to: string; text: string }
 const sent: Sent[] = []
+const emails: { to: string[]; subject: string; html: string }[] = []
 const real = globalThis.fetch
 globalThis.fetch = (async (i: any, o: any) => {
   const url = String(i?.url ?? i)
@@ -20,6 +21,7 @@ globalThis.fetch = (async (i: any, o: any) => {
     } catch { /* not a send */ }
     return Response.json({ messages: [{ id: `wamid.lab.${sent.length}.${Date.now()}` }], data: [] })
   }
+  if (url.includes('api.resend.com')) { try { emails.push(JSON.parse(body)) } catch { /* not json */ } return Response.json({ id: 'email-lab' }) }
   if (url.includes('zoom.us/oauth')) return Response.json({ access_token: 'x' })
   if (url.includes('api.zoom.us')) return new Response(null, { status: 204 })
   if (url.includes('generativelanguage')) return Response.json({ candidates: [{ content: { parts: [{ text: '{"verdict":"clean"}' }] } }] })
@@ -475,6 +477,39 @@ await scenario('Offer expires less than 3 hours before the class: no automatic r
   const s = await one(id)
   check(s.lifecycle_state === 'OFFER_EXPIRED' && s.auto_offer_rounds === 0, `${s.lifecycle_state} ${s.auto_offer_rounds}`)
   check(await logged('الوقت قليل', t0) === 1, 'admin alert does not say why')
+})
+
+// ── WhatsApp could not deliver (scenarios 50 / 7) ──
+const delivery = await import('../../functions/_shared/whatsapp-delivery.ts')
+const messaging = await import('../../functions/_shared/session-messaging.ts')
+await scenario('WhatsApp fails to deliver a class update: same text by email, student flagged in the CRM, admin told; flag clears when WhatsApp works again', async () => {
+  const [{ email }] = await q('select email from profiles where id=$1', [ST])
+  const e0 = emails.length, t0 = Date.now()
+  const r = await messaging.sendSessionUpdate(db, P.student, 'student', '⏰ حصة Thermodynamics بدأت\nالرابط: https://zoom.us/w/1?tk=s', [{ name: 'session_live_update', params: ['Thermodynamics', 'x'] }])
+  check(r.id, 'message not sent')
+  await delivery.recordWhatsAppDelivery(db, { id: r.id, status: 'failed', timestamp: String(Math.floor(Date.now() / 1000)), recipient_id: P.student, errors: [{ code: 131026, title: 'Message undeliverable' }] }, '1')
+  const [p] = await q('select whatsapp_failed_at, whatsapp_fail_reason from profiles where id=$1', [ST])
+  check(p.whatsapp_failed_at && String(p.whatsapp_fail_reason).includes('131026'), `not flagged: ${JSON.stringify(p)}`)
+  const mail = emails.slice(e0)
+  check(mail.length === 1 && mail[0].to[0] === email && mail[0].html.includes('https://zoom.us/w/1?tk=s'), `email ${JSON.stringify(mail.map((m) => m.to))}`)
+  check(await logged('Sent instead by email', t0) === 1, 'admin not told about the fallback')
+  // the same failure receipt again: no second email
+  await delivery.recordWhatsAppDelivery(db, { id: r.id, status: 'failed', timestamp: String(Math.floor(Date.now() / 1000)), recipient_id: P.student, errors: [{ code: 131026 }] }, '1')
+  check(emails.length === e0 + 1, 'emailed twice for one failure')
+  const r2 = await messaging.sendSessionUpdate(db, P.student, 'student', 'رسالة تانية', [{ name: 'session_live_update', params: ['x', 'y'] }])
+  await delivery.recordWhatsAppDelivery(db, { id: r2.id, status: 'delivered', timestamp: String(Math.floor(Date.now() / 1000)), recipient_id: P.student }, '1')
+  const [p2] = await q('select whatsapp_failed_at from profiles where id=$1', [ST])
+  check(!p2.whatsapp_failed_at, 'flag not cleared after a delivered message')
+})
+
+await scenario('A tutor\'s WhatsApp fails: no email (only app notification + admin), tutor flagged', async () => {
+  const e0 = emails.length
+  const r = await messaging.sendSessionUpdate(db, P.tutor, 'tutor', 'تحديث حصة', [{ name: 'session_live_update', params: ['x', 'y'] }])
+  await delivery.recordWhatsAppDelivery(db, { id: r.id, status: 'failed', timestamp: String(Math.floor(Date.now() / 1000)), recipient_id: P.tutor, errors: [{ code: 131049 }] }, '1')
+  check(emails.length === e0, 'tutor was emailed')
+  const [p] = await q('select whatsapp_failed_at from profiles where id=$1', [TU])
+  check(p.whatsapp_failed_at, 'tutor not flagged')
+  await q('update profiles set whatsapp_failed_at=null, whatsapp_fail_reason=null where id=$1', [TU])
 })
 
 const bad = results.filter((r) => !r.ok)
