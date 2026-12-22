@@ -103,6 +103,11 @@ Deno.serve(async (req) => {
     for (const entry of evt.entry ?? []) for (const change of entry.changes ?? []) for (const status of change.value?.statuses ?? []) {
       try { await recordWhatsAppDelivery(db, status, change.value?.metadata?.phone_number_id ?? null) } catch (error) { console.error('[whatsapp-webhook] delivery receipt', error) }
     }
+    // Scenario 55: Meta paused/rejected/re-approved one of our templates.
+    for (const entry of evt.entry ?? []) for (const change of entry.changes ?? []) if (change.field === 'message_template_status_update' && change.value?.message_template_name) {
+      try { await (await import('../_shared/session-templates.ts')).noteTemplateStatus(db, String(entry.id), String(change.value.message_template_name), String(change.value.message_template_language ?? 'ar'), String(change.value.event ?? ''), change.value.reason ?? null) }
+      catch (error) { console.error('[whatsapp-webhook] template status', error) }
+    }
     const academy = await academyPhoneId(db)
     for (const e of echoes) {
       try {

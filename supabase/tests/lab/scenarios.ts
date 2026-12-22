@@ -660,6 +660,33 @@ await scenario('A receipt for 200 of 300 EGP: student told 100 is missing, the c
   } finally { pay.receiptAI.read = realRead }
 })
 
+// ── Template stopped by Meta (scenario 55) ──
+await scenario('Meta pauses a template: admin told once, messages skip it and reach the student by email without marking their number, admin told when it is back', async () => {
+  const tpl = await import('../../functions/_shared/session-templates.ts')
+  Deno.env.set('WHATSAPP_WABA_ID', 'waba-lab')
+  const uid = crypto.randomUUID()
+  const PH = `2015${String(Date.now()).slice(-8)}`   // a number with no chat history
+  await q(`insert into auth.users(id, email) values ($1, 'lab99@example.com')`, [uid])
+  await q(`insert into profiles(id, role, full_name, email, phone) values ($1,'student','Lab Ninety','lab99@example.com',$2) on conflict (id) do update set phone=excluded.phone, email=excluded.email`, [uid, PH])
+  try {
+    const t0 = Date.now()
+    await tpl.noteTemplateStatus(db, 'waba-lab', 'session_live_update', 'ar', 'PAUSED', 'LOW_QUALITY')
+    await tpl.noteTemplateStatus(db, 'waba-lab', 'session_live_update', 'ar', 'PAUSED', 'LOW_QUALITY')
+    check(await logged('قالب واتساب اتوقف', t0) === 1, 'admin not told exactly once')
+    check((await tpl.unusableTemplates(db, ['session_live_update'])).has('session_live_update'), 'paused template still usable')
+    const before = sent.length, mails = emails.length
+    const r = await messaging.sendSessionUpdate(db, PH, 'student', 'Your class moved to 7 pm', [{ name: 'session_live_update', params: ['Math', 'Your class moved to 7 pm'] }])
+    check(!r.id && !sent.slice(before).some((m) => m.to === PH), 'a paused template was still sent')
+    check(emails.slice(mails).some((e) => JSON.stringify(e.to).includes('lab99@example.com') && String(e.html).includes('7 pm')), 'no email fallback')
+    check(!(await q(`select whatsapp_failed_at from profiles where id=$1`, [uid]))[0].whatsapp_failed_at, 'the number was marked as failing')
+    await tpl.noteTemplateStatus(db, 'waba-lab', 'session_live_update', 'ar', 'APPROVED')
+    check(await logged('قالب واتساب رجع شغال', t0) === 1, 'recovery not told')
+    check(!(await tpl.unusableTemplates(db, ['session_live_update'])).size, 'approved template still skipped')
+  } finally {
+    Deno.env.set('WHATSAPP_WABA_ID', '')
+  }
+})
+
 const bad = results.filter((r) => !r.ok)
 console.log(`\n${results.length - bad.length}/${results.length} scenarios passed`)
 await pool.end()

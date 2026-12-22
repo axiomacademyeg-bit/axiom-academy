@@ -5,7 +5,7 @@ import { env, waText, waPost, waTemplate } from './relay.ts'
 import { academyPhoneId } from './academy.ts'
 import { whatsAppRepliesPaused } from './whatsapp-control.ts'
 import { logOperational } from './chat-mode.ts'
-import { registerSent } from './whatsapp-delivery.ts'
+import { fallbackDelivery, registerSent } from './whatsapp-delivery.ts'
 
 type Party = 'student' | 'tutor'
 async function textFrom(db: SupabaseClient, to: string, body: string, phoneId: string, replyTo?: string, operational = false) {
@@ -72,6 +72,12 @@ type Template = { name: string; params: string[]; button?: string }
 export async function sendSessionUpdate(db: SupabaseClient, to: string, party: Party, body: string, templates: Template[]) {
  const sent = await sendSessionUpdateRaw(db, to, party, body, templates)
  await registerSent(db, sent.id, 'operational', to, body.split('\n')[0], body).catch(() => {})
+ // Nothing went out (no open chat and no usable template): no failure receipt will come, so use email/push now.
+ if (!sent.id) {
+  const why = String((sent as { error?: string }).error ?? 'not_sent')
+  // A stopped template is our problem, not the person's number: don't mark their WhatsApp as failing.
+  await fallbackDelivery(db, '', to, (sent as { error_code?: number }).error_code ?? null, why, body, !['template_unavailable', 'no_template'].includes(why)).catch(() => {})
+ }
  return sent
 }
 async function sendSessionUpdateRaw(db: SupabaseClient, to: string, party: Party, body: string, templates: Template[]) {
@@ -82,7 +88,11 @@ async function sendSessionUpdateRaw(db: SupabaseClient, to: string, party: Party
   return textFrom(db, to, body, phone, undefined, true)
  }
  let last: { id: string | null; error?: string; error_code?: number } = { id: null, error: 'no_template' }
- for (const t of templates) {
+ // Scenario 55: a template Meta has stopped is skipped, so the next one (or the email/push fallback) is used at once.
+ const stopped = await (await import('./session-templates.ts')).unusableTemplates(db, templates.map((t) => t.name)).catch(() => new Set<string>())
+ const usable = templates.filter((t) => !stopped.has(t.name))
+ if (templates.length && !usable.length) last = { id: null, error: 'template_unavailable' }
+ for (const t of usable) {
   last = await waTemplate(to, t.name, t.params, t.button)
   if (last.id) break
  }

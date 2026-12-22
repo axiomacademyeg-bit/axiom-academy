@@ -59,12 +59,12 @@ async function clearFlag(db: SupabaseClient, to: string | null | undefined) {
 }
 
 /** Scenarios 50 / 7: the same message by email (students; tutors' email stays unused) and app notification, and a CRM flag. */
-export async function fallbackDelivery(db: SupabaseClient, id: string, to: string | null | undefined, code: number | null, error: string | null) {
+export async function fallbackDelivery(db: SupabaseClient, id: string, to: string | null | undefined, code: number | null, error: string | null, body?: string, flag = true) {
  const p = await personFor(db, to)
  if (!p) return { person: null, email: false, push: 0 }
- const { data: msg } = await db.from('wa_message_status').select('body, detail').eq('wa_message_id', id).maybeSingle()
- const text = String(msg?.body || msg?.detail || '').trim()
- await db.from('profiles').update({ whatsapp_failed_at: new Date().toISOString(), whatsapp_fail_reason: `${code ?? ''} ${error ?? ''}`.trim().slice(0, 200) || 'failed' }).eq('id', p.id)
+ const { data: msg } = body ? { data: null } : await db.from('wa_message_status').select('body, detail').eq('wa_message_id', id).maybeSingle()
+ const text = String(body || msg?.body || msg?.detail || '').trim()
+ if (flag) await db.from('profiles').update({ whatsapp_failed_at: new Date().toISOString(), whatsapp_fail_reason: `${code ?? ''} ${error ?? ''}`.trim().slice(0, 200) || 'failed' }).eq('id', p.id)
  const student = p.role === 'student'
  const url = student ? '/dashboard/sessions' : '/tutor'
  const first = text.split('\n')[0].slice(0, 120) || (student ? 'تحديث عن حصتك' : 'تحديث عن حصة')

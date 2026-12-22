@@ -1,5 +1,6 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
-import { env, GRAPH } from './relay.ts'
+import { env, GRAPH, notifyAdmin } from './relay.ts'
+import { adminCard } from './admin-card.ts'
 
 // Neutral-number templates (tutors receive some of them, so no academy name). Used outside the 24-hour window.
 export const SESSION_TEMPLATES = [
@@ -182,11 +183,7 @@ export async function ensureSessionTemplates(db: SupabaseClient, force = false) 
     for (const t of allTemplates) {
       const existingStatus = have.get(`${t.name}:${t.language}`)
       if (existingStatus) {
-        await db.from('assistant_state').upsert({
-          key: `template_status_${W}_${t.name}_${t.language}`,
-          value: JSON.stringify({ status: existingStatus }),
-          updated_at: new Date().toISOString(),
-        })
+        await noteTemplateStatus(db, W, String(t.name), String(t.language), existingStatus)
         continue
       }
       const r = await (await fetch(`${GRAPH}/${W}/message_templates`, {
@@ -206,6 +203,67 @@ export async function ensureSessionTemplates(db: SupabaseClient, force = false) 
       })
     }
   }
+}
+
+/** Scenario 55: statuses that stop a template from sending. */
+const BAD_TEMPLATE = new Set(['REJECTED', 'PAUSED', 'DISABLED', 'PENDING_DELETION', 'DELETED', 'ARCHIVED', 'LIMIT_EXCEEDED'])
+const usedTemplates = () => new Set([...SESSION_TEMPLATES, ...BUTTON_TEMPLATES, ...TUTOR_PICKER_TEMPLATES, ...MARKETING_TEMPLATES].map((x) => String(x.name)))
+
+/** Stores a template's status (webhook or poll) and tells the admin when one of ours stops or comes back. */
+export async function noteTemplateStatus(db: SupabaseClient, waba: string, name: string, language: string, status: string, reason?: string | null) {
+  const key = `template_status_${waba}_${name}_${language}`
+  const up = String(status || '').toUpperCase()
+  if (!up) return false
+  const { data: prev } = await db.from('assistant_state').select('value').eq('key', key).maybeSingle()
+  let before: string | null = null
+  try { before = JSON.parse(prev?.value ?? 'null')?.status ?? null } catch { before = null }
+  if (before === up) return false
+  await db.from('assistant_state').upsert({ key, value: JSON.stringify({ status: up, ...(reason ? { reason: String(reason).slice(0, 300) } : {}) }), updated_at: new Date().toISOString() })
+  if (!usedTemplates().has(name)) return true
+  const wasBad = before ? BAD_TEMPLATE.has(before) : false
+  if (BAD_TEMPLATE.has(up) && !wasBad) {
+    await notifyAdmin(db, adminCard({ icon: '⚠️', title: 'قالب واتساب اتوقف', rows: [['القالب', `${name} (${language})`], ['الحالة', `${before ?? '—'} ← ${up}`], ['السبب', reason && reason !== 'NONE' ? String(reason) : null],
+      ['البديل', 'الرسايل بتروح بالقالب التالي لو موجود، ولو مفيش: إيميل للطالب وإشعار على المنصة']], ask: 'راجع القالب في WhatsApp Manager أو اطلب مراجعة' })).catch(() => {})
+  } else if (up === 'APPROVED' && wasBad) {
+    await notifyAdmin(db, adminCard({ icon: '✅', title: 'قالب واتساب رجع شغال', rows: [['القالب', `${name} (${language})`], ['الحالة', `${before} ← APPROVED`]] })).catch(() => {})
+  }
+  return true
+}
+
+/** Hourly: re-reads the statuses of our templates, so a stop is caught even if the webhook field is not subscribed. */
+export async function templateHealth(db: SupabaseClient, force = false) {
+  const hour = new Date().toISOString().slice(0, 13)
+  const { data: st } = await db.from('assistant_state').select('value').eq('key', 'template_health').maybeSingle()
+  if (!force && st?.value === hour) return 0
+  await db.from('assistant_state').upsert({ key: 'template_health', value: hour, updated_at: new Date().toISOString() })
+  const wabas = new Set<string>([env('WHATSAPP_WABA_ID'), env('ACADEMY_WABA_ID')].filter(Boolean))
+  const { data: pw } = await db.from('assistant_state').select('value').eq('key', 'academy_waba_id').maybeSingle()
+  if (pw?.value) wabas.add(pw.value)
+  const used = usedTemplates()
+  let changed = 0
+  for (const W of wabas) {
+    const list = await (await fetch(`${GRAPH}/${W}/message_templates?fields=name,language,status,rejected_reason&limit=200`, { headers: { Authorization: `Bearer ${env('WHATSAPP_TOKEN')}` } })).json().catch(() => null)
+    for (const x of (list?.data ?? []) as { name: string; language: string; status: string; rejected_reason?: string }[]) {
+      if (used.has(x.name) && await noteTemplateStatus(db, W, x.name, x.language, x.status, x.rejected_reason)) changed++
+    }
+  }
+  return changed
+}
+
+/** Templates (by name) that can't send from the session number right now: every stored language is stopped. */
+export async function unusableTemplates(db: SupabaseClient, names: string[]): Promise<Set<string>> {
+  const W = env('WHATSAPP_WABA_ID')
+  if (!W || !names.length) return new Set()
+  const { data } = await db.from('assistant_state').select('key, value').in('key', names.flatMap((n) => ['ar', 'en', 'en_US'].map((l) => `template_status_${W}_${n}_${l}`)))
+  const by = new Map<string, boolean[]>()
+  for (const r of data ?? []) {
+    const name = names.find((n) => r.key.startsWith(`template_status_${W}_${n}_`))
+    if (!name) continue
+    let status = ''
+    try { status = JSON.parse(r.value)?.status ?? '' } catch { status = '' }
+    by.set(name, [...(by.get(name) ?? []), BAD_TEMPLATE.has(String(status).toUpperCase())])
+  }
+  return new Set([...by].filter(([, bad]) => bad.length > 0 && bad.every(Boolean)).map(([n]) => n))
 }
 
 export { BUTTON_TEMPLATES }

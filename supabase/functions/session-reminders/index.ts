@@ -118,6 +118,7 @@ Deno.serve(async (req) => {
   await deliverNotes(db)
   await assignmentFollowUps(db, now)
   await ensureSessionTemplates(db).catch(() => {})
+  try { await (await import('../_shared/session-templates.ts')).templateHealth(db) } catch (e) { await opsError('reminders: template health', e) }
   await newActivity(db)
   await morningSummary(db)
   // Connects the Axiom line as soon as we have access; the last error is kept for troubleshooting.
