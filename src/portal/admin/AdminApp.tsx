@@ -4,6 +4,7 @@ import { Link, usePath } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
 import Guard from '../Guard'
 import { LogoMark } from '../Shell'
+import { NavMarker } from '../motion'
 import { CrmProvider, useCrm, useS } from './data'
 import { Avatar } from './ui'
 import Overview from './Overview'
@@ -106,6 +107,7 @@ function Layout() {
               {g.items.map(({ href, key, icon: Icon }) => (
                 <Link key={href} href={href} className={current.href === href ? 'active' : ''} onClick={() => setMenuOpen(false)}
                   aria-current={current.href === href ? 'page' : undefined}>
+                  {current.href === href && <NavMarker group="side" />}
                   <Icon size={18} aria-hidden />
                   <span>{s[key]}</span>
                   {!!badges[key] && <em className={key === 'followUps' ? 'warn' : ''}>{badges[key]}</em>}

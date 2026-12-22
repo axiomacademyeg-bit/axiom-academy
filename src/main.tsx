@@ -17,9 +17,10 @@ window.addEventListener('vite:preloadError', (e) => {
 
 initNative()
 
-// Liquid-glass sheen follows the pointer on any .glass-card
+// Sheen follows the pointer on glass cards and on dashboard surfaces (styled in portal/motion.css)
+const SPOT = '.glass-card, .crm .panel, .crm .kpi, .tutor-kpi, .tutor-hero, .tutor-card'
 window.addEventListener('pointermove', (e) => {
-  const card = (e.target as Element | null)?.closest?.('.glass-card') as HTMLElement | null
+  const card = (e.target as Element | null)?.closest?.(SPOT) as HTMLElement | null
   if (!card) return
   const r = card.getBoundingClientRect()
   card.style.setProperty('--mx', `${e.clientX - r.left}px`)

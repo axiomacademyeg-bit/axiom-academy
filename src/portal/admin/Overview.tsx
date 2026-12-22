@@ -5,6 +5,41 @@ import { useAuth } from '../../lib/auth'
 import { supabase } from '../../lib/supabase'
 import { DAY, useCrm, useS } from './data'
 import { Avatar, Empty, Kpi, PageHeader, Panel } from './ui'
+import { useTick } from '../motion'
+
+type Pulse = { heartbeat_age_s: number | null; errors_15m: number; classes_today: number }
+const PULSE_T = {
+  en: { live: 'Automation live', stalled: 'Automation stalled', tick: 'last tick', errors: 'Errors 15m', today: 'Classes today', cairo: 'Cairo' },
+  ar: { live: 'الأتمتة شغالة', stalled: 'الأتمتة واقفة', tick: 'آخر نبضة', errors: 'أخطاء ١٥ دقيقة', today: 'جلسات النهارده', cairo: 'القاهرة' },
+}
+
+/** One-line live readout: the minute-by-minute automation, recent errors, today's classes, Cairo time. */
+function SystemPulse() {
+  const { lang } = useS()
+  const t = lang === 'ar' ? PULSE_T.ar : PULSE_T.en
+  const now = useTick(1000)
+  const [pulse, setPulse] = useState<Pulse | null>(null)
+  const [at, setAt] = useState(0)
+  useEffect(() => {
+    let live = true
+    const load = () => { if (document.visibilityState !== 'visible') return; void supabase.rpc('system_pulse' as never).then(({ data }) => { if (live && data) { setPulse(data as unknown as Pulse); setAt(Date.now()) } }) }
+    load()
+    const id = setInterval(load, 20000)
+    return () => { live = false; clearInterval(id) }
+  }, [])
+  if (!pulse) return null
+  const age = pulse.heartbeat_age_s == null ? null : pulse.heartbeat_age_s + Math.round((now - at) / 1000)
+  const ok = age != null && age < 180
+  const clock = new Date(now).toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  return (
+    <div className="ax-pulse" role="status">
+      <span className={ok ? 'ok' : 'bad'}><i aria-hidden />{ok ? t.live : t.stalled}{age != null && <> · {t.tick} <b dir="ltr">{age}s</b></>}</span>
+      <span className={pulse.errors_15m ? 'bad' : 'ok'}>{t.errors} <b dir="ltr">{pulse.errors_15m}</b></span>
+      <span>{t.today} <b dir="ltr">{pulse.classes_today}</b></span>
+      <span>{t.cairo} <b dir="ltr">{clock}</b></span>
+    </div>
+  )
+}
 
 /** Every alert, including those that stay out of WhatsApp. */
 function ActivityLog() {
@@ -110,6 +145,7 @@ export default function Overview() {
         actions={<label className="field" style={{ margin: 0 }}><span className="sr-only">{t.month}</span>
           <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label={t.month}>{months.map((k) => <option key={k} value={k}>{monthLabel(k)}</option>)}</select></label>}
       />
+      <SystemPulse />
 
       <div className="kpis">
         <Kpi label={t.newContacts} value={cur.contacts} trend={pct(cur.contacts, prev.contacts)} hint={t.vsPrev} />

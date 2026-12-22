@@ -5,6 +5,7 @@ import { useAuth } from '../../lib/auth'
 import { isNative } from '../../lib/native'
 import Guard from '../Guard'
 import { LogoMark } from '../Shell'
+import { NavMarker } from '../motion'
 import { Avatar } from '../admin/ui'
 import { StudentProvider, useStudent, useT } from './data'
 import Home from './Home'
@@ -102,6 +103,7 @@ function Layout() {
           {VISIBLE_NAV.filter((n) => n.key !== 'book').map(({ href, key, icon: Icon }) => (
             <Link key={href} href={href} className={current.href === href ? 'active' : ''} onClick={() => setMenuOpen(false)}
               aria-current={current.href === href ? 'page' : undefined}>
+              {current.href === href && <NavMarker group="side" />}
               <Icon size={18} aria-hidden />
               <span>{s[key]}</span>
               {key === 'sessions' && (waiting.length || pending) > 0 && <em>{waiting.length || pending}</em>}

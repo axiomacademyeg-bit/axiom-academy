@@ -5,6 +5,7 @@ import { Link, navigate, usePath } from '../../lib/router'
 import Guard from '../Guard'
 import SupportChat from '../support/SupportChat'
 import { LogoMark } from '../Shell'
+import { NavMarker } from '../motion'
 import { call, useT, type Item, type Notice } from './api'
 import Enter from './Enter'
 import Home from './Home'
@@ -118,6 +119,7 @@ function Dashboard({ path }: { path: string }) {
         <nav className="tutor-nav" aria-label={s.eyebrow}>
           {navItems.map(({ key, href, icon: Icon, badge }) => (
             <Link key={key} href={href} className={activeKey === key ? 'on' : ''} aria-current={activeKey === key ? 'page' : undefined}>
+              {activeKey === key && <NavMarker group="tutor-side" />}
               <Icon size={18} aria-hidden />
               <span>{s.nav[key]}</span>
               {badge ? <b className="badge">{badge}</b> : null}
@@ -178,6 +180,7 @@ function Dashboard({ path }: { path: string }) {
       <nav className="tutor-bottom" aria-label={s.eyebrow}>
         {navItems.map(({ key, href, icon: Icon, badge }) => (
           <Link key={key} href={href} className={activeKey === key ? 'on' : ''} aria-current={activeKey === key ? 'page' : undefined}>
+            {activeKey === key && <NavMarker group="tutor-bottom" />}
             <Icon size={20} aria-hidden />
             <span>{s.nav[key]}</span>
             {badge ? <b className="badge">{badge}</b> : null}

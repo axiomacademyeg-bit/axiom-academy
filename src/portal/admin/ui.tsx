@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { Search, X } from 'lucide-react'
 import { useS } from './data'
+import { CountUp } from '../motion'
 
 const TONES: Record<string, string> = {
   new: 'blue', contacted: 'amber', trial: 'violet', paid: 'green', lost: 'grey',
@@ -108,7 +109,7 @@ export function Kpi({ label, value, hint, trend }: { label: ReactNode; value: Re
   return (
     <div className="kpi">
       <span className="kpi-label">{label}</span>
-      <strong className="kpi-value">{value}</strong>
+      <strong className="kpi-value">{typeof value === 'number' ? <CountUp value={value} /> : value}</strong>
       {(hint || trend != null) && (
         <span className="kpi-hint">
           {trend != null && <em className={trend >= 0 ? 'up' : 'down'}>{trend >= 0 ? '▲' : '▼'} {Math.abs(trend)}%</em>} {hint}

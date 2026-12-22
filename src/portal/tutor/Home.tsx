@@ -3,6 +3,7 @@ import { COURSES_ENABLED } from '../../lib/features'
 import { CalendarClock, ChevronRight, LifeBuoy, Video } from 'lucide-react'
 import { Link } from '../../lib/router'
 import { call, useT, type Item, type Notice } from './api'
+import { CountdownTrack, CountUp } from '../motion'
 
 type Props = {
   items: Item[]
@@ -97,19 +98,19 @@ export default function Home({ items, unread, onDone }: Props) {
       <div className="tutor-kpis">
         <Link href="/tutor/schedule" className={`tutor-kpi${needs.length ? ' warn' : ' muted'}`}>
           <small>{s.needsReplyCard}</small>
-          <strong>{needs.length}</strong>
+          <strong><CountUp value={needs.length} /></strong>
         </Link>
         <Link href="/tutor/questions" className={`tutor-kpi${unread ? ' warn' : ' muted'}`}>
           <small>{s.unreadCard}</small>
-          <strong>{unread}</strong>
+          <strong><CountUp value={unread} /></strong>
         </Link>
         <Link href="/tutor/schedule" className={`tutor-kpi${missingNotes.length ? ' warn' : ' muted'}`}>
           <small>{s.missingNotesCard}</small>
-          <strong>{missingNotes.length}</strong>
+          <strong><CountUp value={missingNotes.length} /></strong>
         </Link>
       </div>
 
-      <section className="tutor-hero">
+      <section className={`tutor-hero${next && now >= nextStart && now <= nextEnd ? ' is-live' : ''}`}>
         <div className="tutor-hero-head">
           <small>{s.nextSession}</small>
           {next && (
@@ -128,6 +129,7 @@ export default function Home({ items, unread, onDone }: Props) {
             <p className="tutor-when">
               <CalendarClock size={16} aria-hidden /> {day(next.at)}, {t(next.at)} – {t(new Date(nextEnd).toISOString())} · {next.duration} {s.min} · {s.with} <bdi>{next.student}</bdi>
             </p>
+            <CountdownTrack start={nextStart} end={nextEnd} now={now} />
             <div className="tutor-actions">
               {next.join_url ? (
                 <a className="btn primary" href={next.join_url} target="_blank" rel="noreferrer"><Video size={16} aria-hidden /> {s.join}</a>

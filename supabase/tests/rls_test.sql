@@ -379,6 +379,14 @@ reset role;
 select tests.login('authenticated', :admin);
 select tests.denied($$select public.delete_my_account()$$, 'admin cannot self-delete');
 reset role;
+-- System pulse strip: admins only.
+select tests.login('authenticated', :student1);
+select tests.denied($$select public.system_pulse()$$, 'student cannot read the system pulse');
+reset role;
+select tests.login('authenticated', :admin);
+select tests.eq((select (public.system_pulse()->>'errors_15m')::int), 0, 'admin reads the system pulse');
+reset role;
+
 select tests.login('authenticated', :student1);
 select public.delete_my_account();
 reset role;

@@ -1,0 +1,146 @@
+/* Dashboard motion + detail layer (student, tutor, admin). Imported by motion.tsx.
+   `.crm.crm` doubles specificity so these win whatever order the CSS chunks load in.
+   Only transform and opacity animate. Entrance animations use fill-mode `backwards`, so once
+   they finish the element's normal styles (hover, fixed children) apply untouched. */
+
+:root { --ax-expo: cubic-bezier(.16, 1, .3, 1); }
+
+@keyframes ax-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes ax-slide-in { from { opacity: 0; transform: translateX(-8px); } }
+@keyframes ax-tick-in { from { opacity: 0; transform: scale(0); } }
+@keyframes ax-grow-x { from { transform: scaleX(0); } }
+@keyframes ax-pop { from { opacity: 0; transform: scale(.4); } }
+@keyframes ax-wipe { 0% { opacity: 1; transform: scaleX(0); } 55% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
+@keyframes ax-scan { from { transform: translateY(-100%); } to { transform: translateY(260%); } }
+@keyframes ax-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+
+/* ── 1. Pages arrive in a quick cascade ─────────────────── */
+.crm.crm .content > *, .crm.crm .tutor-main > :not(.tutor-home), .crm.crm .tutor-home > * {
+  animation: ax-rise .7s var(--ax-expo) backwards;
+}
+.crm.crm :is(.content, .tutor-main, .tutor-home) > :nth-child(2) { animation-delay: 50ms; }
+.crm.crm :is(.content, .tutor-main, .tutor-home) > :nth-child(3) { animation-delay: 100ms; }
+.crm.crm :is(.content, .tutor-main, .tutor-home) > :nth-child(4) { animation-delay: 150ms; }
+.crm.crm :is(.content, .tutor-main, .tutor-home) > :nth-child(5) { animation-delay: 200ms; }
+.crm.crm :is(.content, .tutor-main, .tutor-home) > :nth-child(6) { animation-delay: 250ms; }
+.crm.crm :is(.content, .tutor-main, .tutor-home) > :nth-child(n+7) { animation-delay: 300ms; }
+
+/* Sidebar items slide in once on load. */
+.crm.crm .sidebar nav a, .crm.crm .tutor-nav a { animation: ax-slide-in .5s var(--ax-expo) backwards; }
+[dir='rtl'].crm .sidebar nav a, [dir='rtl'].crm .tutor-nav a { animation-name: ax-rise; }
+.crm.crm :is(.sidebar nav .nav-group, .sidebar nav, .tutor-nav) > a:nth-child(2) { animation-delay: 30ms; }
+.crm.crm :is(.sidebar nav .nav-group, .sidebar nav, .tutor-nav) > a:nth-child(3) { animation-delay: 60ms; }
+.crm.crm :is(.sidebar nav .nav-group, .sidebar nav, .tutor-nav) > a:nth-child(4) { animation-delay: 90ms; }
+.crm.crm :is(.sidebar nav .nav-group, .sidebar nav, .tutor-nav) > a:nth-child(5) { animation-delay: 120ms; }
+.crm.crm :is(.sidebar nav .nav-group, .sidebar nav, .tutor-nav) > a:nth-child(n+6) { animation-delay: 150ms; }
+
+/* ── 2. Sliding nav marker (replaces the static active fill) ── */
+.crm.crm .sidebar nav a, .crm.crm .tutor-nav a, .crm.crm .tutor-bottom a { position: relative; isolation: isolate; }
+.crm.crm.crm[dir] .sidebar nav a.active { background: transparent !important; box-shadow: none !important; }
+.crm.crm .tutor-nav a.on { background: transparent; border-inline-start-color: transparent; }
+.ax-nav-marker { position: absolute; inset: 0; z-index: -1; background: rgba(198, 244, 50, .1); border-radius: 2px; pointer-events: none; }
+.ax-nav-marker::before { content: ''; position: absolute; inset-inline-start: 6px; top: 50%; width: 4px; height: 4px; margin-top: -2px; background: #C6F432; }
+.crm.crm .sidebar nav a svg, .crm.crm .tutor-nav a svg { transition: transform .3s var(--ax-expo); }
+.crm.crm .sidebar nav a:hover svg, .crm.crm .tutor-nav a:hover svg { transform: translateX(2px); }
+[dir='rtl'].crm .sidebar nav a:hover svg, [dir='rtl'].crm .tutor-nav a:hover svg { transform: translateX(-2px); }
+.crm.crm .tutor-bottom .ax-nav-marker { inset: 0 28% auto; height: 2px; background: #C6F432; }
+.crm.crm .tutor-bottom .ax-nav-marker::before { display: none; }
+
+/* ── 3. Section index numerals: 01 / 02 / 03 ─────────────── */
+.crm.crm .content, .crm.crm .tutor-main { counter-reset: ax-sec; }
+.crm.crm .panel > header h2::before, .crm.crm .sh-label::before, .crm.crm .tutor-card-head h2::before {
+  counter-increment: ax-sec; content: counter(ax-sec, decimal-leading-zero);
+  display: inline-block; margin-inline-end: 10px; padding-inline-end: 10px; border-inline-end: 1px solid #3A3A37;
+  font: 500 11px/1 'Chakra Petch', monospace; letter-spacing: .08em; color: #6E6E69; vertical-align: 1px;
+}
+
+/* ── 4. Pointer spotlight on surfaces (main.tsx sets --mx/--my) ── */
+.crm.crm .panel, .crm.crm .kpi {
+  background: radial-gradient(380px circle at var(--mx, -999px) var(--my, -999px), rgba(198, 244, 50, .055), transparent 62%), linear-gradient(180deg, #252524, #212120) !important;
+}
+.crm.crm .tutor-kpi, .crm.crm .tutor-hero, .crm.crm .tutor-card {
+  background: radial-gradient(320px circle at var(--mx, -999px) var(--my, -999px), rgba(198, 244, 50, .06), transparent 62%), rgba(242, 242, 236, .022);
+}
+
+/* ── 5. HUD corner ticks draw in, and stretch on hover ────── */
+.crm.crm .panel::before, .crm.crm .kpi::before { transform-origin: top left; animation: ax-tick-in .6s .2s var(--ax-expo) backwards; transition: transform .35s var(--ax-expo); }
+.crm.crm .kpi::after { transform-origin: bottom right; animation: ax-tick-in .6s .3s var(--ax-expo) backwards; transition: transform .35s var(--ax-expo), opacity .35s; }
+[dir='rtl'].crm .panel::before, [dir='rtl'].crm .kpi::before { transform-origin: top right; }
+[dir='rtl'].crm .kpi::after { transform-origin: bottom left; }
+.crm.crm .kpi:hover::before, .crm.crm .kpi:hover::after { transform: scale(1.8); opacity: 1; }
+
+/* ── 6. Page title: a lime line runs along the rule, then fades ── */
+.crm.crm .page-head { position: relative; }
+.crm.crm .page-head::after {
+  content: ''; position: absolute; inset-inline: 0; bottom: -1px; height: 1px; background: #C6F432;
+  opacity: 0; transform-origin: left; animation: ax-wipe 1.3s .1s var(--ax-expo) both; pointer-events: none;
+}
+[dir='rtl'].crm .page-head::after { transform-origin: right; }
+
+/* ── 7. Bars grow from their start edge ───────────────────── */
+.crm.crm .funnel .fill { transform-origin: left; animation: ax-grow-x 1.1s .25s var(--ax-expo) backwards; }
+[dir='rtl'].crm .funnel .fill { transform-origin: right; }
+
+/* ── 8. Primary actions: paper sweep on hover, press-in on tap ── */
+.crm.crm :is(.btn.primary, .sh-cta, .side-cta):not(:disabled) { position: relative; isolation: isolate; overflow: hidden; }
+.crm.crm :is(.btn.primary, .sh-cta, .side-cta):not(:disabled)::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; background: #F2F2EC;
+  transform: translateX(-101%); transition: transform .5s var(--ax-expo);
+}
+[dir='rtl'].crm :is(.btn.primary, .sh-cta, .side-cta):not(:disabled)::before { transform: translateX(101%); }
+.crm.crm :is(.btn.primary, .sh-cta, .side-cta):not(:disabled):hover::before { transform: none; }
+.crm.crm .btn.primary:not(:disabled):hover { background: #C6F432 !important; border-color: #F2F2EC !important; }
+.crm.crm :is(.btn, .sh-cta, .side-cta, .tutor-kpi, .quick-btn) { transition: transform .14s var(--ax-expo), background-color .2s, border-color .2s, color .2s; }
+.crm.crm :is(.btn, .sh-cta, .side-cta, .tutor-kpi, .quick-btn):active:not(:disabled) { transform: translateY(1px) scale(.98); }
+.crm.crm :focus-visible { outline: 2px solid #C6F432; outline-offset: 2px; }
+
+/* ── 9. Countdown track under the next class ──────────────── */
+.ax-track { position: relative; height: 16px; margin-top: 6px; }
+.ax-track::before { /* baseline + 24 hour ticks */
+  content: ''; position: absolute; inset-inline: 0; top: 4px; height: 9px;
+  background:
+    linear-gradient(#333331, #333331) 0 50% / 100% 1px no-repeat,
+    repeating-linear-gradient(to right, #3E3E3A 0 1px, transparent 1px calc(100% / 24)) 0 0 / 100% 100%;
+}
+.ax-track-fill { position: absolute; inset-inline: 0; top: 8px; height: 2px; background: #C6F432; transform-origin: left; transition: transform 1.2s var(--ax-expo); }
+[dir='rtl'] .ax-track-fill { transform-origin: right; }
+.ax-track-head { position: absolute; top: 5px; width: 8px; height: 8px; margin-inline-start: -4px; background: #C6F432; }
+.ax-track.live .ax-track-head { animation: ax-breathe 1.2s steps(2, jump-none) infinite; }
+.ax-onair { position: absolute; inset-inline-end: 0; bottom: 100%; display: inline-flex; align-items: center; gap: 6px; font: 600 11px/1 'Chakra Petch', monospace; letter-spacing: .18em; text-transform: uppercase; color: #C6F432; }
+.ax-onair i { width: 6px; height: 6px; background: #C6F432; animation: ax-breathe 1.2s ease-in-out infinite; }
+
+/* Live class: a faint lime scan passes over the card. */
+.crm.crm :is(.sh-next, .tutor-hero).is-live { position: relative; overflow: hidden; }
+.crm.crm :is(.sh-next, .tutor-hero).is-live::after {
+  content: ''; position: absolute; inset-inline: 0; top: 0; height: 40%; pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(198, 244, 50, .05) 60%, rgba(198, 244, 50, .12) 100%);
+  animation: ax-scan 3.4s linear infinite;
+}
+
+/* ── 10. Numbers, lists, small signals ────────────────────── */
+.ax-count { font-variant-numeric: tabular-nums; }
+.crm.crm .sh-log li { animation: ax-rise .6s var(--ax-expo) backwards; }
+.crm.crm .sh-log li:nth-child(2) { animation-delay: 60ms; } .crm.crm .sh-log li:nth-child(3) { animation-delay: 120ms; }
+.crm.crm .sh-log li:nth-child(4) { animation-delay: 180ms; } .crm.crm .sh-log li:nth-child(5) { animation-delay: 240ms; }
+.crm.crm .sh-log time b { transition: color .25s, transform .35s var(--ax-expo); }
+.crm.crm .sh-log li:hover time b { color: #C6F432; transform: translateY(-2px); }
+.crm.crm .sh-steps .done .dot { animation: ax-pop .5s .2s var(--ax-expo) backwards; }
+.crm.crm .tutor-kpi { position: relative; }
+.crm.crm .tutor-kpi.warn::after { content: ''; position: absolute; top: 8px; inset-inline-end: 8px; width: 6px; height: 6px; background: #C6F432; animation: ax-breathe 1.6s steps(2, jump-none) infinite; }
+
+/* Admin system pulse strip */
+.ax-pulse { display: flex; flex-wrap: wrap; margin: -6px 0 22px; border: 1px solid #333331; background: #181817; font: 500 12px/1 'Chakra Petch', monospace; letter-spacing: .08em; text-transform: uppercase; color: #8A8A85; }
+.ax-pulse > span { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-inline-end: 1px solid #2A2A28; white-space: nowrap; }
+.ax-pulse > span:last-child { border-inline-end: 0; margin-inline-start: auto; }
+.ax-pulse b { color: #F2F2EC; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ax-pulse .ok b { color: #C6F432; }
+.ax-pulse .bad b { color: #FF8A7A; }
+.ax-pulse i { width: 7px; height: 7px; background: currentColor; }
+.ax-pulse .ok i { color: #C6F432; animation: ax-breathe 2s ease-in-out infinite; }
+.ax-pulse .bad i { color: #FF8A7A; }
+@media (max-width: 640px) { .ax-pulse > span { flex: 1 1 50%; } .ax-pulse > span:last-child { margin-inline-start: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .crm.crm *, .crm.crm *::before, .crm.crm *::after, .ax-track *, .ax-pulse * { animation: none !important; transition: none !important; }
+  .crm.crm .page-head::after { display: none; }
+}

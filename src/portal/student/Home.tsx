@@ -8,6 +8,7 @@ import { useStudent, useT } from './data'
 import { supabase } from '../../lib/supabase'
 import type { Course } from '../../lib/database.types'
 import FriendRequestsBanner from './FriendRequestsBanner'
+import { CountdownTrack, CountUp } from '../motion'
 
 /** Live "starts in" label, ticking each minute. */
 function useNow(stepMs = 60000) {
@@ -50,6 +51,8 @@ export default function Home() {
 
   const log = [...completed].sort((x, y) => Date.parse(y.starts_at) - Date.parse(x.starts_at)).slice(0, 5)
   const nextStart = next ? new Date(next.starts_at) : null
+  const nextEndMs = next && nextStart ? nextStart.getTime() + next.duration * 60000 : 0
+  const live = Boolean(nextStart && now >= nextStart.getTime() && now <= nextEndMs)
   const canJoin = next && (next.student_join_url ?? next.zoom_link) && next.admin_approval_status === 'APPROVED' && next.schedule_state === 'confirmed' && (next.links_dispatched_at || new Date(next.starts_at).getTime() - now <= 5 * 60000)
   const figures: [string, number][] = [
     [s.statDone, completed.length], [s.statHours, hours],
@@ -72,7 +75,7 @@ export default function Home() {
         </section>
       ))}
 
-      <section className="sh-next">
+      <section className={`sh-next${live ? ' is-live' : ''}`}>
         <span className="sh-label">{s.nextSession}</span>
         {next && nextStart ? (
           <div className="sh-next-body">
@@ -82,7 +85,8 @@ export default function Home() {
             </div>
             <div className="sh-what">
               <h2 dir="auto">{subjectOf(next.subject_id)}</h2>
-              <p>{next.duration} {s.minutesShort} · {s.startsIn} <b>{until(new Date(next.starts_at).getTime() - now, lang)}</b></p>
+              <p>{next.duration} {s.minutesShort} · {live ? <b>{s.liveNow}</b> : <>{s.startsIn} <b>{until(new Date(next.starts_at).getTime() - now, lang)}</b></>}</p>
+              <CountdownTrack start={nextStart.getTime()} end={nextEndMs} now={now} />
             </div>
             <div className="sh-act">
               {canJoin
@@ -145,7 +149,7 @@ export default function Home() {
 
         <aside className="sh-side">
           <dl className="sh-figures">
-            {figures.map(([k, v]) => <div key={k}><dd dir="ltr">{v}</dd><dt>{k}</dt></div>)}
+            {figures.map(([k, v]) => <div key={k}><dd dir="ltr"><CountUp value={v} /></dd><dt>{k}</dt></div>)}
           </dl>
           {requested.length > 0 && (
             <div className="sh-wait">
