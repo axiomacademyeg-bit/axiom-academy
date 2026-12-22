@@ -22,7 +22,9 @@ async function load(db: SupabaseClient, sessionId: string) {
   const { data: s } = await db.from('sessions').select('*').eq('id', sessionId).maybeSingle()
   if (!s) return null
   const [{ data: events }, { data: inc }, { data: meetings }, { data: tutor }, { data: student }, { data: subject }, { data: seen }] = await Promise.all([
-    db.from('session_events').select('kind, meeting_id, at, role, participant').eq('session_id', sessionId).in('kind', ['meeting.started', 'meeting.ended', 'joined', 'left']),
+    // Only this time's meetings: events from before a reschedule must not end or judge the new class.
+    db.from('session_events').select('kind, meeting_id, at, role, participant').eq('session_id', sessionId).in('kind', ['meeting.started', 'meeting.ended', 'joined', 'left'])
+      .gte('at', new Date(Date.parse(s.starts_at ?? new Date(0).toISOString()) - 60 * 60_000).toISOString()),
     db.from('session_incidents').select('*').eq('session_id', sessionId).eq('status', 'open').maybeSingle(),
     db.from('session_meetings').select('*').eq('session_id', sessionId).order('part'),
     s.tutor_id ? db.from('profiles').select('full_name, email, phone').eq('id', s.tutor_id).maybeSingle() : Promise.resolve({ data: null }),
@@ -154,6 +156,16 @@ export async function ingestZoom(db: SupabaseClient, evt: unknown) {
     const byKey = reg && e.registrant === reg.tutor_registrant_id ? 'tutor' : reg && e.registrant === reg.student_registrant_id ? 'student' : null
     // Personal link (registrant id) first; a name match only as a fallback.
     role = byKey ?? known?.[0]?.role ?? roleOf(e.name, e.email, { name: p(s!.tutor_id)?.full_name, email: p(s!.tutor_id)?.email }, { name: p(s!.student_id)?.full_name, email: p(s!.student_id)?.email })
+    // Group class: a friend (joined through the shared link) counts on the student side, not as an unknown person.
+    if (role === 'other') {
+      const { data: seats } = await db.from('session_participants').select('student_id').eq('session_id', m.session_id).neq('student_id', s!.student_id)
+      const ids = (seats ?? []).map((x) => x.student_id as string)
+      if (ids.length) {
+        const { data: friends } = await db.from('profiles').select('full_name, email').in('id', ids)
+        const tutorP = { name: p(s!.tutor_id)?.full_name, email: p(s!.tutor_id)?.email }
+        if ((friends ?? []).some((f) => roleOf(e.name, e.email, tutorP, { name: f.full_name, email: f.email }) === 'student')) role = 'student'
+      }
+    }
     await db.from('assistant_state').upsert({ key: 'zoom_participant_events', value: new Date().toISOString(), updated_at: new Date().toISOString() })
   }
   const at = new Date(e.at).toISOString()

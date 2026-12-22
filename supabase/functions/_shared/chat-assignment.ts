@@ -232,7 +232,7 @@ async function submitSession(db: SupabaseClient, o: { number: string; line: 'tut
 export async function finishChatAssignment(db: SupabaseClient, a: Row, number: string) {
   try {
     const { data: st } = await db.from('profiles').select('timezone').eq('id', a.student_id).maybeSingle()
-    const brief = await analyzeBrief(db, a as any, st?.timezone ?? 'Asia/Qatar').catch((e) => { console.error('[chat-assignment] brief', e); return null })
+    const brief = await analyzeBrief(db, a as any, st?.timezone ?? 'Africa/Cairo').catch((e) => { console.error('[chat-assignment] brief', e); return null })
     const { data: full } = await db.from('assignments').select('*').eq('id', a.id).single()
     await announceNewAssignment(db, full ?? a, brief, await requestFolderId(db, number, a.a_code || `A-${a.ref}`).catch(() => null))
   } catch (e) {

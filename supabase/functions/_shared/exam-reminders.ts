@@ -3,7 +3,7 @@ import { pushUser } from './push.ts'
 
 /** Returns the current hour (0–23) and YYYY-MM-DD in the given IANA timezone. */
 export function localClock(tz: string | null | undefined, nowMs = Date.now()): { hour: number; dateIso: string } {
-  const safeTz = tz?.trim() || 'Asia/Qatar'
+  const safeTz = tz?.trim() || 'Africa/Cairo'
   try {
     const parts = new Intl.DateTimeFormat('en-CA', {
       timeZone: safeTz,

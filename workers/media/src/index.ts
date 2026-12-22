@@ -201,15 +201,16 @@ async function issueToken(req: Request, env: Env) {
   const { session_id, part } = (await req.json().catch(() => ({}))) as Any
   if (!/^[0-9a-f-]{36}$/.test(String(session_id))) return Response.json({ error: 'bad_session' }, { status: 400, headers: cors(env) })
   const db = sb(env)
-  const [[s], [p], meetings] = await Promise.all([
+  const [[s], [p], meetings, seats] = await Promise.all([
     db.get(`sessions?select=id,student_id,recording_drive_id&id=eq.${session_id}`),
     db.get(`profiles?select=role&id=eq.${user.id}`),
     db.get(`session_meetings?select=part,recording_drive_id&session_id=eq.${session_id}&recording_drive_id=not.is.null&order=part`),
+    db.get(`session_participants?select=student_id&session_id=eq.${session_id}&student_id=eq.${user.id}`),
   ])
   const parts = meetings.map((m) => Number(m.part))
   const chosenPart = Number.isInteger(Number(part)) && parts.includes(Number(part)) ? Number(part) : (parts[0] ?? null)
   const hasAny = Boolean(s?.recording_drive_id || parts.length)
-  if (!s || !hasAny || (s.student_id !== user.id && p?.role !== 'admin')) return Response.json({ error: 'not_found' }, { status: 404, headers: cors(env) })
+  if (!s || !hasAny || (s.student_id !== user.id && !seats.length && p?.role !== 'admin')) return Response.json({ error: 'not_found' }, { status: 404, headers: cors(env) })
   const exp = Math.floor(Date.now() / 1000) + TOKEN_TTL
   const body = chosenPart ? `${s.id}.${user.id}.${exp}.${chosenPart}` : `${s.id}.${user.id}.${exp}`
   const sig = await hmac(env, body)

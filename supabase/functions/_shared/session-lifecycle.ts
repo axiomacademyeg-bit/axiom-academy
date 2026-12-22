@@ -72,7 +72,7 @@ export async function sendReadinessReminders(
     ])
     const title = subject?.title ?? 'Tutoring'
     const code = s.ref ? `S-${s.ref}` : `S-${String(s.id).slice(0, 6)}`
-    const sTz = s.student_timezone ?? student?.timezone ?? 'Asia/Qatar'
+    const sTz = s.student_timezone ?? student?.timezone ?? 'Africa/Cairo'
     const tTz = tutor?.timezone ?? 'Africa/Cairo'
     const sTime = when(s.starts_at, sTz, 'ar')
     const tTime = when(s.starts_at, tTz, 'en')
@@ -130,8 +130,9 @@ export async function dispatchZoomLinks(
   if (opts?.sessionId) {
     query = query.eq('id', opts.sessionId)
   } else {
+    // Also a class approved late (after its start): links still go out while it is running.
     query = query.is('reminder_sent_at', null)
-      .gte('starts_at', new Date(now - 10 * MIN).toISOString())
+      .gte('starts_at', new Date(now - 4 * 60 * MIN).toISOString())
       .lte('starts_at', new Date(now + 5 * MIN).toISOString())
   }
   const { data: due } = await query
@@ -142,6 +143,8 @@ export async function dispatchZoomLinks(
 
   for (const s of due ?? []) {
     const nowIso = new Date(now).toISOString()
+    // Too late to be useful: the class is in its last 10 minutes or over.
+    if (!opts?.force && !opts?.sessionId && now > Date.parse(s.starts_at) + ((s.duration ?? 60) - 10) * MIN) continue
     if (!opts?.force) {
       const { data: claimed } = await db.from('sessions').update({ reminder_sent_at: nowIso, links_dispatched_at: nowIso })
         .eq('id', s.id).eq('schedule_state', 'confirmed').eq('admin_approval_status', 'APPROVED').is('reminder_sent_at', null).select('id')
@@ -160,7 +163,7 @@ export async function dispatchZoomLinks(
     const tutorUrl = tutorJoinUrl(s)
     const zoom = zoomButton(studentUrl)
     const tutorZoom = zoomButton(tutorUrl)
-    const sTz = s.student_timezone ?? student?.timezone ?? 'Asia/Qatar'
+    const sTz = s.student_timezone ?? student?.timezone ?? 'Africa/Cairo'
     const result: Record<string, unknown> = { session: s.id, student_join_url: studentUrl, tutor_join_url: tutorUrl, links_dispatched_at: nowIso }
 
     const passcode = await zoomPasscode(db, s)
@@ -202,6 +205,10 @@ export async function dispatchZoomLinks(
       const code = s.ref ? `S-${s.ref}` : `S-${String(s.id).slice(0, 6)}`
       await notifyAdmin(db, `⚠️ ${code}: no Zoom link for the tutor, so none was sent. The session starts in 5 minutes.\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`)
     }
+    if (!studentUrl || !studentTo) {
+      const code = s.ref ? `S-${s.ref}` : `S-${String(s.id).slice(0, 6)}`
+      await notifyAdmin(db, `⚠️ ${code}: ${!studentUrl ? 'no Zoom link for the student' : 'the student has no WhatsApp number'}, so the link was not sent on WhatsApp. The session starts in 5 minutes.\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`)
+    }
     if (zoom && studentTo && studentUrl) {
       // With buttons: Join session · Change time · I have a problem. Otherwise the plain reminder below.
       const asked = await askChoices(db, { to: studentTo, party: 'student', kind: 'reminder', body: studentMsg, sessionId: s.id,
@@ -212,7 +219,7 @@ export async function dispatchZoomLinks(
       ])
       result.studentWa = Boolean(sent.id)
     }
-    if (s.is_group) result.group = await notifyGroupLinks(db, s, studentUrl, title, meeting, passcode).catch(() => 0)
+    if (s.is_group) result.group = await notifyGroupLinks(db, s, s.zoom_link ?? studentUrl, title, meeting, passcode).catch(() => 0)
     if (student?.email && studentUrl && env('RESEND_API_KEY')) {
       const emailTrialBody = s.is_trial && s.payment_state === 'trial'
         ? '<br/>The first 20 minutes are free. To continue after 20 minutes you pay in EGP, and you may stop after 20 minutes with no charge.'
@@ -399,7 +406,7 @@ export async function runSimulatorAction(
         db.from('profiles').select('full_name, phone, timezone').eq('id', s.student_id).maybeSingle(),
         s.tutor_id ? db.from('profiles').select('full_name, phone, timezone').eq('id', s.tutor_id).maybeSingle() : Promise.resolve({ data: null }),
       ])
-      const sTime = when(at, s.student_timezone ?? student?.timezone ?? 'Asia/Qatar', 'ar')
+      const sTime = when(at, s.student_timezone ?? student?.timezone ?? 'Africa/Cairo', 'ar')
       const tTime = when(at, tutor?.timezone ?? 'Africa/Cairo', 'ar')
       const refText = `S${sessionId.slice(0, 8)} / ${rev}`
       await logSessionAudit(db, { sessionId, eventType: 'confirmed_notice_student', actorId: adminId, actorRole: 'admin', fromState: 'PENDING_ADMIN_APPROVAL', toState: 'CONFIRMED', revision: rev, metadata: { party: 'student', to: student?.phone ?? null, body: `✅ تم تأكيد الحصة: ${sTime}. رابط الدخول يصلك قبل الحصة بخمس دقائق.\n${refText}`, zoom_link_included: false } })

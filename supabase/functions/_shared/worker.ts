@@ -63,7 +63,7 @@ export function assignmentSection(list: Row[]) {
   return `
 
 THEIR OPEN ASSIGNMENTS (for these, this section overrides the pricing and payment guidance above)
-${list.map((a) => `- ${a.a_code ?? `A${a.ref}`}: ${JSON.stringify(a.title)}, price ${a.student_price_final ?? 'not set yet'} ${a.currency ?? ''}${a.due_at ? `, their deadline ${new Date(a.due_at).toLocaleString('en-GB', { timeZone: 'Asia/Dubai', dateStyle: 'medium', timeStyle: 'short' })} Gulf time` : ''}. ${stageOf(a)}`).join('\n')}
+${list.map((a) => `- ${a.a_code ?? `A${a.ref}`}: ${JSON.stringify(a.title)}, price ${a.student_price_final ?? 'not set yet'} ${a.currency ?? ''}${a.due_at ? `, their deadline ${new Date(a.due_at).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' })} Gulf time` : ''}. ${stageOf(a)}`).join('\n')}
 
 An open assignment never limits what you do. They may be asking about something else, such as booking a session or a new request, so handle that normally under the rules above and don't steer them back to the assignment.
 If the price feels high, or they hesitate, try to convince them: this is real work by specialists in the subject, done carefully against their brief and delivered on time, with follow-up from us; good work costs what it costs, and we don't take money and disappear. Ask what is worrying them. Try up to two times before accepting a firm no.

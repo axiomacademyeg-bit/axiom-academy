@@ -216,7 +216,7 @@ export async function confirmSession(
   if (!upErr && !saved?.length) return { ok: false, error: 'stale_coordination' }
   if (upErr) return { ok: false, error: upErr.message }
   if (opts.coordinationFinal && !s.is_test) {
-    const tz = s.student_timezone ?? student?.timezone ?? 'Asia/Qatar'
+    const tz = s.student_timezone ?? student?.timezone ?? 'Africa/Cairo'
     const at = (l: string) => new Date(s.starts_at).toLocaleString(l === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
     await pushUser(db, s.student_id, {
       url: '/dashboard/sessions',
@@ -234,7 +234,7 @@ export async function confirmSession(
   const key = Deno.env.get('RESEND_API_KEY')
   if (opts.coordinationFinal && key && student?.email && !s.is_test) {
     await requireAdminApproval(db, session_id, opts.coordinationRevision)
-    const tz = s.student_timezone ?? student.timezone ?? 'Asia/Qatar'
+    const tz = s.student_timezone ?? student.timezone ?? 'Africa/Cairo'
     const first = esc((student.full_name ?? '').split(' ')[0] || 'there')
     const en = esc(when(s.starts_at, tz, 'en-GB')), ar = esc(when(s.starts_at, tz, 'ar'))
     const html = emailShell({ cmd: 'session --confirm', kicker: 'Session confirmed',

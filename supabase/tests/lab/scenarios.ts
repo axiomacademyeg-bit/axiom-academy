@@ -1,0 +1,275 @@
+// Session scenarios, end to end on a local copy: real SQL (every migration + triggers), the real shared code,
+// WhatsApp / Zoom / email replaced by a recorder. Run through scenarios.sh. Nothing leaves this computer.
+import pg from 'npm:pg@8'
+
+for (const [k, v] of Object.entries({ SUPABASE_URL: 'http://127.0.0.1:54321', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service', WHATSAPP_TOKEN: 'x', WHATSAPP_PHONE_ID: '1',
+  ADMIN_WHATSAPP: '201000000001', ZOOM_ACCOUNT_ID: 'x', ZOOM_CLIENT_ID: 'x', ZOOM_CLIENT_SECRET: 'x', RESEND_API_KEY: 'x', GEMINI_API_KEY: 'x', ANTHROPIC_API_KEY: 'x' })) Deno.env.set(k, v)
+
+type Sent = { to: string; text: string }
+const sent: Sent[] = []
+const real = globalThis.fetch
+globalThis.fetch = (async (i: any, o: any) => {
+  const url = String(i?.url ?? i)
+  if (url.startsWith('http://127.0.0.1:54321')) return real(i, o)
+  const body = typeof o?.body === 'string' ? o.body : ''
+  if (url.includes('graph.facebook.com')) {
+    try {
+      const b = JSON.parse(body)
+      const text = b.text?.body ?? b.interactive?.body?.text ?? (b.template ? `[${b.template.name}] ${JSON.stringify(b.template.components ?? [])}` : body)
+      if (b.to) sent.push({ to: String(b.to), text: String(text) })
+    } catch { /* not a send */ }
+    return Response.json({ messages: [{ id: `wamid.lab.${sent.length}.${Date.now()}` }], data: [] })
+  }
+  if (url.includes('zoom.us/oauth')) return Response.json({ access_token: 'x' })
+  if (url.includes('api.zoom.us')) return new Response(null, { status: 204 })
+  if (url.includes('generativelanguage')) return Response.json({ candidates: [{ content: { parts: [{ text: '{"verdict":"clean"}' }] } }] })
+  return Response.json({ id: 'x' })
+}) as typeof fetch
+
+const pool = new pg.Pool({ host: '127.0.0.1', port: 55488, user: 'postgres', database: 'postgres', max: 4 })
+const q = async (sql: string, args: unknown[] = []) => (await pool.query(sql, args)).rows
+const { createClient } = await import('npm:@supabase/supabase-js@2')
+const db = createClient('http://127.0.0.1:54321', 'service', { auth: { persistSession: false } }) as any
+
+const ST = '11111111-1111-4111-8111-111111111111', TU = '22222222-2222-4222-8222-222222222222', AD = '33333333-3333-4333-8333-333333333333'
+const FR = 'f0000000-0000-4000-8000-000000000001'
+const P = { student: '201000000011', tutor: '201000000022', admin: '201000000001', friend: '201000000055' }
+const M = 60_000
+const iso = (ms: number) => new Date(ms).toISOString()
+const [{ id: SUB }] = await q('select id from subjects limit 1')
+await q(`insert into auth.users(id,aud,role,email,raw_user_meta_data,created_at) values ($1,'authenticated','authenticated','friend@local.test','{"full_name":"Laila Friend"}',now()) on conflict do nothing`, [FR])
+await q(`insert into profiles(id,email,full_name) values ($1,'friend@local.test','Laila Friend') on conflict (id) do nothing`, [FR])
+await q(`alter table profiles disable trigger user`)
+await q(`update profiles set phone=$2, full_name='Laila Friend' where id=$1`, [FR, P.friend])
+await q(`update profiles set timezone=null where id=$1`, [ST])
+await q(`alter table profiles enable trigger user`)
+
+/** A session row exactly as the test needs it (triggers off for the setup only). */
+async function mk(f: Record<string, unknown>) {
+  const id = crypto.randomUUID()
+  const row: Record<string, unknown> = { id, student_id: ST, tutor_id: TU, subject_id: SUB, duration: 60, ...f }
+  const ks = Object.keys(row)
+  const c = await pool.connect()
+  try {
+    await c.query('set session_replication_role = replica')
+    await c.query(`insert into sessions(${ks.join(',')}) values (${ks.map((_, i) => `$${i + 1}`).join(',')})`, ks.map((k) => row[k]))
+  } finally { await c.query('set session_replication_role = origin'); c.release() }
+  return id
+}
+const confirmed = (startsAt: number, extra: Record<string, unknown> = {}) => ({ status: 'scheduled', schedule_state: 'confirmed', admin_approval_status: 'APPROVED', admin_approved_by: AD,
+  admin_approved_at: iso(Date.now() - 86400e3), admin_approval_revision: 1, payment_state: 'paid', payment_amount: 500, starts_at: iso(startsAt), ...extra })
+async function as(uid: string, sql: string, args: unknown[]) {
+  const c = await pool.connect()
+  try {
+    await c.query('begin'); await c.query(`select set_config('request.jwt.claims',$1,true)`, [JSON.stringify({ sub: uid, role: 'authenticated' })])
+    await c.query(sql, args); await c.query('commit')
+  } catch (e) { await c.query('rollback'); throw e } finally {
+    await c.query(`select set_config('request.jwt.claims','{}',false)`) // the local auth.uid() stub cannot read the '' a finished local setting leaves behind
+    c.release()
+  }
+}
+const one = async (id: string) => (await q('select * from sessions where id=$1', [id]))[0]
+const to = (n: string) => sent.filter((m) => m.to === n)
+const logged = async (re: string, since: number) => (await q(`select body from assistant_log where created_at >= $1 and body ~ $2`, [iso(since), re])).length
+
+const results: { name: string; ok: boolean; why: string }[] = []
+async function scenario(name: string, fn: () => Promise<void>) {
+  const before = sent.length
+  try { await fn(); results.push({ name, ok: true, why: '' }) } catch (e) { results.push({ name, ok: false, why: (e as Error).message + (Deno.env.get('STACK') ? '\n' + (e as Error).stack : '') }) }
+  const who = (n: string) => n === P.student ? 'student' : n === P.tutor ? 'tutor' : n === P.admin ? 'admin' : n === P.friend ? 'friend' : n
+  const out = sent.slice(before).map((m) => `   → ${who(m.to)}: ${m.text.replace(/\s+/g, ' ').slice(0, 110)}`)
+  const r = results.at(-1)!
+  console.log(`${r.ok ? '✅' : '❌'} ${name}${r.why ? '  — ' + r.why : ''}`)
+  if (out.length) console.log(out.join('\n'))
+}
+function check(cond: unknown, msg: string) { if (!cond) throw new Error(msg) }
+
+const dis = await import('../../functions/_shared/session-disruption.ts')
+const rec = await import('../../functions/_shared/recording-notifications.ts')
+const cancel = await import('../../functions/_shared/session-cancel.ts')
+const follow = await import('../../functions/_shared/session-followups.ts')
+const life = await import('../../functions/_shared/session-lifecycle.ts')
+const problem = await import('../../functions/_shared/student-problem.ts')
+const now = Date.now()
+
+await scenario('Reschedule: old Zoom history does not end or judge the new time; reminders start over', async () => {
+  const id = await mk(confirmed(now - 3 * 60 * M, { zoom_meeting_id: 'm-old', watchdog_alerted_at: iso(now - 2 * 60 * M), notes_asked_at: iso(now - 2 * 60 * M), reminder_sent_at: iso(now - 3 * 60 * M) }))
+  await q(`insert into session_meetings(meeting_id,session_id,part,started_at,ended_at) values ('m-old',$1,1,$2,$3)`, [id, iso(now - 180 * M), iso(now - 170 * M)])
+  await q(`insert into session_events(dedupe_key,session_id,meeting_id,kind,at) values ($1,$2,'m-old','meeting.started',$3),($4,$2,'m-old','meeting.ended',$5)`, ['s' + id, id, iso(now - 180 * M), 'e' + id, iso(now - 170 * M)])
+  await q('update sessions set starts_at=$2 where id=$1', [id, iso(now + 10 * M)])
+  const s = await one(id)
+  check(!s.watchdog_alerted_at && !s.notes_asked_at && !s.reminder_sent_at, 'per-time stamps were not reset')
+  const acts = await dis.evaluate(db, id, now + 15 * M)
+  check(!acts.some((a: any) => ['finish', 'open'].includes(a.do)), `old meeting judged the new class: ${JSON.stringify(acts)}`)
+  await rec.finalizeEndedSessions(db, now + 30 * M)
+  check((await one(id)).status === 'scheduled', 'the new class was auto-completed from the old meeting')
+})
+
+await scenario('Student cancels a paid class (3 days ahead): credit, Zoom closed, tutor + student + admin told', async () => {
+  const id = await mk(confirmed(now + 3 * 86400e3, { zoom_meeting_id: 'm-cancel', payment_amount: 600 }))
+  const [{ free_session_credits: before }] = await q('select free_session_credits from profiles where id=$1', [ST])
+  await as(ST, `update sessions set status='cancelled' where id=$1`, [id])
+  const t0 = Date.now(); await cancel.handleCancellations(db)
+  const s = await one(id)
+  check(s.cancel_reason === 'student' && s.cancel_handled_at, `reason ${s.cancel_reason}`)
+  const [{ free_session_credits: after }] = await q('select free_session_credits from profiles where id=$1', [ST])
+  check(after === before + 1, `credit ${before} -> ${after}`)
+  check((await q(`select 1 from zoom_revocations where meeting_id='m-cancel'`)).length === 1, 'Zoom meeting not queued for closing')
+  check(to(P.student).some((m) => m.text.includes('رصيد')), 'student not told about the credit')
+  check(to(P.tutor).some((m) => m.text.includes('اتلغت')), 'tutor not told')
+  check(await logged('حصة اتلغت', t0) === 1, 'admin not told')
+  await cancel.handleCancellations(db)
+  const [{ free_session_credits: again }] = await q('select free_session_credits from profiles where id=$1', [ST])
+  check(again === after, 'credit given twice')
+})
+
+await scenario('Student cancels less than 24 hours before a confirmed class: refused', async () => {
+  const id = await mk(confirmed(now + 5 * 60 * M))
+  let refused = false
+  try { await as(ST, `update sessions set status='cancelled' where id=$1`, [id]) } catch (e) { refused = String(e).includes('late_cancel') }
+  check(refused, 'late cancel was allowed')
+})
+
+await scenario('Admin cancels from the dashboard: student + tutor told, reason "admin"', async () => {
+  const id = await mk(confirmed(now + 2 * 86400e3, { payment_state: 'pay_later' }))
+  await as(AD, `update sessions set status='cancelled' where id=$1`, [id])
+  await cancel.handleCancellations(db)
+  const s = await one(id)
+  check(s.cancel_reason === 'admin', `reason ${s.cancel_reason}`)
+  check(to(P.student).some((m) => m.text.includes('للأسف')), 'student not told')
+})
+
+await scenario('A request whose time passed before it was confirmed is cancelled and the student is told', async () => {
+  const id = await mk({ status: 'requested', tutor_id: null, starts_at: iso(now - 5 * M), payment_state: 'none' })
+  await cancel.expireStaleRequests(db)
+  check((await one(id)).cancel_reason === 'expired', 'not expired')
+  await cancel.handleCancellations(db)
+  check(to(P.student).some((m) => m.text.includes('عدّى')), 'student not told')
+})
+
+await scenario('A confirmed class is never expired', async () => {
+  const id = await mk(confirmed(now - 5 * M))
+  await cancel.expireStaleRequests(db)
+  check((await one(id)).status === 'scheduled', 'confirmed class was cancelled')
+  await q('delete from sessions where id=$1', [id]) // keep it out of the link scenarios below
+})
+
+await scenario('Approved late (20 min after start): Zoom links still go out', async () => {
+  const id = await mk(confirmed(now - 20 * M, { zoom_meeting_id: '81234567890', zoom_link: 'https://zoom.us/j/81234567890', student_join_url: 'https://zoom.us/w/81234567890?tk=s', tutor_join_url: 'https://zoom.us/w/81234567890?tk=t' }))
+  const b = sent.length
+  await life.dispatchZoomLinks(db, { nowMs: now })
+  check((await one(id)).reminder_sent_at, 'links never dispatched')
+  const out = sent.slice(b)
+  check(out.some((m) => m.to === P.student && m.text.includes('81234567890?tk=s')) && out.some((m) => m.to === P.tutor && m.text.includes('81234567890?tk=t')), 'a side got no link')
+})
+
+await scenario('No Zoom link for the student: admin is told before the class', async () => {
+  const t0 = Date.now()
+  await mk(confirmed(now + 3 * M, { tutor_join_url: 'https://zoom.us/w/8123?tk=t', zoom_link: null, student_join_url: null }))
+  await life.dispatchZoomLinks(db, { nowMs: now })
+  check(await logged('no Zoom link for the student', t0) >= 1, 'admin not told')
+})
+
+await scenario('Student time zone missing: messages use Cairo time, not Qatar', async () => {
+  const id = await mk(confirmed(Date.parse('2026-12-24T14:00:00Z'), {}))
+  await q('update sessions set student_timezone=null where id=$1', [id])
+  const b = sent.length
+  await life.sendReadinessReminders(db, { sessionId: id, force: true })
+  const msg = sent.slice(b).find((m) => m.to === P.student)?.text ?? ''
+  check(/4:00|٤:٠٠|16:00/.test(msg) && !/5:00|٥:٠٠|17:00/.test(msg), `student saw: ${msg.slice(0, 80)}`)
+})
+
+await scenario('Group class: a friend joining on Zoom counts as the student side (no "unknown person" alert)', async () => {
+  const id = await mk(confirmed(now - 5 * M, { is_group: true, group_size: 2, zoom_meeting_id: 'm-group' }))
+  await q(`insert into session_participants(session_id,student_id,pay_state) values ($1,$2,'paid'),($1,$3,'paid') on conflict do nothing`, [id, ST, FR])
+  const z = (event: string, p: Record<string, unknown>) => dis.ingestZoom(db, { event, event_ts: now, payload: { object: { id: 'm-group', uuid: 'ug', start_time: iso(now - 5 * M), participant: p } } })
+  await q(`insert into session_meetings(meeting_id,session_id,part) values ('m-group',$1,1) on conflict do nothing`, [id])
+  await z('meeting.started', {})
+  await z('meeting.participant_joined', { user_name: 'Karim Test', participant_uuid: 'pt', join_time: iso(now - 4 * M) })
+  await z('meeting.participant_joined', { user_name: 'Laila Friend', participant_uuid: 'pf', join_time: iso(now - 3 * M) })
+  const rows = await q(`select role from session_events where session_id=$1 and participant='pf' and kind='joined'`, [id])
+  check(rows[0]?.role === 'student', `friend role ${rows[0]?.role}`)
+  const acts = await dis.evaluate(db, id, now)
+  check(!acts.some((a: any) => a.kind === 'unidentified'), 'unknown-person alert fired')
+})
+
+await scenario('Group class: friends get the shared meeting link, not the organizer\'s personal one', async () => {
+  const id = await mk(confirmed(now + 4 * M, { is_group: true, group_size: 2, zoom_meeting_id: '8999', zoom_link: 'https://zoom.us/j/8999', student_join_url: 'https://zoom.us/w/8999?tk=ORGANIZER', tutor_join_url: 'https://zoom.us/w/8999?tk=t' }))
+  await q(`insert into session_participants(session_id,student_id,pay_state) values ($1,$2,'paid'),($1,$3,'paid') on conflict do nothing`, [id, ST, FR])
+  const b = sent.length
+  await life.dispatchZoomLinks(db, { nowMs: now })
+  const f = sent.slice(b).filter((m) => m.to === P.friend).map((m) => m.text).join(' ')
+  check(/"8999"|zoom\.us\/j\/8999/.test(f) && !f.includes('ORGANIZER'), `friend got: ${f.slice(0, 300) || 'nothing'}`)
+})
+
+await scenario('Zoom ended 20 min ago, nobody pressed anything: class completes AND the tutor is asked for notes', async () => {
+  const id = await mk(confirmed(now - 80 * M, { zoom_meeting_id: 'm-fin' }))
+  await q(`insert into session_meetings(meeting_id,session_id,part,started_at,ended_at) values ('m-fin',$1,1,$2,$3)`, [id, iso(now - 80 * M), iso(now - 20 * M)])
+  await q(`insert into session_events(dedupe_key,session_id,meeting_id,kind,at) values ($1,$2,'m-fin','meeting.ended',$3)`, ['f' + id, id, iso(now - 20 * M)])
+  const b = sent.length
+  await rec.finalizeEndedSessions(db, now)
+  const s = await one(id)
+  check(s.status === 'completed' && s.notes_asked_at, `status ${s.status}, notes asked ${s.notes_asked_at}`)
+  check(sent.slice(b).some((m) => m.to === P.tutor), 'tutor not asked for notes')
+})
+
+await scenario('Notes reminders: 15, 30, 60 min (admin told at 60), then every 10 min; never twice; stop when notes arrive', async () => {
+  const id = await mk({ ...confirmed(now - 3 * 60 * M), status: 'completed', finished_at: iso(now - 2 * 60 * M), notes_asked_at: iso(now - 16 * M) })
+  const tut = () => to(P.tutor).filter((m) => m.text.includes('ملاحظات')).length
+  const n0 = tut()
+  await follow.notesReminders(db, now); await follow.notesReminders(db, now)
+  check((await one(id)).notes_reminders === 1 && tut() === n0 + 1, 'reminder at 15 min missing or doubled')
+  await q('update sessions set notes_asked_at=$2 where id=$1', [id, iso(now - 31 * M)]); await follow.notesReminders(db, now)
+  const t0 = Date.now()
+  await q('update sessions set notes_asked_at=$2 where id=$1', [id, iso(now - 61 * M)]); await follow.notesReminders(db, now)
+  check((await one(id)).notes_reminders === 3 && await logged('ملاحظات الحصة بعد ساعة', t0) === 1, 'reminder/admin alert at 60 min')
+  await q('update sessions set notes_asked_at=$2 where id=$1', [id, iso(now - 71 * M)]); await follow.notesReminders(db, now)
+  await q('update sessions set notes_asked_at=$2 where id=$1', [id, iso(now - 79 * M)]); await follow.notesReminders(db, now)
+  check((await one(id)).notes_reminders === 4, `every-10-minutes step wrong: ${(await one(id)).notes_reminders}`)
+  await q('update sessions set notes_asked_at=$2, notes_received_at=now() where id=$1', [id, iso(now - 95 * M)]); await follow.notesReminders(db, now)
+  check((await one(id)).notes_reminders === 4, 'reminded after notes arrived')
+  check([0, 1, 2, 3, 4].map(follow.NOTES_REMINDER_MIN).join() === '15,30,60,70,80', 'schedule')
+})
+
+await scenario('Unpaid class 2 hours before start: admin told once, class not cancelled', async () => {
+  const id = await mk({ status: 'requested', payment_state: 'link_sent', payment_amount: 400, starts_at: iso(now + 90 * M) })
+  const t0 = Date.now()
+  await follow.unpaidBeforeStart(db, now); await follow.unpaidBeforeStart(db, now)
+  check(await logged('الدفع لسه ما خلصش', t0) === 1, 'admin alert missing or doubled')
+  check((await one(id)).status === 'requested', 'class was cancelled')
+})
+
+await scenario('Student "I have a problem": admin + tutor told, class held, admin resolves, both told', async () => {
+  const id = await mk(confirmed(now + 4 * M))
+  const t0 = Date.now(), b = sent.length
+  const r = await problem.reportStudentProblem(db, id)
+  check(r.ok && r.first, 'not reported')
+  check(sent.slice(b).some((m) => m.to === P.tutor && m.text.includes('مشكلة')), 'tutor not told')
+  check(await logged('عندي مشكلة', t0) === 1, 'admin not told')
+  const acts = await dis.evaluate(db, id, now + 25 * M)
+  check(acts.length === 0, `class not held: ${JSON.stringify(acts)}`)
+  const b2 = sent.length
+  check((await problem.resolveStudentProblem(db, id, null)).ok, 'resolve failed')
+  const out = sent.slice(b2)
+  check(out.some((m) => m.to === P.student && m.text.includes('اتحلت')) && out.some((m) => m.to === P.tutor && m.text.includes('اتحلت')), 'both not told')
+})
+
+await scenario('"I have a problem" then the class is moved: the report does not block the new time', async () => {
+  const id = await mk(confirmed(now + 4 * M))
+  await problem.reportStudentProblem(db, id)
+  await q('update sessions set starts_at=$2 where id=$1', [id, iso(now + 2 * 86400e3)])
+  check((await q(`select 1 from session_incidents where session_id=$1 and status='open'`, [id])).length === 0, 'report still open after the move')
+})
+
+await scenario('Recording ready in a group class: the friend is told too', async () => {
+  const id = await mk({ ...confirmed(now - 5 * 60 * M), status: 'completed', is_group: true, group_size: 2, finished_at: iso(now - 4 * 60 * M), recording_drive_id: 'drv-1' })
+  await q(`insert into session_participants(session_id,student_id,pay_state) values ($1,$2,'paid'),($1,$3,'paid') on conflict do nothing`, [id, ST, FR])
+  const b = sent.length
+  await rec.notifyReadyRecordings(db, { now, sendEmail: async () => true, push: (async () => {}) as any })
+  check(sent.slice(b).some((m) => m.to === P.friend), 'friend not told')
+})
+
+const bad = results.filter((r) => !r.ok)
+console.log(`\n${results.length - bad.length}/${results.length} scenarios passed`)
+await pool.end()
+Deno.exit(bad.length ? 1 : 0)

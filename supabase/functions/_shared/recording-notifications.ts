@@ -125,6 +125,17 @@ export async function notifyReadyRecordings(
         en: { title: 'Recording ready', body: `Your ${title} recording is ready to watch.` },
         ar: { title: 'التسجيل جاهز', body: `تسجيل حصة ${title} جاهز للمشاهدة.` },
       }).catch(() => {})
+      // Group class: every friend who joined gets the same notice (the recording opens from their dashboard too).
+      const seats = await Promise.resolve().then(() => db.from('session_participants').select('student_id').eq('session_id', s.id).neq('student_id', s.student_id))
+        .then((r) => r.data ?? []).catch(() => [] as { student_id: string }[])
+      for (const seat of seats) {
+        try {
+          const { data: f } = await db.from('profiles').select('phone').eq('id', seat.student_id).maybeSingle()
+          const fTo = waNumber(f?.phone)
+          if (fTo) await sendWa(db, fTo, recordingReadyWaBody(title, code), recordingReadyTemplate(title)).catch(() => null)
+          await push(db, seat.student_id as string, { url: '/dashboard/sessions', en: { title: 'Recording ready', body: `Your ${title} recording is ready to watch.` }, ar: { title: 'التسجيل جاهز', body: `تسجيل حصة ${title} جاهز للمشاهدة.` } }).catch(() => {})
+        } catch (e) { console.error('[recording] friend notice', e) }
+      }
       sent++
     } else {
       failed++
@@ -223,15 +234,18 @@ export async function finalizeEndedSessions(db: SupabaseClient, now = Date.now()
   const [{ data: meetings }, { data: incidents }, { data: events }] = await Promise.all([
     db.from('session_meetings').select('session_id, started_at, ended_at').in('session_id', ids),
     db.from('session_incidents').select('session_id').in('session_id', ids).is('resolved_at', null),
-    db.from('session_events').select('session_id').in('session_id', ids),
+    db.from('session_events').select('session_id, at').in('session_id', ids),
   ])
   const openIncidents = new Set(((incidents ?? []) as Row[]).map((i) => i.session_id))
-  const eventSessions = new Set(((events ?? []) as Row[]).map((e) => e.session_id))
 
   let finalized = 0, alerted = 0
   for (const s of rows) {
-    const mine = ((meetings ?? []) as Row[]).filter((m) => m.session_id === s.id)
-    const plan = planSessionFinalization(s, mine, openIncidents.has(s.id), eventSessions.has(s.id), now)
+    // Meetings and events from before a reschedule belong to the old time.
+    const since = Date.parse(String(s.starts_at)) - 60 * 60_000
+    const recent = (iso: unknown) => typeof iso === 'string' && Date.parse(iso) >= since
+    const mine = ((meetings ?? []) as Row[]).filter((m) => m.session_id === s.id && (recent(m.started_at) || recent(m.ended_at)))
+    const hasEvents = ((events ?? []) as Row[]).some((e) => e.session_id === s.id && recent(e.at))
+    const plan = planSessionFinalization(s, mine, openIncidents.has(s.id), hasEvents, now)
     if (!plan) continue
     if (plan.action === 'alert_no_activity') {
       const { data: claimed } = await db.from('sessions')
@@ -245,13 +259,12 @@ export async function finalizeEndedSessions(db: SupabaseClient, now = Date.now()
       }
       continue
     }
-    const { data: updated } = await db.from('sessions')
-      .update({ finished_at: plan.finished_at, status: 'completed', lifecycle_state: 'COMPLETED' })
-      .eq('id', s.id)
-      .eq('status', 'scheduled')
-      .is('finished_at', null)
-      .select('id')
-    if (updated?.length) finalized++
+    // The same finish as a tutor's "done" or Zoom's end: completed, then the notes request and the student's menu.
+    const { finishSession } = await import('./session-disruption.ts')
+    if (await finishSession(db, s.id, 'zoom').catch((e) => { console.error('[finalize] finish', s.id, e); return false })) {
+      await db.from('sessions').update({ finished_at: plan.finished_at }).eq('id', s.id)
+      finalized++
+    }
   }
   return { finalized, alerted }
 }

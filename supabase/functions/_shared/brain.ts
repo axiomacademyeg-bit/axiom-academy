@@ -70,7 +70,7 @@ export async function brainContext(db: SupabaseClient, number: string, beforeIso
   const ids = students.map((p) => p.id)
   const tutorIds = tutors.map((p) => p.id)
   const before = beforeIso ?? new Date(Date.now() + 60e3).toISOString()
-  const defaultTz = mine.find((p) => p.timezone)?.timezone ?? COUNTRY.find(([code]) => from.startsWith(code))?.[1] ?? (role === 'tutor' ? 'Africa/Cairo' : 'Asia/Qatar')
+  const defaultTz = mine.find((p) => p.timezone)?.timezone ?? COUNTRY.find(([code]) => from.startsWith(code))?.[1] ?? (role === 'tutor' ? 'Africa/Cairo' : 'Africa/Cairo')
 
   // The last 40 messages on both lines, oldest first. "us" = what we sent (bot or the admin typing on the phone).
   const [pi, ti, to] = await Promise.all([

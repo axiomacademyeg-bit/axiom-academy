@@ -98,7 +98,7 @@ export async function coordinationMaintenance(db: SupabaseClient) {
           const { data: person } = await db.from('profiles').select('phone,timezone,email').eq('id', id).single()
           const to = waNumber(person?.phone)
           const party = id === c.student_id ? 'student' : 'tutor'
-          const formattedTime = stamp(c.proposed_at, (id === c.student_id ? session.student_timezone : null) || person?.timezone || (id === c.tutor_id ? 'Africa/Cairo' : 'Asia/Qatar'))
+          const formattedTime = stamp(c.proposed_at, (id === c.student_id ? session.student_timezone : null) || person?.timezone || (id === c.tutor_id ? 'Africa/Cairo' : 'Africa/Cairo'))
           const refText = `S${c.session_id.slice(0, 8)} / ${c.revision}`
           const payState = String((session as { payment_state?: string }).payment_state ?? 'none')
           const owedAmt = Number((session as { payment_amount?: number | null }).payment_amount ?? 0)
@@ -145,11 +145,11 @@ export async function coordinationMaintenance(db: SupabaseClient) {
         // First attempt only: a retried WhatsApp message must not buzz the phone again.
         if (!session.is_test && job.delivery_state === 'unknown') await pushUser(db, id, { url: id === c.tutor_id ? '/tutor' : '/dashboard/sessions', en: { title: 'New session time proposed', body: 'Accept it or suggest another time.' }, ar: { title: 'طلب تغيير ميعاد الحصة', body: 'وافق على الميعاد الجديد أو اقترح ميعاد تاني.' } })
         if (!to) throw new Error('رقم الطرف الآخر غير متاح')
-        const sent = await sendScheduleMessage(db, to, c.expected_party, 'session_time_offer', stamp(c.proposed_at, (id === c.student_id ? session.student_timezone : null) || person?.timezone || (id === c.tutor_id ? 'Africa/Cairo' : 'Asia/Qatar')), `S${c.session_id.slice(0, 8)} / ${c.revision}`, { sessionId: c.session_id, revision: c.revision })
+        const sent = await sendScheduleMessage(db, to, c.expected_party, 'session_time_offer', stamp(c.proposed_at, (id === c.student_id ? session.student_timezone : null) || person?.timezone || (id === c.tutor_id ? 'Africa/Cairo' : 'Africa/Cairo')), `S${c.session_id.slice(0, 8)} / ${c.revision}`, { sessionId: c.session_id, revision: c.revision })
         let emailed = Boolean(job.email_sent_at)
         if (!emailed && id === c.student_id && person?.email && Deno.env.get('RESEND_API_KEY')) {
           try {
-            const date = stamp(c.proposed_at, session.student_timezone || person.timezone || 'Asia/Qatar')
+            const date = stamp(c.proposed_at, session.student_timezone || person.timezone || 'Africa/Cairo')
             const response = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: 'Axiom Academy <customerservice@axiomacademyeg.com>', to: [person.email], subject: 'Session time proposal / اقتراح موعد للحصة', html: emailShell({ cmd: 'session --propose', kicker: 'New time proposed', title: 'Session time proposal', body: 'A new time has been proposed for your session.', box: esc(date), cta: { href: 'https://axiomacademyeg.com/dashboard/sessions', label: 'Review time' }, ar: 'عندك اقتراح موعد جديد للحصة، وافق عليه أو اقترح موعدًا آخر.' }) }) })
             emailed = response.ok
           } catch { /* Delivery is still tracked independently through WhatsApp. */ }
@@ -398,7 +398,7 @@ export async function handleSessionCoordination(db: SupabaseClient, m: Incoming)
   }
   const reply = (body: string) => replyScheduleMessage(db, m.from!, me.role, m._phoneId, body, m.id)
   const { data: sessionZone } = me.role === 'student' ? await db.from('sessions').select('student_timezone').eq('id', c.session_id).maybeSingle() : { data: null }
-  const zone = sessionZone?.student_timezone || me.timezone || (me.role === 'tutor' ? 'Africa/Cairo' : 'Asia/Qatar')
+  const zone = sessionZone?.student_timezone || me.timezone || (me.role === 'tutor' ? 'Africa/Cairo' : 'Africa/Cairo')
   const simpleAccept = /^(yes|ok|okay|موافق|نعم|تمام|مناسب|يناسبني)[.!\s]*$/i.test(text)
   const dateOnly = /(?:بعد\s*بكر[ةه]|بكر[ةه]|tomorrow)/i.test(text) && !/[0-9٠-٩]|صباح|مساء|ظهر|عصر|مغرب|ليل|فجر|noon|midnight/i.test(text)
   let parsed: { action?: string; at?: string } | null = m._button === 'offer_tutor:decline' ? { action: 'reject' } : simpleAccept ? { action: 'accept' } : dateOnly ? { action: 'clarify' } : null

@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
       const { data: a } = await asUser.from('assignments').select('id, title, details, kind, due_at, student_id').eq('id', body.assignment_id).maybeSingle()
       if (!a) return json({ error: 'not_found' }, 404)
       const { data: st } = await db.from('profiles').select('timezone').eq('id', a.student_id).maybeSingle()
-      const r = await analyzeBrief(db, a, st?.timezone ?? 'Asia/Qatar')
+      const r = await analyzeBrief(db, a, st?.timezone ?? 'Africa/Cairo')
       // A student's new request: tell the admin's assistant, with the AI's tutor suggestion.
       if (a.student_id === user.id && body.notify !== false) {
         const { data: full } = await db.from('assignments').select('*').eq('id', a.id).single()

@@ -1,5 +1,5 @@
 import { runWhatsAppPurchases } from '../_shared/whatsapp-conversions.ts'
-import { adminCard } from '../_shared/admin-card.ts'
+import { adminCard, sessionCard } from '../_shared/admin-card.ts'
 import { coordinationMaintenance, checkTutorOfferSla } from '../_shared/session-coordination.ts'
 import { checkSessionPayments, checkTrialSessions } from '../_shared/session-payment.ts'
 import { scanTranscripts, summarizeSessions } from '../_shared/transcript-scan.ts'
@@ -56,6 +56,7 @@ Deno.serve(async (req) => {
   try { await scanTranscripts(db) } catch (e) { console.error('[reminders] transcript scan', e) }
   try { await summarizeSessions(db) } catch (e) { console.error('[reminders] study summary', e) }
   try { await finalizeEndedSessions(db) } catch (e) { console.error('[reminders] finalize ended', e) }
+  try { const c = await import('../_shared/session-cancel.ts'); await c.expireStaleRequests(db); await c.handleCancellations(db) } catch (e) { console.error('[reminders] cancellations', e) }
   try { await processZoomRevocations(db) } catch (e) { console.error('[reminders] zoom revocations', e) }
   // Admin-only button self-test, requested by setting assistant_state.button_test_request (sends only to admin numbers).
   const { data: btReq } = await db.from('assistant_state').select('value').eq('key', 'button_test_request').maybeSingle()
@@ -71,28 +72,17 @@ Deno.serve(async (req) => {
   const now = Date.now()
   try { await sendReadinessReminders(db, { nowMs: now }) } catch (e) { console.error('[reminders] readiness', e) }
   const out = await dispatchZoomLinks(db, { nowMs: now, clearStale: () => clearStaleMeetings(db) })
-  try { await runNoShowWatchdog(db, { nowMs: now }) } catch (e) { console.error('[reminders] watchdog', e) }
+  // One no-show flow only: with Zoom participant events on, session-disruption handles it (remind at +10, admin at +15).
+  try {
+    const { data: tracking } = await db.from('assistant_state').select('value').eq('key', 'zoom_participant_events').maybeSingle()
+    if (!tracking?.value) await runNoShowWatchdog(db, { nowMs: now })
+  } catch (e) { console.error('[reminders] watchdog', e) }
   try { await runAssignmentOutboxWorker(db, { nowMs: now }) } catch (e) { console.error('[reminders] assignment outbox', e) }
   try { await runExamAndChurnReminders(db, now) } catch (e) { console.error('[reminders] exam reminders', e) }
   try { await flushMetaCapiEvents(db) } catch (e) { console.error('[reminders] meta capi flush', e) }
-  // After-session notes: 10 minutes after a session ends, ask the tutor to reply with notes (whatsapp-webhook collects them).
-  const { data: ended } = await db.from('sessions').select('id, tutor_id, student_id, subject_id, starts_at, duration')
-    .eq('schedule_state', 'confirmed').eq('admin_approval_status', 'APPROVED').in('status', ['scheduled', 'completed']).not('tutor_id', 'is', null).is('notes_requested_at', null)
-    .gte('starts_at', new Date(now - 12 * 3600e3).toISOString()).lte('starts_at', new Date(now).toISOString())
-  for (const s of ended ?? []) {
-    const end = Date.parse(s.starts_at) + s.duration * 60000
-    if (end > now - 10 * 60000 || end < now - 3 * 3600e3) continue               // 10 min to 3 h after the end
-    const { data: claimed } = await db.from('sessions').update({ notes_requested_at: new Date().toISOString() }).eq('id', s.id).is('notes_requested_at', null).select('id')
-    if (!claimed?.length) continue
-    const [{ data: tutor }, { data: student }, { data: subject }] = await Promise.all([
-      db.from('profiles').select('full_name, phone').eq('id', s.tutor_id!).maybeSingle(),
-      db.from('profiles').select('full_name').eq('id', s.student_id).maybeSingle(),
-      s.subject_id ? db.from('subjects').select('title').eq('id', s.subject_id).maybeSingle() : Promise.resolve({ data: null }),
-    ])
-    const to = waNumber(tutor?.phone ?? null)
-    if (!to) continue
-    await waTemplate(to, 'tutor_session_notes', [first(tutor?.full_name, 'there'), subject?.title ?? 'tutoring', first(student?.full_name, 'your student')])
-  }
+  // After-session notes: asked once by finishSession (tutor done / Zoom end / auto-complete), then reminded here.
+  try { await (await import('../_shared/session-followups.ts')).notesReminders(db, now) } catch (e) { console.error('[reminders] notes reminders', e) }
+  try { await (await import('../_shared/session-followups.ts')).unpaidBeforeStart(db, now) } catch (e) { console.error('[reminders] unpaid before start', e) }
 
   // Recordings: remind 12 hours before Zoom deletes them (48 h after ready), then clear dead links.
   const h = (n: number) => new Date(now - n * 3600e3).toISOString()
@@ -107,7 +97,7 @@ Deno.serve(async (req) => {
     ])
     if (!student?.email) continue
     const title = subject?.title ?? 'your session'
-    const until = when(new Date(Date.parse(s.recording_ready_at!) + 48 * 3600e3).toISOString(), s.student_timezone ?? 'Asia/Qatar', 'en')
+    const until = when(new Date(Date.parse(s.recording_ready_at!) + 48 * 3600e3).toISOString(), s.student_timezone ?? 'Africa/Cairo', 'en')
     const html = emailShell({ cmd: 'recording --expiring', kicker: 'Last chance · 12 hours left', title: escHtml(title),
       body: `Your session recording will be deleted on <b style="color:#C6F432">${escHtml(until)}</b> (your time).`,
       cta: { href: escHtml(s.recording_url!), label: 'Watch now' }, ar: 'سيُحذف تسجيل جلستك خلال 12 ساعة — شاهده الآن.' })
@@ -274,3 +264,4 @@ async function deliverNotes(db: SupabaseClient) {
     }
   }
 }
+

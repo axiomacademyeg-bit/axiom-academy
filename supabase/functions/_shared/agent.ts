@@ -584,7 +584,7 @@ const WRITE: Record<string, { description: string; parameters: Record<string, un
     summary: async ({ db }, { session_id }) => sessionLabel(db, session_id, `Cancel`),
     run: async ({ db, adminId }, { session_id }) => {
       await revokeSessionZoom(db, session_id, 'CANCELLED', adminId ?? null)
-      const { data } = await db.from('sessions').update({ status: 'cancelled', lifecycle_state: 'CANCELLED' }).eq('id', session_id).select('id')
+      const { data } = await db.from('sessions').update({ status: 'cancelled', lifecycle_state: 'CANCELLED', cancel_reason: 'admin' }).eq('id', session_id).select('id')
       return data?.length ? '✅ Cancelled and Zoom meeting revoked.' : '❌ Session not found.'
     },
   },
