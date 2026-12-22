@@ -2,7 +2,8 @@
 // Photos are listed, not read (the owner forwards them with the materials as they are).
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { askJson, filePart, suggestTutors } from './ai.ts'
-import { driveToken, driveDownload, notifyAdmin } from './relay.ts'
+import { driveToken, driveDownload, notifyAdmin, waNumber } from './relay.ts'
+import { sendSessionUpdate } from './session-messaging.ts'
 import { adminCard, type CardRow } from './admin-card.ts'
 
 type Part = Record<string, unknown>
@@ -129,4 +130,21 @@ async function alertOne(db: SupabaseClient, s: any, fmt: (iso: string) => string
     const lines = [adminCard({ icon: urgent ? '🚨' : '📅', title: urgent ? 'حجز عاجل (أقل من 3 ساعات)' : 'حجز جديد', code: `S-${s.ref}`, rows, ask: urgent ? 'اختار مدرّس متاح دلوقتي، أو كلّم الطالب لميعاد تاني' : b?.picks.length ? 'ابعت رقم المدرّس أو اسمه' : 'ابعت اسم المدرّس' })]
     await notifyAdmin(db, lines.join('\n'))
   }
+}
+
+/** Scenario 6: a student changed a booking that is still waiting for approval → the admin hears, and the tutor if one is attached. */
+export async function requestEdited(db: SupabaseClient, sessionId: string, studentId: string): Promise<'sent' | 'skipped'> {
+  const { data: s } = await db.from('sessions').select('id, ref, student_id, tutor_id, status, starts_at, duration, subject:subjects(title)').eq('id', sessionId).eq('student_id', studentId).maybeSingle()
+  if (!s || s.status !== 'requested') return 'skipped'
+  const { data: st } = await db.from('profiles').select('full_name').eq('id', studentId).maybeSingle()
+  const title = (s as any).subject?.title ?? 'session'
+  const when = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(s.starts_at)) + ' Cairo'
+  await notifyAdmin(db, `✏️ *S-${s.ref}* · ${String(st?.full_name ?? 'The student').split(' ')[0]} edited a booking that is still waiting for approval: ${title}, now ${when}, ${s.duration} min.\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`).catch(() => {})
+  if (s.tutor_id) {
+    const { data: t } = await db.from('profiles').select('phone').eq('id', s.tutor_id).maybeSingle()
+    const to = waNumber(t?.phone)
+    const msg = `✏️ الطالب عدّل طلب حصة ${title} (S-${s.ref}). الميعاد المطلوب دلوقتي: ${when}. هنأكد لك بعد مراجعة الإدارة.`
+    if (to) await sendSessionUpdate(db, to, 'tutor', msg, [{ name: 'session_live_update', params: [title, msg] }]).catch(() => ({ id: null }))
+  }
+  return 'sent'
 }

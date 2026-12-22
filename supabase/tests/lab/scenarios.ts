@@ -917,6 +917,129 @@ await scenario('"Same tutor again": the tutor who taught the student is first in
   check(b2?.picks?.[0]?.tutor_id !== NT, 'busy tutor put first')
 })
 
+// ── Requests, edits, questions, payments (scenarios 1, 6, 14, 18, 25, 44) ──
+await scenario('A booking with a photo: one admin card with the photo counted and the suggested tutors', async () => {
+  const t = Date.now()
+  const id = await mk({ status: 'requested', tutor_id: null, starts_at: iso(t + 15 * 86400e3), created_at: iso(t - 2 * M), request_note: 'entropy questions' })
+  const [{ student_id: owner }] = await q('select student_id from subjects where id=$1', [SUB])
+  const fid = crypto.randomUUID()
+  await q(`insert into files(id,subject_id,student_id,session_id,original_name,storage_path,mime_type,size) values ($1,$2,$3,$4,'board.png',$5,'image/png',1000)`, [fid, SUB, owner, id, `${owner}/${SUB}/${fid}.png`])
+  const { ref } = await one(id)
+  const b = sent.length
+  await intake.alertNewRequests(db, (x: string) => x)
+  const card = sent.slice(b).filter((m) => m.to === P.admin && m.text.includes(`S-${ref}`))
+  check(card.length === 1, `admin cards: ${card.length}`)
+  check(card[0].text.includes('photo'), 'photo not counted')
+  check((await one(id)).request_alerted_at, 'not stamped')
+})
+
+await scenario('Student edits a waiting request: admin told, attached tutor told (no price, no name); a confirmed class is skipped', async () => {
+  const id = await mk({ status: 'requested', tutor_id: TU, starts_at: iso(Date.now() + 16 * 86400e3), lifecycle_state: 'SLOT_NEGOTIATING' })
+  const a0 = sent.filter((m) => m.to === P.admin).length, t0 = toCount(P.tutor, 'الطالب عدّل طلب')
+  check(await intake.requestEdited(db, id, ST) === 'sent', 'not sent')
+  check(sent.filter((m) => m.to === P.admin).length > a0, 'admin not told')
+  check(toCount(P.tutor, 'الطالب عدّل طلب') > t0, 'tutor not told')
+  const c = await mk(confirmed(Date.now() + 17 * 86400e3))
+  check(await intake.requestEdited(db, c, ST) === 'skipped', 'confirmed class treated as a request')
+})
+
+await scenario('Student presses "change time" on a reminder: admin + tutor told, the class stays at its time', async () => {
+  const S = Date.now() + 3 * 3600e3
+  const id = await mk(confirmed(S))
+  const qid = crypto.randomUUID().replace(/-/g, '').slice(0, 12)
+  await q(`insert into wa_questions(id,kind,session_id,party,to_number,ref,expires_at) values ($1,'reminder',$2,'student',$3,'{}',$4)`, [qid, id, P.student, iso(Date.now() + 3600e3)])
+  const a0 = sent.filter((m) => m.to === P.admin).length, t0 = toCount(P.tutor, 'طلب تغيير ميعاد')
+  await buttons.handlePress(db, { from: P.student, type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: `q:${qid}:change` } } }, { reply: async (to: string, _p: unknown, body: string) => { sent.push({ to, text: body }) } })
+  check(sent.filter((m) => m.to === P.admin).length > a0, 'admin not told')
+  check(toCount(P.tutor, 'طلب تغيير ميعاد') > t0, 'tutor not told')
+  const after = (await one(id)).starts_at
+  check(Math.abs(new Date(after).getTime() - S) < 1000, `time changed on its own: ${after} vs ${iso(S)}`)
+})
+
+await scenario('After a class the student asks the tutor with a phone number in it: the tutor never sees the number', async () => {
+  await mk({ ...confirmed(Date.now() - 2 * 86400e3, { tutor_id: TU }), status: 'completed', finished_at: iso(Date.now() - 2 * 86400e3) })
+  const academy = await import('../../functions/_shared/academy.ts')
+  const b = sent.length
+  await academy.askTutor(db, ST, null, 'ممكن تكلمني على 01012345678؟ وعندي سؤال في قانون الانتروبي')
+  check(!sent.slice(b).some((m) => m.to === P.tutor && /01012345678|1012345678/.test(m.text)), 'tutor saw the number')
+  const leaked = await q(`select 1 from support_messages where body ~ '1012345678' and status = 'delivered'`)
+  check(!leaked.length, 'a delivered chat message still has the number')
+})
+
+const zoomMeeting = (prev: typeof fetch) => (async (i: any, o: any) => {
+  const url = String(i?.url ?? i)
+  if (url.includes('api.zoom.us/v2/users/me/meetings') && (o?.method ?? 'GET') === 'POST') return Response.json({ id: 90000000000 + Math.floor(Math.random() * 1e6), uuid: 'u', join_url: 'https://zoom.us/j/9000', start_url: 'https://zoom.us/s/9000', password: 'x' })
+  if (url.includes('api.zoom.us') && url.includes('/registrants') && (o?.method ?? 'GET') === 'POST') return Response.json({ registrant_id: 'r' + Math.random(), join_url: 'https://zoom.us/w/9000?tk=' + Math.random().toString(36).slice(2) })
+  return prev(i, o)
+}) as typeof fetch
+async function agreedClass(at: number) {
+  const id = await mk({ status: 'requested', tutor_id: TU, starts_at: iso(at), lifecycle_state: 'PENDING_ADMIN_APPROVAL', admin_approval_status: 'PENDING', schedule_state: 'awaiting_admin' })
+  await q(`insert into session_coordination(session_id,tutor_id,student_id,proposed_at,expected_party,revision,state,agreed_at,student_consented,updated_at) values ($1,$2,$3,$4,'tutor',1,'agreed',now(),true,now())`, [id, TU, ST, iso(at)])
+  return id
+}
+
+await scenario('"Pay later": the admin confirms with an amount, the class is confirmed and the amount is owed', async () => {
+  const pay = await import('../../functions/_shared/session-payment.ts')
+  const prev = globalThis.fetch; globalThis.fetch = zoomMeeting(prev)
+  try {
+    const id = await agreedClass(Date.now() + 18 * 86400e3)
+    const out = await pay.confirmPayLater(db, id, { id: AD }, { amount: 300 })
+    const s = await one(id)
+    check(s.payment_state === 'pay_later' && Number(s.payment_amount) === 300, `not owed: ${s.payment_state} ${s.payment_amount} / ${out}`)
+    check(s.schedule_state === 'confirmed' || /confirm/i.test(out), `not confirmed: ${s.schedule_state} / ${out}`)
+  } finally { globalThis.fetch = prev }
+})
+
+await scenario('Paid by receipt: the admin verifies it and the class is confirmed', async () => {
+  const pay = await import('../../functions/_shared/session-payment.ts')
+  const prev = globalThis.fetch; globalThis.fetch = zoomMeeting(prev)
+  try {
+    const id = await agreedClass(Date.now() + 19 * 86400e3)
+    await q(`update sessions set payment_state='proof_submitted', payment_amount=300, payment_currency='EGP', payment_received_amount=300, payment_proof_drive_id='drv-proof' where id=$1`, [id])
+    const out = await pay.verifySessionPayment(db, id, { id: AD })
+    const s = await one(id)
+    check(s.payment_state === 'paid', `not paid: ${s.payment_state} / ${out}`)
+    check(s.schedule_state === 'confirmed' || /confirm/i.test(out), `not confirmed: ${s.schedule_state} / ${out}`)
+  } finally { globalThis.fetch = prev }
+})
+
+// ── A request offered to several tutors at once (scenario 8) ──
+await scenario('Offered to two tutors: the first to accept takes it, the second is refused and the other tutor is told', async () => {
+  await teach(true, true)
+  const id = await mk({ status: 'requested', tutor_id: null, starts_at: iso(Date.now() + 20 * 86400e3) })
+  const r = await sessionsMod.assignSessionTutor(db, id, { tutorIds: [NT, T3] })
+  check(r.ok, `offer failed: ${JSON.stringify(r)}`)
+  const b = sent.length
+  const first = await coord.claimTutorSlot(db, id, NT)
+  check(first.ok, `first accept failed: ${JSON.stringify(first)}`)
+  const second = await coord.claimTutorSlot(db, id, T3)
+  check(!second.ok, 'second tutor also got it')
+  check((await one(id)).tutor_id === NT, 'wrong tutor kept the class')
+  check(sent.slice(b).some((m) => m.to === P3), 'the other tutor was not told')
+  await teach(true, false)
+})
+
+// ── A friend in a group class never pays (scenario 19) ──
+await scenario('Unpaid group seat: last reminder under 12 h (warns about the release), seat released 2 h before; friend, organizer and admin told; class goes on', async () => {
+  const gn = await import('../../functions/_shared/group-notices.ts')
+  const t = Date.now(), S = t + 10 * 3600e3
+  const id = await mk(confirmed(S, { is_group: true, group_size: 2, student_count: 2 }))
+  await q(`insert into session_participants(session_id,student_id,pay_state,pay_amount,pay_price_at) values ($1,$2,'awaiting',150,$3) on conflict (session_id,student_id) do update set pay_state='awaiting', pay_amount=150, pay_price_at=$3, pay_reminder_at=null, pay_overdue_alerted_at=null`, [id, FR, iso(t - 8 * 3600e3)])
+  const f0 = toCount(P.friend, 'آخر تذكير')
+  await gn.checkGroupPayments(db, t)
+  const [st1] = await q('select pay_reminder_at, pay_overdue_alerted_at from session_participants where session_id=$1 and student_id=$2', [id, FR])
+  check(st1?.pay_overdue_alerted_at, `last reminder not stamped: ${JSON.stringify(st1)} sent=${JSON.stringify(sent.filter((m) => m.to === P.friend).slice(-2))}`)
+  check(toCount(P.friend, 'آخر تذكير') > f0 && toCount(P.friend, 'هيتلغي تلقائي') > 0, 'no last reminder with the release warning')
+  await q('update session_participants set pay_overdue_alerted_at=$3 where session_id=$1 and student_id=$2', [id, FR, iso(t)])
+  check((await q('select 1 from session_participants where session_id=$1 and student_id=$2', [id, FR])).length === 1, 'released too early')
+  const r0 = toCount(P.friend, 'اتلغى'), o0 = toCount(P.student, 'مكانه اتلغى')
+  await gn.checkGroupPayments(db, S - 90 * M)
+  check(!(await q('select 1 from session_participants where session_id=$1 and student_id=$2', [id, FR])).length, 'seat not released')
+  check(toCount(P.friend, 'اتلغى') > r0 && toCount(P.student, 'مكانه اتلغى') > o0, 'friend or organizer not told')
+  const s = await one(id)
+  check(s.status === 'scheduled' && Number(s.student_count) === 1, `class changed: ${s.status} ${s.student_count}`)
+})
+
 // ── Credit from a cancelled class pays for the next one (scenario 4) ──
 await scenario('A student with credit: the admin gets a 5th "use credit" choice, one tap uses 1 credit and marks the class free; with no credit left it refuses', async () => {
   const pay = await import('../../functions/_shared/session-payment.ts')

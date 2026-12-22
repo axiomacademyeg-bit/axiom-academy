@@ -47,6 +47,14 @@ export function reminderDue(now: number, p: { priceAt: string | null; remindedAt
   return !p.remindedAt && now - Date.parse(p.priceAt) >= FIRST_REMINDER_HOURS * 3600e3 ? 'first' : null
 }
 
+/** Scenario 19: an unpaid seat is released this long before the class, once the last reminder went out. The others' price stays the same. */
+export const RELEASE_HOURS = 2
+export function releaseDue(now: number, alertedAt: string | null, startsAt: string): boolean {
+  const start = Date.parse(startsAt)
+  // The last reminder warns about the release; give the friend at least 30 min after it.
+  return Boolean(alertedAt) && now - Date.parse(alertedAt!) >= 30 * 60e3 && now < start && start - now <= RELEASE_HOURS * 3600e3
+}
+
 /** PostgREST `or` filter for "sessions this student owns or joined as a friend" (so chat, notes and support see group classes too). */
 export async function mySessionsOr(db: SupabaseClient, studentId: string) {
   const { data } = await db.from('session_participants').select('session_id').eq('student_id', studentId)

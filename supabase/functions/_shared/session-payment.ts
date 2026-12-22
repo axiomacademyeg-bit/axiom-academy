@@ -172,7 +172,7 @@ export async function sendSessionPaymentLink(
   const body = isTrialContinue
     ? `💳 *${code(s)}* · استكمال حصة ${title}\nالمبلغ المطلوب لاستكمال الحصة: *${amount} EGP*\n${transferLines}\n\nحوّل المبلغ وارفع صورة الإيصال أو PDF من حسابك أو ابعتها هنا على الواتساب علشان نكمّل الحصة فورًا:\nhttps://axiomacademyeg.com/dashboard/sessions\n\nTo continue your ${title} session, transfer *${amount} EGP* and upload the receipt in your portal or send it here.`
     : `💳 *${code(s)}* · حصة ${title}\nالمبلغ المطلوب: *${amount} EGP*\n${transferLines}\n\nالمهلة: ${PAYMENT_HOURS} ساعة لتأكيد الحصة (رابط Zoom يصلك بعد تأكيد الدفع).\nبعد التحويل ارفع صورة الإيصال أو PDF من حسابك أو ابعتها هنا على الواتساب:\nhttps://axiomacademyeg.com/dashboard/sessions\n\nAmount due: *${amount} EGP* (${PAYMENT_HOURS}h deadline). Upload your receipt in the portal or send it here to confirm your session.`
-  const sent = to ? await sendSessionUpdate(db, to, 'student', body, []) : { id: null }
+  const sent = to ? await sendSessionUpdate(db, to, 'student', body, [{ name: 'session_live_update', params: [title, body] }]) : { id: null }
   await pushUser(db, s.student_id, {
     url: '/dashboard/sessions',
     en: {
@@ -749,7 +749,8 @@ export async function rejectSessionPayment(db: SupabaseClient, sessionId: string
   await logSessionAudit(db, { session_id: s.id, event: 'payment_rejected', actor_id: admin, detail: { reason: cleanReason } })
   const { data: student } = await db.from('profiles').select('phone').eq('id', s.student_id).maybeSingle()
   const to = waNumber(student?.phone)
-  if (to) await sendSessionUpdate(db, to, 'student', `⚠️ مقدرناش نأكد الإيصال لحصة *${code(s)}*${cleanReason ? `: ${cleanReason}` : ''}.\nمن فضلك ارفع إيصال أوضح من حسابك أو ابعته هنا:\nhttps://axiomacademyeg.com/dashboard/sessions`, [])
+  const rejMsg = `⚠️ مقدرناش نأكد الإيصال لحصة *${code(s)}*${cleanReason ? `: ${cleanReason}` : ''}.\nمن فضلك ارفع إيصال أوضح من حسابك أو ابعته هنا:\nhttps://axiomacademyeg.com/dashboard/sessions`
+  if (to) await sendSessionUpdate(db, to, 'student', rejMsg, [{ name: 'session_live_update', params: [code(s), rejMsg] }])
   await pushUser(db, s.student_id, {
     url: '/dashboard/sessions',
     en: { title: code(s), body: `Receipt rejected${cleanReason ? `: ${cleanReason}` : ''}. Please upload a clearer one.` },
@@ -982,7 +983,8 @@ export async function checkSessionPayments(db: SupabaseClient, now = Date.now())
       if (claimed?.length) {
         const { data: st } = await db.from('profiles').select('phone').eq('id', s.student_id).maybeSingle()
         const to = waNumber(st?.phone)
-        if (to) await sendSessionUpdate(db, to, 'student', `⏰ تذكير بدفع حصة *${code(s)}* (${s.payment_amount ?? 0} EGP).\nباقي أقل من 6 ساعات على المهلة. ارفع الإيصال من حسابك أو ابعته هنا:\nhttps://axiomacademyeg.com/dashboard/sessions`, [])
+        const remMsg = `⏰ تذكير بدفع حصة *${code(s)}* (${s.payment_amount ?? 0} EGP).\nباقي أقل من 6 ساعات على المهلة. ارفع الإيصال من حسابك أو ابعته هنا:\nhttps://axiomacademyeg.com/dashboard/sessions`
+        if (to) await sendSessionUpdate(db, to, 'student', remMsg, [{ name: 'session_live_update', params: [code(s), remMsg] }])
         reminded++
       }
     }

@@ -2,7 +2,7 @@
 // Everything here is best effort: a failure for one friend never blocks the organizer or the session.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { notifyAdmin, waNumber } from './relay.ts'
-import { reminderDue } from './group-pay.ts'
+import { releaseDue, reminderDue } from './group-pay.ts'
 import { sendSessionUpdate } from './session-messaging.ts'
 import { pushUser } from './push.ts'
 import { zoomButton } from './zoom-links.ts'
@@ -86,6 +86,7 @@ export async function checkGroupPayments(db: SupabaseClient, now = Date.now()) {
     try {
       const { data: s } = await db.from('sessions').select('id, ref, student_id, subject_id, starts_at, status, is_test').eq('id', r.session_id).maybeSingle()
       if (!s || s.is_test || !['requested', 'scheduled'].includes(String(s.status)) || s.student_id === r.student_id) continue
+      if (releaseDue(now, r.pay_overdue_alerted_at, s.starts_at)) { if (await releaseSeat(db, s, r)) sent++; continue }
       const due = reminderDue(now, { priceAt: r.pay_price_at, remindedAt: r.pay_reminder_at, alertedAt: r.pay_overdue_alerted_at }, s.starts_at)
       if (!due) continue
       const stamp = due === 'first' ? { pay_reminder_at: new Date(now).toISOString() } : { pay_overdue_alerted_at: new Date(now).toISOString() }
@@ -99,13 +100,37 @@ export async function checkGroupPayments(db: SupabaseClient, now = Date.now()) {
       const title = subject?.title ?? 'Group class'
       const text = due === 'first'
         ? `⏰ تذكير: مكانك في حصة الجروب (${title}) لسه ما اتدفعش. حوّل ${r.pay_amount} EGP وارفع الإيصال من «جلساتي».`
-        : `⚠️ آخر تذكير: حصة الجروب (${title}) هتبدأ بعد أقل من 12 ساعة ومكانك لسه ما اتدفعش. ارفع الإيصال من «جلساتي» أو كلمنا.`
+        : `⚠️ آخر تذكير: حصة الجروب (${title}) هتبدأ بعد أقل من 12 ساعة ومكانك لسه ما اتدفعش. ارفع الإيصال من «جلساتي» أو كلمنا. لو ما اتدفعش قبل الحصة بساعتين، مكانك هيتلغي تلقائي.`
       await pushUser(db, r.student_id, { url: '/dashboard/sessions', en: { title: `⏰ ${title}`, body: `Your seat (${r.pay_amount} EGP) is not paid yet. Upload your receipt.` }, ar: { title: `⏰ ${title}`, body: `مكانك (${r.pay_amount} EGP) لسه ما اتدفعش. ارفع الإيصال.` } }).catch(() => 0)
       const to = waNumber(p?.phone)
-      if (to) await sendSessionUpdate(db, to, 'student', text, []).catch(() => ({ id: null }))
+      if (to) await sendSessionUpdate(db, to, 'student', text, [{ name: 'session_live_update', params: [title, text] }]).catch(() => ({ id: null }))
       if (due === 'last') await notifyAdmin(db, `⏳ Group class ${title}: ${String(p?.full_name ?? 'a friend').split(' ')[0]} still has not paid (${r.pay_amount} EGP) and the class is under 12 hours away. Chase them or release the seat.\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`).catch(() => {})
       sent++
     } catch (e) { console.error('[group] payment reminder', e) }
   }
   return sent
+}
+
+/** Scenario 19: 2 h before the class a seat that is still unpaid after the last reminder is released.
+ *  The class goes on with the others at the same price; the friend, the organizer and the admin are told. */
+async function releaseSeat(db: SupabaseClient, s: { id: string; student_id: string; subject_id: string | null }, r: { student_id: string; pay_amount: number | null }) {
+  const { data: gone } = await db.from('session_participants').delete().eq('session_id', s.id).eq('student_id', r.student_id).eq('pay_state', 'awaiting').select('student_id')
+  if (!gone?.length) return false
+  const { count } = await db.from('session_participants').select('student_id', { count: 'exact', head: true }).eq('session_id', s.id)
+  await db.from('sessions').update({ student_count: Math.max(1, count ?? 1) }).eq('id', s.id)
+  const [{ data: friend }, { data: owner }, { data: subject }] = await Promise.all([
+    db.from('profiles').select('full_name, phone').eq('id', r.student_id).maybeSingle(),
+    db.from('profiles').select('phone').eq('id', s.student_id).maybeSingle(),
+    s.subject_id ? db.from('subjects').select('title').eq('id', s.subject_id).maybeSingle() : Promise.resolve({ data: null }),
+  ])
+  const title = subject?.title ?? 'Group class'
+  const name = String(friend?.full_name ?? '').split(' ')[0] || 'صاحبك'
+  const toFriend = waNumber(friend?.phone), toOwner = waNumber(owner?.phone)
+  const toF = `مكانك في حصة الجروب (${title}) اتلغى لأنه ما اتدفعش قبل الحصة بساعتين. لو عايز تحضر، احجز حصة جديدة أو كلمنا.`
+  const toO = `ℹ️ ${name} ما دفعش مكانه في حصة ${title}، فمكانه اتلغى. الحصة قائمة في ميعادها وسعرك زي ما هو.`
+  if (toFriend) await sendSessionUpdate(db, toFriend, 'student', toF, [{ name: 'session_live_update', params: [title, toF] }]).catch(() => ({ id: null }))
+  if (toOwner) await sendSessionUpdate(db, toOwner, 'student', toO, [{ name: 'session_live_update', params: [title, toO] }]).catch(() => ({ id: null }))
+  await pushUser(db, r.student_id, { url: '/dashboard/sessions', en: { title: 'Seat released', body: `Your unpaid seat in ${title} was released.` }, ar: { title: 'مكانك اتلغى', body: `مكانك في ${title} اتلغى لأنه ما اتدفعش.` } }).catch(() => 0)
+  await notifyAdmin(db, `👥 Group class ${title}: ${name}'s unpaid seat (${r.pay_amount ?? '?'} EGP) was released 2 h before the start. The class goes on; the others' price is unchanged.\nhttps://axiomacademyeg.com/admin/sessions?open=${s.id}`).catch(() => {})
+  return true
 }
