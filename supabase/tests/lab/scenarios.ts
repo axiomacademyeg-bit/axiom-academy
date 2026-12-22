@@ -443,6 +443,40 @@ await scenario('Tutor joins at +20 after the student was asked: class goes on, n
   check((await one(id)).status === 'scheduled', 'cancelled although the tutor came')
 })
 
+// ── Nobody answered the tutor offer (scenario 9) ──
+const coord = await import('../../functions/_shared/session-coordination.ts')
+const sessionsMod = await import('../../functions/_shared/sessions.ts')
+await scenario('Offer expires with no answer: auto-offered to the next matching tutors (2 rounds, nobody twice), then the admin picks', async () => {
+  await teach(true, true)
+  const id = await mk({ status: 'requested', tutor_id: null, starts_at: iso(now + 2 * 86400e3) })
+  const a = await sessionsMod.assignSessionTutor(db, id, { tutorIds: [TU] })
+  check(a.ok, `first offer ${JSON.stringify(a)}`)
+  const expire = async () => { await q(`update sessions set offer_expires_at=$2 where id=$1`, [id, iso(Date.now() - M)]); await coord.checkTutorOfferSla(db) }
+  const t0 = Date.now()
+  await expire()
+  let s = await one(id)
+  check(s.lifecycle_state === 'TUTOR_OFFERED' && s.auto_offer_rounds === 1, `round 1: ${s.lifecycle_state} rounds ${s.auto_offer_rounds}`)
+  check(!s.candidate_tutor_ids.includes(TU) && s.candidate_tutor_ids.includes(NT) && s.candidate_tutor_ids.includes(T3), `round 1 candidates ${s.candidate_tutor_ids}`)
+  check(await logged('اتعرض تلقائي على مدرسين تانيين', t0) === 1, 'admin not told about the automatic round')
+  check(await logged('Priority Alert', t0) === 0, 'priority alert sent although the request was re-offered')
+  await expire()
+  s = await one(id)
+  check(s.lifecycle_state === 'OFFER_EXPIRED' && s.auto_offer_rounds === 1, `nobody left: ${s.lifecycle_state} rounds ${s.auto_offer_rounds}`)
+  check(await logged('Priority Alert', t0) === 1, 'admin not alerted when nobody is left')
+  check([TU, NT, T3].every((x) => s.offered_tutor_ids.includes(x)), `offered ${s.offered_tutor_ids}`)
+})
+
+await scenario('Offer expires less than 3 hours before the class: no automatic round, admin alerted at once', async () => {
+  await teach(true, false)
+  const id = await mk({ status: 'requested', tutor_id: null, starts_at: iso(now + 150 * M) })
+  await sessionsMod.assignSessionTutor(db, id, { tutorIds: [TU] })
+  const t0 = Date.now()
+  await q(`update sessions set offer_expires_at=$2 where id=$1`, [id, iso(Date.now() - M)]); await coord.checkTutorOfferSla(db)
+  const s = await one(id)
+  check(s.lifecycle_state === 'OFFER_EXPIRED' && s.auto_offer_rounds === 0, `${s.lifecycle_state} ${s.auto_offer_rounds}`)
+  check(await logged('الوقت قليل', t0) === 1, 'admin alert does not say why')
+})
+
 const bad = results.filter((r) => !r.ok)
 console.log(`\n${results.length - bad.length}/${results.length} scenarios passed`)
 await pool.end()

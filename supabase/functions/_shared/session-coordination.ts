@@ -273,7 +273,18 @@ async function expireSingleTutorOffer(
       await waText(to, expiredBody)
     }
   }
-  const alertMsg = await sessionCard(db, s.id, { icon: '🚨', title: 'Priority Alert — عرض المدرّس انتهى', extra: [['السبب', `ما حدش قبل في المهلة (${s.offer_sla_label ?? 'SLA'})`], ['الأزرار القديمة', 'اتقفلت']], ask: 'اختار مدرّس تاني' })
+  // Before bothering the admin: the next matching free tutors who were never offered it (max 2 automatic rounds).
+  const widened = await (await import('./substitute.ts')).widenExpiredOffer(db, s.id).catch((e) => { console.error('[sla] widen', e); return { ok: false as const, why: 'error' } })
+  if (widened.ok) {
+    const info = await sessionCard(db, s.id, { icon: '🔁', title: 'محدش رد في المهلة: اتعرض تلقائي على مدرسين تانيين', extra: [['الجولة', `${widened.round} من ${widened.of}`], ['اتعرض على', widened.offered.join('، ')]] })
+    if (s.is_test) await logSessionAudit(db, { sessionId: s.id, eventType: 'offer_auto_widened', actorRole: 'system', toState: 'TUTOR_OFFERED', metadata: { round: widened.round, alert: info } })
+    else await notifyAdmin(db, info)
+    await logSessionAudit(db, { sessionId: s.id, eventType: 'offer_expired', actorRole: 'system', fromState: 'TUTOR_OFFERED', toState: 'TUTOR_OFFERED', revision: newRev, metadata: { auto_widened: widened.round, tutors: tutorIds } })
+    return { ok: true, revision: newRev, widened: widened.round }
+  }
+  const why = (widened as { why?: string }).why
+  const alertMsg = await sessionCard(db, s.id, { icon: '🚨', title: 'Priority Alert — عرض المدرّس انتهى', extra: [['السبب', `ما حدش قبل في المهلة (${s.offer_sla_label ?? 'SLA'})`], ['الأزرار القديمة', 'اتقفلت'],
+    ['العرض التلقائي', why === 'rounds_used' ? 'اتعرض تلقائي جولتين ومحدش قبل' : why === 'too_close' ? 'الوقت قليل على جولة تانية' : 'مفيش مدرّس تاني متسجل للمادة دي وفاضي']], ask: 'اختار مدرّس تاني' })
   if (s.is_test) {
     await logSessionAudit(db, { sessionId: s.id, eventType: 'admin_priority_alert_offer_expired', actorRole: 'system', fromState: 'TUTOR_OFFERED', toState: 'OFFER_EXPIRED', revision: newRev, metadata: { alert: alertMsg } })
   } else {

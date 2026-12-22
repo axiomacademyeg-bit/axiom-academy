@@ -60,6 +60,7 @@ export async function assignSessionTutor(
   const { error } = await db.from('sessions').update({
     tutor_id: tutorId,
     candidate_tutor_ids: candidateIds,
+    offered_tutor_ids: [...new Set([...((s.offered_tutor_ids as string[] | null) ?? []), ...candidateIds])],
     lifecycle_state: 'TUTOR_OFFERED',
     offer_expires_at: sla.expiresAt,
     offer_nudge_at: sla.nudgeAt,

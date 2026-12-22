@@ -211,3 +211,27 @@ export async function openOffersFor(db: SupabaseClient, tutorId: string) {
   }
   return out
 }
+
+const AUTO_ROUNDS = 2                 // automatic re-offers before the admin has to pick
+const AUTO_MIN_LEAD_MIN = 3 * 60      // time still needed for agreeing, approval and payment
+
+/** Scenario 9: an offer expired with no answer → offer the request to the next matching free tutors who were never offered it. */
+export async function widenExpiredOffer(db: SupabaseClient, sessionId: string, now = Date.now()) {
+  const { data: s } = await db.from('sessions').select('*').eq('id', sessionId).maybeSingle()
+  if (!s || s.lifecycle_state !== 'OFFER_EXPIRED' || !['requested', 'scheduled'].includes(s.status) || s.admin_approval_status === 'APPROVED') return { ok: false as const, why: 'not_expired' }
+  const rounds = Number(s.auto_offer_rounds ?? 0)
+  if (rounds >= AUTO_ROUNDS) return { ok: false as const, why: 'rounds_used', rounds }
+  if (new Date(s.starts_at).getTime() - now < AUTO_MIN_LEAD_MIN * MIN) return { ok: false as const, why: 'too_close', rounds }
+  const exclude = [...new Set([...(s.offered_tutor_ids ?? []), ...(s.candidate_tutor_ids ?? []), s.tutor_id].filter(Boolean))] as string[]
+  const cands = await candidateTutors(db, s, exclude)
+  if (!cands.length) return { ok: false as const, why: 'nobody', rounds }
+  const { data: claimed } = await db.from('sessions').update({ auto_offer_rounds: rounds + 1 }).eq('id', sessionId).eq('auto_offer_rounds', rounds).eq('lifecycle_state', 'OFFER_EXPIRED').select('id')
+  if (!claimed?.length) return { ok: false as const, why: 'raced', rounds }
+  const { assignSessionTutor } = await import('./sessions.ts')
+  const r = await assignSessionTutor(db, sessionId, { tutorIds: cands.map((t) => t.id), nowMs: now })
+  if (!r.ok) {
+    await db.from('sessions').update({ auto_offer_rounds: rounds }).eq('id', sessionId).eq('auto_offer_rounds', rounds + 1)
+    return { ok: false as const, why: String((r as any).error ?? 'assign_failed'), rounds }
+  }
+  return { ok: true as const, round: rounds + 1, of: AUTO_ROUNDS, offered: cands.map((t) => t.full_name ?? '—') }
+}
