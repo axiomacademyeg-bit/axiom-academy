@@ -12,6 +12,7 @@ const en = {
   bookNow: 'Book a session', uploadNow: 'Upload materials',
   statDone: 'Sessions completed', statHours: 'Hours learned', statUpcoming: 'Upcoming', statFiles: 'Files shared',
   waiting: 'Waiting for confirmation', waitingHint: 'We usually confirm within a few hours on WhatsApp and here.',
+  rateTitle: 'Rate this class', rateComment: 'Anything to add? (optional)', rateWhat: 'What went wrong? We read every word.', rateSave: 'Save rating', rateThanks: 'Thanks, your rating is saved',
   coveredTitle: 'What you covered', notesFromTutor: 'Notes from your tutor', lectureNotes: 'Lecture notes', noneYet: 'Nothing here yet', askHint: 'Questions about this session? Your tutor answers here.', recent: 'Recent recordings', watch: 'Watch', notesFrom: 'Tutor notes',
   onboarding: 'Get started', stepProfile: 'Complete your profile', stepSubject: 'Add your first subject', stepBook: 'Book your first session',
   // book
@@ -169,6 +170,7 @@ const ar: typeof en = {
   bookNow: 'احجز جلسة', uploadNow: 'ارفع ملفاتك',
   statDone: 'جلسات مكتملة', statHours: 'ساعات التعلّم', statUpcoming: 'قادمة', statFiles: 'ملفات مشاركة',
   waiting: 'بانتظار التأكيد', waitingHint: 'نؤكد عادةً خلال ساعات قليلة عبر واتساب وهنا.',
+  rateTitle: 'قيّم الحصة', rateComment: 'حابب تضيف حاجة؟ (اختياري)', rateWhat: 'إيه اللي ماكانش كويس؟ هنقرا كل كلمة.', rateSave: 'احفظ التقييم', rateThanks: 'شكرًا، تقييمك اتسجل',
   coveredTitle: 'اللي اتشرح في الحصة', notesFromTutor: 'ملاحظات من المدرّس', lectureNotes: 'ملفات المحاضرة', noneYet: 'مفيش حاجة لسه', askHint: 'عندك سؤال عن الحصة؟ المدرّس بيرد عليك هنا.', recent: 'أحدث التسجيلات', watch: 'مشاهدة', notesFrom: 'ملاحظات المدرّس',
   onboarding: 'لنبدأ', stepProfile: 'أكمل ملفك الشخصي', stepSubject: 'أضف مادتك الأولى', stepBook: 'احجز جلستك الأولى',
   step1: 'المادة', step2: 'الموعد', step3: 'الملفات', step4: 'التأكيد',

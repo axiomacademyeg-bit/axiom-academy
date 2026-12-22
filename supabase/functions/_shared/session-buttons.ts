@@ -240,6 +240,15 @@ export async function handlePress(db: SupabaseClient, m: any, deps: { reply: (to
       if (!done) await say('الحصة اتقفلت خلاص أو المدرّس دخل. لو محتاج حاجة ابعتلنا هنا.')
       break
     }
+    case 'rate_session:five': case 'rate_session:four': case 'rate_session:three': case 'rate_session:two': case 'rate_session:one': {
+      const stars = { five: 5, four: 4, three: 3, two: 2, one: 1 }[choice.id as 'five']
+      const student = String(q.ref?.student_id ?? '')
+      if (!q.session_id || !student) { await say(EXPIRED.ar); break }
+      const { error } = await db.from('session_ratings').upsert({ session_id: q.session_id, student_id: student, stars, source: 'whatsapp' }, { onConflict: 'session_id,student_id' })
+      if (error) { console.error('[buttons] rating', error.message); await say('حصلت مشكلة وإحنا بنسجل تقييمك، جرّب تاني من صفحة حصصي.'); break }
+      await say(stars <= 2 ? 'متأسفين إن الحصة ما كانتش كويسة 🙏 الإدارة هتشوف الموضوع. لو حابب تكتب إيه اللي حصل، اكتبه من صفحة حصصي: https://axiomacademyeg.com/dashboard/sessions' : 'شكرًا على تقييمك 🙏')
+      break
+    }
     case 'sub_offer:accept': {
       const r = q.session_id ? await (await import('./substitute.ts')).acceptSubstitute(db, q.session_id, String(q.ref?.tutor_id ?? '')).catch((e) => { console.error('[buttons] sub accept', e); return { ok: false, error: 'failed' } }) : { ok: false, error: 'failed' }
       if (!r.ok) await say(r.error === 'taken' ? '👍 الحصة دي اتاخدت خلاص. شكرًا!' : 'حصلت مشكلة وإحنا بنحوّل الحصة لك، الإدارة هتتواصل معاك.')

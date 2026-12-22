@@ -3,7 +3,7 @@ import { showNotes } from '../notes'
 import { PosterPlay, WatchRecording } from './RecordingPlayer'
 import SessionJourney from '../SessionJourney'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, BookOpen, CalendarPlus, FileText, MessageCircleQuestion, Paperclip, Pencil, Play, PlayCircle, Sparkles, Upload, Video } from 'lucide-react'
+import { ArrowRight, BookOpen, CalendarPlus, FileText, MessageCircleQuestion, Paperclip, Pencil, Play, PlayCircle, Sparkles, Star, Upload, Video } from 'lucide-react'
 import { supabase, filesOfSession, ALLOWED_TYPES, downloadMaterial } from '../../lib/supabase'
 import { Link } from '../../lib/router'
 import type { Session } from '../../lib/database.types'
@@ -237,8 +237,59 @@ function PastSessionCard({ session: x }: { session: Session }) {
         </div>
       </div>
 
+      {x.tutor_id && <RateClass sessionId={x.id} />}
       {x.tutor_id && <Link href="/dashboard/ask" className="pc-ask"><MessageCircleQuestion size={20} aria-hidden /><span><b>{s.ask}</b><small>{s.askHint}</small></span><ArrowRight size={18} className="flip" aria-hidden /></Link>}
     </article>
+  )
+}
+
+/** Scenario 45: 1–5 stars and an optional comment for a finished class (a low rating reaches the admin). */
+function RateClass({ sessionId }: { sessionId: string }) {
+  const { s } = useT()
+  const { me } = useStudent()
+  const [stars, setStars] = useState(0)
+  const [saved, setSaved] = useState<{ stars: number; comment: string } | null>(null)
+  const [comment, setComment] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(false)
+  useEffect(() => {
+    let live = true
+    void supabase.from('session_ratings').select('stars, comment').eq('session_id', sessionId).eq('student_id', me.id).maybeSingle().then(({ data }) => {
+      if (!live || !data) return
+      setStars(data.stars); setComment(data.comment ?? ''); setSaved({ stars: data.stars, comment: data.comment ?? '' })
+    })
+    return () => { live = false }
+  }, [sessionId, me.id])
+  const save = async (n: number, text: string) => {
+    setBusy(true); setErr(false)
+    const row = { stars: n, comment: text.trim() || null }
+    const { error } = saved
+      ? await supabase.from('session_ratings').update(row).eq('session_id', sessionId).eq('student_id', me.id)
+      : await supabase.from('session_ratings').insert({ session_id: sessionId, student_id: me.id, ...row })
+    setBusy(false)
+    if (error) return setErr(true)
+    setSaved({ stars: n, comment: text.trim() })
+  }
+  const changed = !saved || saved.stars !== stars || saved.comment !== comment.trim()
+  return (
+    <section className="pc-rate" aria-label={s.rateTitle}>
+      <span className="pc-label"><Star size={14} aria-hidden /> {s.rateTitle}</span>
+      <div className="pc-stars" role="radiogroup" aria-label={s.rateTitle}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={`${n} / 5`} className={n <= stars ? 'on' : ''} disabled={busy}
+            onClick={() => { setStars(n); if (!saved && n >= 4 && !comment.trim()) void save(n, '') }}>
+            <Star size={22} fill={n <= stars ? 'currentColor' : 'none'} aria-hidden />
+          </button>
+        ))}
+      </div>
+      {stars > 0 && (
+        <div className="pc-rate-more">
+          <textarea rows={2} maxLength={1000} dir="auto" placeholder={stars <= 2 ? s.rateWhat : s.rateComment} value={comment} onChange={(e) => setComment(e.target.value)} />
+          {changed ? <button type="button" className="ink-btn" disabled={busy} onClick={() => void save(stars, comment)}>{s.rateSave}</button> : <small className="muted">{s.rateThanks}</small>}
+          {err && <small className="hint red" role="alert">{s.errGeneric}</small>}
+        </div>
+      )}
+    </section>
   )
 }
 

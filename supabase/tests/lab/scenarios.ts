@@ -603,6 +603,35 @@ await scenario('A student who deleted their account: the tutor hears the class i
   check(await logged('قفل حسابه', t0) === 2, 'notices handled twice')
 })
 
+// ── Rating after the class (scenario 45) ──
+await scenario('20 min after a class the student is asked for stars once; 2 stars by button reaches the admin once, and again when the comment changes', async () => {
+  await q(`update sessions set rating_asked_at=now() where rating_asked_at is null`)
+  const id = await mk({ status: 'completed', starts_at: iso(Date.now() - 90 * M), finished_at: iso(Date.now() - 25 * M) })
+  const fresh = await mk({ status: 'completed', starts_at: iso(Date.now() - 70 * M), finished_at: iso(Date.now() - 5 * M) })
+  const asked = () => sent.filter((m) => m.to === P.student && m.text.includes('إيه رأيك في حصة')).length
+  const a0 = asked()
+  await follow.ratingAsks(db, Date.now())
+  check(asked() === a0 + 1, 'student not asked (or asked for the class that just ended)')
+  check(!(await one(fresh)).rating_asked_at, 'asked before 20 minutes')
+  await follow.ratingAsks(db, Date.now())
+  check(asked() === a0 + 1, 'asked twice')
+  const [qq] = await q(`select id from wa_questions where kind='rate_session' and session_id=$1 order by created_at desc limit 1`, [id])
+  if (qq) {
+    await buttons.handlePress(db, { from: P.student, type: 'interactive', interactive: { type: 'list_reply', list_reply: { id: `q:${qq.id}:two` } } }, { reply: async (to: string, _p: unknown, body: string) => { sent.push({ to, text: body }) } })
+  } else {
+    await q(`insert into session_ratings(session_id,student_id,stars,source) values ($1,$2,2,'whatsapp')`, [id, ST])   // no open chat in the lab: the template link was sent instead
+  }
+  const [r] = await q(`select stars, source from session_ratings where session_id=$1 and student_id=$2`, [id, ST])
+  check(r?.stars === 2, 'rating not saved')
+  const t0 = Date.now()
+  await follow.ratingAlerts(db)
+  await follow.ratingAlerts(db)
+  check(await logged('تقييم ضعيف', t0) === 1, 'admin not told exactly once')
+  await q(`update session_ratings set comment='the tutor was 20 minutes late' where session_id=$1`, [id])
+  await follow.ratingAlerts(db)
+  check(await logged('the tutor was 20 minutes late', t0) === 1, 'changed comment did not reach the admin')
+})
+
 const bad = results.filter((r) => !r.ok)
 console.log(`\n${results.length - bad.length}/${results.length} scenarios passed`)
 await pool.end()

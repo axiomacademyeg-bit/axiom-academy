@@ -305,6 +305,16 @@
 .pc-video-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .pc-video-bar .ink-btn, .pc-video-bar .btn { min-height: 44px; padding-inline: 22px; font-weight: 600; }
 .pc-files { display: grid; gap: 22px; }
+.pc-rate { display: grid; gap: 10px; padding-block: 18px 4px; border-block-start: 1px solid var(--line); }
+.pc-stars { display: flex; gap: 4px; }
+.pc-stars button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: none; color: #6F6F68; cursor: pointer; transition: color .2s cubic-bezier(.16,1,.3,1), transform .2s cubic-bezier(.16,1,.3,1); }
+.pc-stars button.on { color: #C6F432; }
+.pc-stars button:hover { color: #E3F98F; }
+.pc-stars button:active { transform: scale(.92); }
+.pc-stars button:focus-visible { outline: 2px solid #C6F432; outline-offset: 2px; }
+.pc-rate-more { display: grid; gap: 8px; max-width: 520px; }
+.pc-rate-more textarea { resize: vertical; }
+.pc-rate-more .ink-btn { justify-self: start; }
 .pc-files section { display: grid; gap: 10px; align-content: start; }
 .pc-files h4 { display: flex; align-items: center; gap: 8px; margin: 0; padding-block-end: 8px; border-block-end: 1px solid var(--line); font-size: var(--fs-sm); font-weight: 600; color: #C9C9C2; }
 .pc-files p { margin: 0; line-height: 1.7; }

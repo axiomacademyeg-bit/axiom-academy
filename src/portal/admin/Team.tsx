@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { Brain, Link2, Pencil, Trash2, UserPlus } from 'lucide-react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Brain, Link2, Pencil, Star, Trash2, UserPlus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import type { AppRole, Profile } from '../../lib/database.types'
@@ -19,6 +19,21 @@ export default function Team() {
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<AppRole>('tutor')
   const [error, setError] = useState(false)
+  // Average class rating per tutor (scenario 45).
+  const [ratings, setRatings] = useState<{ session_id: string; stars: number }[]>([])
+  useEffect(() => { void supabase.from('session_ratings').select('session_id, stars').then(({ data: r }) => setRatings(r ?? [])) }, [])
+  const ratingOf = useMemo(() => {
+    const tutorOf = new Map(data.sessions.map((x) => [x.id, x.tutor_id]))
+    const acc = new Map<string, { sum: number; n: number; low: number }>()
+    for (const r of ratings) {
+      const tid = tutorOf.get(r.session_id)
+      if (!tid) continue
+      const a = acc.get(tid) ?? { sum: 0, n: 0, low: 0 }
+      a.sum += r.stars; a.n += 1; if (r.stars <= 2) a.low += 1
+      acc.set(tid, a)
+    }
+    return acc
+  }, [ratings, data.sessions])
 
   const [tut, setTut] = useState({ full_name: '', email: '', phone: '', timezone: 'Africa/Cairo' })
   const [tutMsg, setTutMsg] = useState<{ ok: boolean; text: string } | null>(null)
@@ -101,7 +116,12 @@ export default function Team() {
             {list.map((p) => (
               <li key={p.id} className="tm">
                 <Avatar name={p.full_name || p.email || '?'} />
-                <div className="tm-id"><b dir="auto">{p.full_name || '—'}</b><small dir="ltr">{p.email || s.tutorNoEmail}</small></div>
+                <div className="tm-id"><b dir="auto">{p.full_name || '—'}</b><small dir="ltr">{p.email || s.tutorNoEmail}</small>
+                  {p.role === 'tutor' && ratingOf.get(p.id) && (() => { const r = ratingOf.get(p.id)!; return (
+                    <small className="tm-rating" title={lang === 'ar' ? `${r.n} تقييم، منهم ${r.low} ضعيف` : `${r.n} ratings, ${r.low} low`}>
+                      <Star size={12} fill="currentColor" aria-hidden /> <span dir="ltr">{(r.sum / r.n).toFixed(1)} · {r.n}</span>{r.low > 0 && <span className="red" dir="ltr"> · {r.low}↓</span>}
+                    </small>) })()}
+                </div>
                 <div className="tm-contact">
                 <PhoneField label={s.whatsapp} value={p.phone ?? ''}
                   onBlur={(v) => v !== (p.phone ?? '') && run(() => supabase.from('profiles').update({ phone: v || null }).eq('id', p.id))} />

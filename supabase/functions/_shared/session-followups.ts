@@ -134,3 +134,47 @@ export async function accountDeletionNotices(db: SupabaseClient) {
     })).catch(() => {})
   }
 }
+
+/** Scenario 45: ~20 min after a class finishes, each student in it is asked for 1–5 stars (a WhatsApp list inside the
+ *  24-hour chat; otherwise a template message with the My Sessions link). Asked once per class, within 24 h. */
+export const RATING_AFTER_MIN = 20
+export async function ratingAsks(db: SupabaseClient, now: number) {
+  const { data } = await db.from('sessions').select('id, ref, student_id, tutor_id, subject_id, is_group, is_test, finished_at')
+    .eq('status', 'completed').is('rating_asked_at', null).not('finished_at', 'is', null).not('tutor_id', 'is', null)
+    .lte('finished_at', new Date(now - RATING_AFTER_MIN * 60000).toISOString()).gte('finished_at', new Date(now - 24 * 3600e3).toISOString()).limit(20)
+  for (const s of data ?? []) {
+    const { data: claimed } = await db.from('sessions').update({ rating_asked_at: new Date(now).toISOString() }).eq('id', s.id).is('rating_asked_at', null).select('id')
+    if (!claimed?.length || s.is_test) continue
+    const { data: seats } = s.is_group ? await db.from('session_participants').select('student_id').eq('session_id', s.id) : { data: [] }
+    const students = [...new Set([s.student_id, ...(seats ?? []).map((x: { student_id: string }) => x.student_id)].filter(Boolean))]
+    const [{ data: sub }, { data: tutor }] = await Promise.all([
+      s.subject_id ? db.from('subjects').select('title').eq('id', s.subject_id).maybeSingle() : Promise.resolve({ data: null }),
+      db.from('profiles').select('full_name').eq('id', s.tutor_id).maybeSingle(),
+    ])
+    const title = sub?.title ?? 'الحصة'
+    const tutorName = String(tutor?.full_name ?? '').trim().split(/\s+/)[0]
+    const { askChoices } = await import('./session-buttons.ts')
+    for (const student of students) {
+      const { data: p } = await db.from('profiles').select('phone').eq('id', student).maybeSingle()
+      const to = waNumber(p?.phone)
+      if (!to) continue
+      const body = `⭐ إيه رأيك في حصة ${title}${tutorName ? ` مع ${tutorName}` : ''}؟ اختار تقييمك:`
+      const r = await askChoices(db, { to, party: 'student', kind: 'rate_session', sessionId: s.id, body, ref: { student_id: student }, expiresMin: 3 * 24 * 60 }).catch(() => ({ id: null }))
+      if (!r.id) {
+        const msg = `⭐ إيه رأيك في حصة ${title}${tutorName ? ` مع ${tutorName}` : ''}؟ قيّمها من هنا: https://axiomacademyeg.com/dashboard/sessions`
+        await sendSessionUpdate(db, to, 'student', msg, [{ name: 'session_live_update', params: [title, msg] }]).catch((e) => console.error('[rating ask]', e))
+      }
+    }
+  }
+}
+
+/** A rating of 2 stars or less (or a changed one) → one admin card. */
+export async function ratingAlerts(db: SupabaseClient) {
+  const { data } = await db.from('session_ratings').select('session_id, student_id, stars, comment, source').lte('stars', 2).is('alerted_at', null).limit(20)
+  for (const r of data ?? []) {
+    const { data: claimed } = await db.from('session_ratings').update({ alerted_at: new Date().toISOString() }).eq('session_id', r.session_id).eq('student_id', r.student_id).is('alerted_at', null).select('session_id')
+    if (!claimed?.length) continue
+    const { data: st } = await db.from('profiles').select('full_name, phone').eq('id', r.student_id).maybeSingle()
+    await notifyAdmin(db, await sessionCard(db, r.session_id, { icon: '⭐', title: `تقييم ضعيف للحصة (${r.stars} من 5)`, extra: [['اللي قيّم', `${st?.full_name ?? 'طالب'}${st?.phone ? ` (+${String(st.phone).replace(/\D/g, '')})` : ''}`], ['التعليق', r.comment ? `"${String(r.comment).slice(0, 300)}"` : 'من غير تعليق'], ['من', r.source === 'whatsapp' ? 'واتساب' : 'المنصة']], ask: 'كلّم الطالب وشوف إيه اللي حصل مع المدرّس' })).catch(() => {})
+  }
+}

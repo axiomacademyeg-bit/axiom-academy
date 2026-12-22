@@ -816,6 +816,8 @@
 .tm { display: grid; grid-template-columns: auto minmax(160px, 1.1fr) minmax(220px, 1.4fr) auto auto; gap: 14px 20px; align-items: center; padding: 14px 18px; border-block-start: 1px solid var(--line-2); }
 .tm-id { display: grid; gap: 2px; min-width: 0; }
 .tm-id b, .tm-id small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-id .tm-rating { display: inline-flex; align-items: center; gap: 4px; color: #C6F432; font-variant-numeric: tabular-nums; }
+.tm-id .tm-rating .red { color: #F28B82; }
 .tm-contact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
 .tm-actions { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
 .tm-actions .icon { width: 36px; height: 36px; }

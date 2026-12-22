@@ -94,3 +94,31 @@ begin
  if exists(select 1 from account_deletion_notices where session_id=past) then raise exception 'notice for a past class'; end if;
 end $$;
 rollback;
+
+-- Scenario 45: a student rates their own finished class only; changing a rating re-opens the admin alert
+begin;
+do $$
+declare s uuid := gen_random_uuid(); other uuid := gen_random_uuid(); done uuid := gen_random_uuid(); open_ uuid := gen_random_uuid(); theirs uuid := gen_random_uuid(); ok boolean;
+begin
+ perform set_config('request.jwt.claims', '{}', true); perform set_config('request.jwt.claim.sub', '', true);
+ insert into auth.users (id) values (s), (other);
+ insert into public.profiles (id, role, full_name) values (s, 'student', 'Rater'), (other, 'student', 'Other') on conflict (id) do update set role = excluded.role;
+ set local session_replication_role = replica;
+ insert into sessions(id,student_id,starts_at,duration,status) values (done,s,now()-interval '2 days',60,'completed'),(open_,s,now()+interval '2 days',60,'requested'),(theirs,other,now()-interval '2 days',60,'completed');
+ set local session_replication_role = origin;
+ perform set_config('request.jwt.claims', json_build_object('sub', s, 'role', 'authenticated')::text, true);
+ perform set_config('request.jwt.claim.sub', s::text, true);
+ set local role authenticated;
+ insert into session_ratings(session_id,student_id,stars) values (done,s,2);
+ begin insert into session_ratings(session_id,student_id,stars) values (open_,s,5); ok := false; exception when others then ok := true; end;
+ if not ok then raise exception 'rated a class that has not happened'; end if;
+ begin insert into session_ratings(session_id,student_id,stars) values (theirs,s,1); ok := false; exception when others then ok := true; end;
+ if not ok then raise exception 'rated another student''s class'; end if;
+ begin insert into session_ratings(session_id,student_id,stars,alerted_at) values (theirs,s,1,now()); ok := false; exception when others then ok := true; end;
+ if not ok then raise exception 'student set alerted_at'; end if;
+ reset role;
+ update session_ratings set alerted_at = now() where session_id = done;
+ update session_ratings set comment = 'the tutor was late' where session_id = done;
+ if (select alerted_at from session_ratings where session_id = done) is not null then raise exception 'a changed rating did not re-alert'; end if;
+end $$;
+rollback;
