@@ -1,15 +1,44 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Brain, Link2, Pencil, Star, Trash2, UserPlus } from 'lucide-react'
+import { Brain, Link2, Pencil, Star, Trash2, UserPlus, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
-import type { AppRole, Profile } from '../../lib/database.types'
-import { useCrm, useS } from './data'
-import { Avatar, Drawer, Empty, Field, PageHeader, Panel, Pill } from './ui'
+import { Link as A, navigate } from '../../lib/router'
+import type { AppRole, Profile, Session } from '../../lib/database.types'
+import { DAY, useCrm, useS } from './data'
+import { Avatar, Drawer, Empty, Field, Kpi, PageHeader, Panel, Pill } from './ui'
+import { LATE_MIN } from '../feedback/ranking'
 import PhoneField from './PhoneField'
 import TutorMemory from './TutorMemory'
 
 const ROLES: AppRole[] = ['student', 'tutor', 'admin']
 // Where tutors usually are; the browser's own zone is offered first.
+// Tutor numbers (last 30 days, test classes left out). Every number opens the classes / students behind it, and the
+// small counts beside each tutor open the same lists for that tutor only. Late / missed / dropped follow feedback/ranking.ts.
+type DrillKind = 'tutors' | 'held' | 'upcoming' | 'students' | 'issues' | 'waiting'
+type Drill = { kind: DrillKind; tutor?: string } | null
+type Sx = Session & { cancel_reason?: string | null; sub_old_tutor?: string | null }
+type IssueKind = 'late' | 'missed' | 'dropped'
+type Issue = { x: Sx; tutor: string; kind: IssueKind; mins: number }
+type Taught = { id: string; tutors: Set<string>; n: number; last: string }
+const ms = (iso: string) => new Date(iso).getTime()
+
+const TT = {
+  en: {
+    period: 'Last 30 days', clickHint: 'Last 30 days · click any number to see who is behind it', close: 'Close', allTutors: 'All tutors', noRows: 'Nothing here.', feedback: 'Feedback',
+    tutors: 'Tutors', held: 'Classes held', upcoming: 'Upcoming classes', students: 'Students taught', issues: 'Late or missed', issuesHint: 'late, missed or handed off', waiting: 'Waiting for a tutor', waitingHint: 'no tutor assigned yet',
+    tutor: 'Tutor', student: 'Student', subject: 'Subject', when: 'Date', classes: 'Classes', last: 'Last class', what: 'What happened', rating: 'Rating',
+    issue: { late: (m: number) => `Joined ${m} min late`, missed: () => 'Did not show up', dropped: () => 'Handed to a substitute' },
+    nClasses: (n: number) => `${n} classes`, nUpcoming: (n: number) => `${n} upcoming`, nStudents: (n: number) => `${n} students`, nIssues: (n: number) => `${n} late/missed`,
+  },
+  ar: {
+    period: 'آخر 30 يوم', clickHint: 'آخر 30 يوم · دوس على أي رقم تشوف مين وراه', close: 'اقفل', allTutors: 'كل المدرّسين', noRows: 'مفيش حاجة هنا.', feedback: 'التقييمات',
+    tutors: 'المدرّسين', held: 'الحصص اللي اتعملت', upcoming: 'الحصص الجاية', students: 'الطلبة اللي درسوا', issues: 'تأخير أو غياب', issuesHint: 'تأخير أو غياب أو سابها لبديل', waiting: 'مستنية مدرّس', waitingHint: 'لسه مفيش مدرّس متعيّن',
+    tutor: 'المدرّس', student: 'الطالب', subject: 'المادة', when: 'التاريخ', classes: 'الحصص', last: 'آخر حصة', what: 'حصل إيه', rating: 'التقييم',
+    issue: { late: (m: number) => `دخل متأخر ${m} دقيقة`, missed: () => 'ما حضرش', dropped: () => 'سابها لبديل' },
+    nClasses: (n: number) => `${n} حصة`, nUpcoming: (n: number) => `${n} جاية`, nStudents: (n: number) => `${n} طالب`, nIssues: (n: number) => `${n} تأخير/غياب`,
+  },
+}
+
 const ZONES = ['Africa/Cairo', 'Asia/Qatar', 'Asia/Riyadh', 'Asia/Dubai', 'Asia/Kuwait', 'Asia/Bahrain', 'Asia/Muscat', 'Asia/Amman', 'Asia/Beirut', 'Europe/London', 'Europe/Istanbul', 'Asia/Karachi', 'Asia/Kolkata', 'America/New_York']
 
 export default function Team() {
@@ -35,6 +64,49 @@ export default function Team() {
     }
     return acc
   }, [ratings, data.sessions])
+
+  // ── Numbers and drill-down ──
+  const T = TT[lang === 'ar' ? 'ar' : 'en']
+  const [now] = useState(() => Date.now())
+  const [drill, setDrill] = useState<Drill>(null)
+  const pick = (d: NonNullable<Drill>, scroll = false) => {
+    setDrill((x) => (x && x.kind === d.kind && x.tutor === d.tutor ? null : d))
+    if (scroll) setTimeout(() => document.getElementById('tm-drill')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30)
+  }
+  const nm = useMemo(() => new Map(data.profiles.map((p) => [p.id, p.full_name || p.email || '—'])), [data.profiles])
+  const contact = useMemo(() => new Map(data.profiles.map((p) => [p.id, p.phone ?? p.email ?? ''])), [data.profiles])
+  const subj = useMemo(() => new Map(data.subjects.map((x) => [x.id, x.title])), [data.subjects])
+  const tutorList = useMemo(() => data.profiles.filter((p) => p.role === 'tutor'), [data.profiles])
+  const stats = useMemo(() => {
+    const since = now - 30 * DAY
+    const real = (data.sessions as Sx[]).filter((x) => !x.is_test)
+    const held = real.filter((x) => x.status === 'completed' && x.tutor_id && ms(x.starts_at) >= since && ms(x.starts_at) <= now).sort((a, b) => ms(b.starts_at) - ms(a.starts_at))
+    const upcoming = real.filter((x) => x.status === 'scheduled' && x.tutor_id && ms(x.starts_at) >= now).sort((a, b) => ms(a.starts_at) - ms(b.starts_at))
+    const waiting = real.filter((x) => !x.tutor_id && ['requested', 'scheduled', 'needs_review'].includes(x.status) && ms(x.starts_at) >= now - 3600e3).sort((a, b) => ms(a.starts_at) - ms(b.starts_at))
+    const issues: Issue[] = []
+    for (const x of real) {
+      if (ms(x.starts_at) < since || ms(x.starts_at) > now) continue
+      if (x.status === 'completed' && x.tutor_id && x.tutor_joined_at) {
+        const mins = Math.round((ms(x.tutor_joined_at) - ms(x.starts_at)) / 60000)
+        if (mins > LATE_MIN) issues.push({ x, tutor: x.tutor_id, kind: 'late', mins })
+      }
+      if (x.status === 'cancelled' && x.cancel_reason === 'tutor_absent' && x.tutor_id) issues.push({ x, tutor: x.tutor_id, kind: 'missed', mins: 0 })
+      if (x.sub_old_tutor) issues.push({ x, tutor: x.sub_old_tutor, kind: 'dropped', mins: 0 })
+      else if (x.status === 'cancelled' && x.cancel_reason === 'tutor' && x.tutor_id) issues.push({ x, tutor: x.tutor_id, kind: 'dropped', mins: 0 })
+    }
+    issues.sort((a, b) => ms(b.x.starts_at) - ms(a.x.starts_at))
+    const taught = new Map<string, Taught>()
+    for (const x of held) {
+      const a = taught.get(x.student_id) ?? { id: x.student_id, tutors: new Set<string>(), n: 0, last: x.starts_at }
+      a.n += 1; if (x.tutor_id) a.tutors.add(x.tutor_id); if (ms(x.starts_at) > ms(a.last)) a.last = x.starts_at
+      taught.set(x.student_id, a)
+    }
+    const per = (id: string) => ({
+      held: held.filter((x) => x.tutor_id === id).length, upcoming: upcoming.filter((x) => x.tutor_id === id).length,
+      students: [...taught.values()].filter((a) => a.tutors.has(id)).length, issues: issues.filter((i) => i.tutor === id).length,
+    })
+    return { held, upcoming, waiting, issues, taught: [...taught.values()].sort((a, b) => ms(b.last) - ms(a.last)), per }
+  }, [data.sessions, now])
 
   const [tut, setTut] = useState({ full_name: '', email: '', phone: '', timezone: 'Africa/Cairo' })
   const [tutMsg, setTutMsg] = useState<{ ok: boolean; text: string } | null>(null)
@@ -106,6 +178,21 @@ export default function Team() {
     <>
       <PageHeader title={s.team} />
 
+      <div className="kpis">
+        <Kpi label={T.tutors} value={tutorList.length} onClick={() => pick({ kind: 'tutors' })} active={drill?.kind === 'tutors' && !drill.tutor} />
+        <Kpi label={T.held} value={stats.held.length} hint={T.period} onClick={() => pick({ kind: 'held' })} active={drill?.kind === 'held' && !drill.tutor} />
+        <Kpi label={T.upcoming} value={stats.upcoming.length} onClick={() => pick({ kind: 'upcoming' })} active={drill?.kind === 'upcoming' && !drill.tutor} />
+        <Kpi label={T.students} value={stats.taught.length} hint={T.period} onClick={() => pick({ kind: 'students' })} active={drill?.kind === 'students' && !drill.tutor} />
+        <Kpi label={T.issues} value={<span className={stats.issues.length ? 'red' : ''}>{stats.issues.length}</span>} hint={T.issuesHint} onClick={() => pick({ kind: 'issues' })} active={drill?.kind === 'issues' && !drill.tutor} />
+        <Kpi label={T.waiting} value={<span className={stats.waiting.length ? 'red' : ''}>{stats.waiting.length}</span>} hint={T.waitingHint} onClick={() => pick({ kind: 'waiting' })} active={drill?.kind === 'waiting'} />
+      </div>
+      <p className="ax-clickhint muted">{T.clickHint}</p>
+
+      <div id="tm-drill" className="tm-anchor">
+        {drill && <TeamDrill drill={drill} stats={stats} T={T} nm={nm} contact={contact} subj={subj} tutors={tutorList} ratingOf={ratingOf}
+          onPick={(d) => setDrill(d)} onClose={() => setDrill(null)} />}
+      </div>
+
       <Panel title={s.members} flush>
         {staff.length === 0 ? <Empty>{s.nothing}</Empty> : [
           { key: 'admin', title: status('admin'), list: staff.filter((p) => p.role === 'admin') },
@@ -119,9 +206,16 @@ export default function Team() {
                 <Avatar name={p.full_name || p.email || '?'} />
                 <div className="tm-id"><b dir="auto">{p.full_name || '—'}</b><small dir="ltr">{p.email || s.tutorNoEmail}</small>
                   {p.role === 'tutor' && ratingOf.get(p.id) && (() => { const r = ratingOf.get(p.id)!; return (
-                    <small className="tm-rating" title={lang === 'ar' ? `${r.n} تقييم، منهم ${r.low} ضعيف` : `${r.n} ratings, ${r.low} low`}>
+                    <A href={`/admin/feedback?tutor=${p.id}`} className="tm-rating" title={lang === 'ar' ? `${r.n} تقييم، منهم ${r.low} ضعيف` : `${r.n} ratings, ${r.low} low`}>
                       <Star size={12} fill="currentColor" aria-hidden /> <span dir="ltr">{(r.sum / r.n).toFixed(1)} · {r.n}</span>{r.low > 0 && <span className="red" dir="ltr"> · {r.low}↓</span>}
-                    </small>) })()}
+                    </A>) })()}
+                  {p.role === 'tutor' && (() => { const c = stats.per(p.id); return (
+                    <span className="tm-stats">
+                      <button type="button" className={drill?.kind === 'held' && drill.tutor === p.id ? 'on' : ''} onClick={() => pick({ kind: 'held', tutor: p.id }, true)}>{T.nClasses(c.held)}</button>
+                      <button type="button" className={drill?.kind === 'upcoming' && drill.tutor === p.id ? 'on' : ''} onClick={() => pick({ kind: 'upcoming', tutor: p.id }, true)}>{T.nUpcoming(c.upcoming)}</button>
+                      <button type="button" className={drill?.kind === 'students' && drill.tutor === p.id ? 'on' : ''} onClick={() => pick({ kind: 'students', tutor: p.id }, true)}>{T.nStudents(c.students)}</button>
+                      {c.issues > 0 && <button type="button" className={`warn ${drill?.kind === 'issues' && drill.tutor === p.id ? 'on' : ''}`} onClick={() => pick({ kind: 'issues', tutor: p.id }, true)}>{T.nIssues(c.issues)}</button>}
+                    </span>) })()}
                 </div>
                 <div className="tm-contact">
                 <PhoneField label={s.whatsapp} value={p.phone ?? ''}
@@ -223,6 +317,88 @@ export default function Team() {
         {memoryFor && <TutorMemory key={memoryFor.id} tutorId={memoryFor.id} />}
       </Drawer>
     </>
+  )
+}
+
+type Stats = { held: Sx[]; upcoming: Sx[]; waiting: Sx[]; issues: Issue[]; taught: Taught[]; per: (id: string) => { held: number; upcoming: number; students: number; issues: number } }
+
+/** The classes / students behind a Team number, each row opening its record. */
+function TeamDrill({ drill, stats, T, nm, contact, subj, tutors, ratingOf, onPick, onClose }: {
+  drill: NonNullable<Drill>; stats: Stats; T: typeof TT.en; nm: Map<string, string>; contact: Map<string, string>; subj: Map<string, string>
+  tutors: Profile[]; ratingOf: Map<string, { sum: number; n: number; low: number }>; onPick: (d: Drill) => void; onClose: () => void
+}) {
+  const { fmtDate } = useS()
+  const who = drill.tutor
+  const mine = (x: Sx) => !who || x.tutor_id === who
+  const title = { tutors: T.tutors, held: T.held, upcoming: T.upcoming, students: T.students, issues: T.issues, waiting: T.waiting }[drill.kind]
+  const sessionsOf = drill.kind === 'held' ? stats.held.filter(mine) : drill.kind === 'upcoming' ? stats.upcoming.filter(mine) : drill.kind === 'waiting' ? stats.waiting : []
+  const issues = drill.kind === 'issues' ? stats.issues.filter((i) => !who || i.tutor === who) : []
+  const taught = drill.kind === 'students' ? stats.taught.filter((a) => !who || a.tutors.has(who)) : []
+  const count = drill.kind === 'tutors' ? tutors.length : drill.kind === 'issues' ? issues.length : drill.kind === 'students' ? taught.length : sessionsOf.length
+  const ref = (x: Sx) => (x.ref ? `S-${x.ref}` : '—')
+  const sub = (x: Sx) => (x.subject_id ? subj.get(x.subject_id) ?? '—' : '—')
+  const go = (href: string) => () => navigate(href)
+  const person = (id: string) => <div className="cell-person"><Avatar name={nm.get(id) ?? '?'} /><div><b dir="auto">{nm.get(id) ?? '—'}</b><small dir="ltr">{contact.get(id) ?? ''}</small></div></div>
+  return (
+    <Panel title={<>{title}{who ? ` · ${nm.get(who) ?? ''}` : ''} <span className="ax-drill-n" dir="ltr">{count}</span></>} action={
+      <span className="ax-drill-act">
+        {who && <A href={`/admin/feedback?tutor=${who}`} className="more">{T.feedback}</A>}
+        {who && <button type="button" className="btn ghost sm" onClick={() => onPick({ kind: drill.kind })}>{T.allTutors}</button>}
+        <button type="button" className="icon" onClick={onClose} aria-label={T.close} title={T.close}><X size={16} /></button>
+      </span>} flush>
+      <div className="ax-drill">
+        {count === 0 ? <Empty>{T.noRows}</Empty> : (
+          <div className="table-wrap">
+            <table className="tbl">
+              {drill.kind === 'tutors' && <>
+                <thead><tr><th>{T.tutor}</th><th>{T.held}</th><th className="hide-sm">{T.upcoming}</th><th className="hide-sm">{T.students}</th><th>{T.issues}</th><th className="hide-sm">{T.rating}</th></tr></thead>
+                <tbody>{tutors.map((p) => { const c = stats.per(p.id), r = ratingOf.get(p.id); return (
+                  <tr key={p.id} onClick={() => onPick({ kind: 'held', tutor: p.id })} style={{ cursor: 'pointer' }}>
+                    <td>{person(p.id)}</td>
+                    <td dir="ltr">{c.held}</td>
+                    <td className="hide-sm" dir="ltr">{c.upcoming}</td>
+                    <td className="hide-sm" dir="ltr">{c.students}</td>
+                    <td dir="ltr">{c.issues ? <span className="red">{c.issues}</span> : 0}</td>
+                    <td className="hide-sm" dir="ltr">{r ? `${(r.sum / r.n).toFixed(1)} ★ (${r.n})` : '—'}</td>
+                  </tr>) })}</tbody>
+              </>}
+              {(drill.kind === 'held' || drill.kind === 'upcoming' || drill.kind === 'waiting') && <>
+                <thead><tr><th>#</th><th>{T.student}</th>{drill.kind !== 'waiting' && !who && <th className="hide-sm">{T.tutor}</th>}<th className="hide-sm">{T.subject}</th><th>{T.when}</th></tr></thead>
+                <tbody>{sessionsOf.map((x) => (
+                  <tr key={x.id} onClick={go(`/admin/sessions?open=${x.id}`)} style={{ cursor: 'pointer' }}>
+                    <td dir="ltr">{ref(x)}</td>
+                    <td><b dir="auto">{nm.get(x.student_id) ?? '—'}</b></td>
+                    {drill.kind !== 'waiting' && !who && <td className="hide-sm" dir="auto">{x.tutor_id ? nm.get(x.tutor_id) ?? '—' : '—'}</td>}
+                    <td className="hide-sm" dir="auto">{sub(x)}</td>
+                    <td>{fmtDate(x.starts_at)}</td>
+                  </tr>))}</tbody>
+              </>}
+              {drill.kind === 'issues' && <>
+                <thead><tr><th>#</th>{!who && <th>{T.tutor}</th>}<th className="hide-sm">{T.student}</th><th className="hide-sm">{T.when}</th><th>{T.what}</th></tr></thead>
+                <tbody>{issues.map((i) => (
+                  <tr key={`${i.x.id}-${i.kind}`} onClick={go(`/admin/sessions?open=${i.x.id}`)} style={{ cursor: 'pointer' }}>
+                    <td dir="ltr">{ref(i.x)}</td>
+                    {!who && <td><b dir="auto">{nm.get(i.tutor) ?? '—'}</b></td>}
+                    <td className="hide-sm" dir="auto">{nm.get(i.x.student_id) ?? '—'}</td>
+                    <td className="hide-sm">{fmtDate(i.x.starts_at)}</td>
+                    <td><span className={`pill pill-${i.kind === 'late' ? 'amber' : i.kind === 'missed' ? 'red' : 'grey'}`}><i />{T.issue[i.kind](i.mins)}</span></td>
+                  </tr>))}</tbody>
+              </>}
+              {drill.kind === 'students' && <>
+                <thead><tr><th>{T.student}</th>{!who && <th className="hide-sm">{T.tutor}</th>}<th>{T.classes}</th><th className="hide-sm">{T.last}</th></tr></thead>
+                <tbody>{taught.map((a) => (
+                  <tr key={a.id} onClick={go(`/admin/students?open=${a.id}`)} style={{ cursor: 'pointer' }}>
+                    <td>{person(a.id)}</td>
+                    {!who && <td className="hide-sm" dir="auto">{[...a.tutors].map((id) => nm.get(id) ?? '—').join('، ')}</td>}
+                    <td dir="ltr">{who ? stats.held.filter((x) => x.student_id === a.id && x.tutor_id === who).length : a.n}</td>
+                    <td className="hide-sm">{fmtDate(a.last)}</td>
+                  </tr>))}</tbody>
+              </>}
+            </table>
+          </div>
+        )}
+      </div>
+    </Panel>
   )
 }
 

@@ -102,7 +102,7 @@ export default function Feedback() {
   const [incidents, setIncidents] = useState<{ session_id: string; kind: string }[]>([])
   const [period, setPeriod] = useState<Period>('90')
   const [view, setView] = useState<View | 'all'>('all')
-  const [tutor, setTutor] = useState('')
+  const [tutor, setTutor] = useState(() => new URLSearchParams(window.location.search).get('tutor') ?? '')  // deep link from the Team page
   const [limit, setLimit] = useState(40)
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)

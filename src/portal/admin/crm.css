@@ -865,3 +865,13 @@ button.funnel-row.ax-srcrow { inline-size: 100%; background: none; border: 0; pa
 button.funnel-row.ax-srcrow:hover, button.funnel-row.ax-srcrow.on { background: #262625; }
 @media (max-width: 720px) { .ax-funnel ol { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .ax-drill { animation: none; } .ax-fbar i { transition: none; } }
+/* Team page: per-tutor counts that open the drill-down */
+.tm-anchor { scroll-margin-top: 16px; }
+.tm-stats { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.tm-stats button { block-size: 22px; padding: 0 8px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--muted); font: inherit; font-size: 11.5px; white-space: nowrap; cursor: pointer; transition: border-color .2s, color .2s, background-color .2s; }
+.tm-stats button:hover { border-color: #4A4A47; color: inherit; }
+.tm-stats button.on { border-color: #C6F432; color: #C6F432; background: rgba(198, 244, 50, .08); }
+.tm-stats button.warn { color: #F28B82; }
+.tm-stats button:focus-visible { outline: 2px solid #C6F432; outline-offset: 2px; }
+a.tm-rating { text-decoration: none; }
+a.tm-rating:hover { text-decoration: underline; text-underline-offset: 3px; }
