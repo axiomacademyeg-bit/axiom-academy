@@ -1,10 +1,11 @@
 // Capstone Lab, admin side (migration 139): every request from the site and the portal, quotes, payments, workshop
 // steps and the thread with the student. Student-facing actions notify the student through the capstone function.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ListPlus, MessageCircle, Plus, Trash2 } from 'lucide-react'
+import { ListPlus, MessageCircle, Plus, Trash2, X } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
+import { Link } from '../../lib/router'
 import { matches, useS } from './data'
-import { Avatar, Chips, Drawer, Empty, Field, PageHeader, SearchBox } from './ui'
+import { Avatar, Chips, Drawer, Empty, Field, Kpi, PageHeader, SearchBox } from './ui'
 import { L, STATUSES, TRACKS, cap, capNotify, daysLeft, defaultSteps, money, type CapProject, type CapStep, type CapUpdate, type Status, type Track } from '../capstone/shared'
 import { StageRail, StepList, Thread } from '../capstone/parts'
 
@@ -26,6 +27,34 @@ const T = {
     statusNote: 'جاهز واتسلّم ومرفوض بيتبعتوا للطالب.', days: (n: number) => (n < 0 ? `متأخر ${-n} يوم` : `${n} يوم`), del: 'امسح المرحلة',
   },
 }
+// Numbers on top filter the table to the projects behind them (click again for everything); they combine with search
+// and the status chips. A student with a portal account opens from their name.
+const SEGS = ['new', 'toQuote', 'awaiting', 'workshop', 'deadline', 'owed', 'delivered'] as const
+type Seg = (typeof SEGS)[number]
+const ST = {
+  en: {
+    hint: 'Click any number to show only those projects', showing: 'Showing', showAll: 'Show all', account: 'Open the student',
+    label: { new: 'New requests', toQuote: 'Need a quote', awaiting: 'Waiting for the student', workshop: 'In the workshop', deadline: 'Deadline close', owed: 'Money still owed', delivered: 'Delivered' } as Record<Seg, string>,
+    hintOf: { new: 'nobody looked yet', toQuote: 'new or under review, no price', awaiting: 'quote sent, not accepted', workshop: 'accepted or in progress', deadline: 'within 14 days or late', owed: 'paid less than the quote', delivered: 'handed over' } as Record<Seg, string>,
+  },
+  ar: {
+    hint: 'دوس على أي رقم يعرضلك المشاريع دي بس', showing: 'معروض', showAll: 'اعرض الكل', account: 'افتح الطالب',
+    label: { new: 'طلبات جديدة', toQuote: 'محتاجة عرض سعر', awaiting: 'مستنيين الطالب', workshop: 'في الورشة', deadline: 'التسليم قرّب', owed: 'لسه عليهم فلوس', delivered: 'اتسلّمت' } as Record<Seg, string>,
+    hintOf: { new: 'محدش بصّ عليها لسه', toQuote: 'جديدة أو بتتراجع ومفيش سعر', awaiting: 'اتبعت السعر ولسه ما وافقش', workshop: 'وافق أو الشغل شغّال', deadline: 'خلال 14 يوم أو متأخرة', owed: 'دفع أقل من السعر', delivered: 'اتسلّمت للطالب' } as Record<Seg, string>,
+  },
+}
+const OPEN_WORK: Status[] = ['accepted', 'in_progress', 'ready', 'delivered']
+const inSeg = (p: CapProject, k: Seg) => {
+  const d = daysLeft(p.deadline)
+  if (k === 'new') return p.status === 'new'
+  if (k === 'toQuote') return (p.status === 'new' || p.status === 'reviewing') && p.quote_egp == null
+  if (k === 'awaiting') return p.status === 'quoted'
+  if (k === 'workshop') return p.status === 'accepted' || p.status === 'in_progress'
+  if (k === 'deadline') return d !== null && d <= 14 && p.status !== 'delivered' && p.status !== 'declined'
+  if (k === 'owed') return OPEN_WORK.includes(p.status) && p.quote_egp != null && p.paid_egp < p.quote_egp
+  return p.status === 'delivered'
+}
+
 const NOTIFY_ON: Partial<Record<Status, 'ready' | 'delivered' | 'declined'>> = { ready: 'ready', delivered: 'delivered', declined: 'declined' }
 const waLink = (phone: string | null) => { const d = (phone ?? '').replace(/\D/g, '').replace(/^00/, ''); return d.length >= 8 ? `https://wa.me/${d.startsWith('0') ? `2${d}` : d}` : null }
 
@@ -37,6 +66,8 @@ export default function Capstone() {
   const [filter, setFilter] = useState<Status | 'all'>('all')
   const [open, setOpen] = useState<string | null>(() => new URLSearchParams(window.location.search).get('open'))
   const [adding, setAdding] = useState(false)
+  const sx = ST[lang === 'ar' ? 'ar' : 'en']
+  const [seg, setSeg] = useState<Seg | null>(null)
 
   const fetchRows = useCallback(async () => {
     const { data } = await cap('capstone_projects').select('*').order('created_at', { ascending: false }).limit(500)
@@ -50,7 +81,8 @@ export default function Capstone() {
     return () => { live = false; clearInterval(id) }
   }, [fetchRows])
 
-  const searched = useMemo(() => rows.filter((p) => matches(q, p.ref, p.title, p.name, p.phone, p.university, p.idea)), [rows, q])
+  const searched = useMemo(() => rows.filter((p) => matches(q, p.ref, p.title, p.name, p.phone, p.university, p.idea) && (!seg || inSeg(p, seg))), [rows, q, seg])
+  const owed = rows.filter((p) => inSeg(p, 'owed')).reduce((n, p) => n + ((p.quote_egp ?? 0) - p.paid_egp), 0)
   const counts = useMemo(() => Object.fromEntries(STATUSES.map((st) => [st, searched.filter((p) => p.status === st).length])), [searched])
   const shown = filter === 'all' ? searched : searched.filter((p) => p.status === filter)
   const current = rows.find((p) => p.id === open) ?? null
@@ -58,8 +90,16 @@ export default function Capstone() {
   return (
     <>
       <PageHeader title={lx.nav} subtitle={`${rows.length} · ${t.sub}`} actions={<button className="btn primary" onClick={() => setAdding(true)}><Plus size={15} /> {t.add}</button>} />
+      <div className="kpis">
+        {SEGS.map((k) => { const n = rows.filter((p) => inSeg(p, k)).length; return (
+          <Kpi key={k} label={sx.label[k]} value={<span className={(k === 'new' || k === 'deadline') && n ? 'red' : ''}>{n}</span>}
+            hint={k === 'owed' && owed > 0 ? `${sx.hintOf[k]} · ${money(owed, lx)}` : sx.hintOf[k]} onClick={() => setSeg((x) => (x === k ? null : k))} active={seg === k} />) })}
+      </div>
+      <p className="ax-clickhint muted">{sx.hint}</p>
       <div className="toolbar">
         <SearchBox value={q} onChange={setQ} />
+        {seg && <span className="st-seg">{sx.showing}: <b>{sx.label[seg]}</b> <span dir="ltr">({shown.length})</span>
+          <button type="button" className="icon" onClick={() => setSeg(null)} aria-label={sx.showAll} title={sx.showAll}><X size={14} /></button></span>}
         <Chips value={filter} options={STATUSES} counts={counts} label={(v) => lx.status[v]} onChange={setFilter} />
       </div>
       <div className="table-wrap">
@@ -72,7 +112,9 @@ export default function Capstone() {
                 return (
                   <tr key={p.id} onClick={() => setOpen(p.id)} style={{ cursor: 'pointer' }}>
                     <td><b dir="auto">{p.title}</b><br /><small className="muted">{p.ref}</small></td>
-                    <td><div className="cell-person"><Avatar name={p.name || '?'} /><div><b dir="auto">{p.name || '—'}</b><small dir="ltr">{p.phone ?? ''}</small></div></div></td>
+                    <td><div className="cell-person"><Avatar name={p.name || '?'} /><div>{p.student_id
+                      ? <Link href={`/admin/students?open=${p.student_id}`} className="ax-lnk" title={sx.account} onClick={(e) => e.stopPropagation()}><b dir="auto">{p.name || '—'}</b></Link>
+                      : <b dir="auto">{p.name || '—'}</b>}<small dir="ltr">{p.phone ?? ''}</small></div></div></td>
                     <td className="hide-md">{p.tracks.map((k) => <span key={k} className="cap-tag">{lx.track[k]}</span>)}</td>
                     <td>{p.deadline ? <span className={`cap-due ${d !== null && d < 0 ? 'late' : d !== null && d <= 14 ? 'soon' : ''}`}>{p.deadline} · {t.days(d ?? 0)}</span> : '—'}</td>
                     <td><span className="cap-tag" style={p.status === 'new' ? { background: 'var(--ax-lime)', color: 'var(--ax-bg)' } : undefined}>{lx.status[p.status]}</span></td>
