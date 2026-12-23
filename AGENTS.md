@@ -1,5 +1,5 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-23 (Sessions page numbers filter the list; Students page numbers filter the table; Team page numbers + per-tutor counts open the classes/students behind them; Feedback numbers open the students behind them; Overview numbers open the people behind them + contact-to-payment funnel; Tutor ranking in the Feedback tab; Class + tutor feedback survey: login-free /rate link, admin Feedback tab; Capstone Lab: public page, home section with workshop photo, student tab, admin tab, notifications; Zoom capacity: one class per licence, steering, clash alerts, licence advice; Dashboard motion layer + admin system pulse; Old failing tests fixed; Every session scenario closed; Admin alert email when WhatsApp refuses; Urgent booking auto-offer; Unpaid group seat auto-release; WhatsApp template fallback for payment messages; Same tutor again; In-class and recording lab checks; Silent tutor → automatic re-offer; Use a cancelled-class credit; Busy-tutor + daylight-saving lab checks; Burst load: faster new-request alerts; Drive quota alert; Stopped-template alerts + fallback; Receipt amount check; Class star ratings; Account deletion with booked classes; Duplicate-request merge + urgent bookings; Stalled-time and admin-approval reminders; Duplicate receipt rejection; WhatsApp delivery fallback by email/push; Zoom-failure retries; auto re-offer of expired tutor offers; tutor no-show auto-cancel; automatic substitute tutors + tutor courses; ops backups/alerts)_
+_Last updated: 2026-12-23 (Payments page numbers open the money behind them; Sessions page numbers filter the list; Students page numbers filter the table; Team page numbers + per-tutor counts open the classes/students behind them; Feedback numbers open the students behind them; Overview numbers open the people behind them + contact-to-payment funnel; Tutor ranking in the Feedback tab; Class + tutor feedback survey: login-free /rate link, admin Feedback tab; Capstone Lab: public page, home section with workshop photo, student tab, admin tab, notifications; Zoom capacity: one class per licence, steering, clash alerts, licence advice; Dashboard motion layer + admin system pulse; Old failing tests fixed; Every session scenario closed; Admin alert email when WhatsApp refuses; Urgent booking auto-offer; Unpaid group seat auto-release; WhatsApp template fallback for payment messages; Same tutor again; In-class and recording lab checks; Silent tutor → automatic re-offer; Use a cancelled-class credit; Busy-tutor + daylight-saving lab checks; Burst load: faster new-request alerts; Drive quota alert; Stopped-template alerts + fallback; Receipt amount check; Class star ratings; Account deletion with booked classes; Duplicate-request merge + urgent bookings; Stalled-time and admin-approval reminders; Duplicate receipt rejection; WhatsApp delivery fallback by email/push; Zoom-failure retries; auto re-offer of expired tutor offers; tutor no-show auto-cancel; automatic substitute tutors + tutor courses; ops backups/alerts)_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
 
@@ -67,6 +67,16 @@ Reminder "change time" button (2026-12-21): the student's press now also message
   The sidebar badge counts attention items that are not yet handled. Team shows tutor stars, falling back to class stars.
 - **Privacy:** tutors never see any of this.
 - **Tests:** SQL `session_feedback`; the lab rating scenario was updated (70/70).
+
+**Payments numbers (2026-12-23).** In `admin/Payments.tsx`, six clickable numbers with a 30 days / all time switch replace the old two cards ("Total", "Outstanding"), which counted only the `payments` table. The new ones count both sources: `payments` records and each class's `payment_state`. Test classes are left out.
+- **The numbers:**
+  - Collected: amount, in the period;
+  - Waiting for payment: awaiting_price, link_sent or rejected, plus pending records;
+  - Proof to check: proof_submitted;
+  - Pay later / owed: pay_later, `owed_hours` > 0, and friend seats on pay later;
+  - Refunded or failed: in the period;
+  - Free or trial classes: in the period.
+- **The lists:** each number opens a list under the numbers. A row opens the class (`/admin/sessions?open=`) or, for a payment record, its edit drawer.
 
 **Sessions numbers (2026-12-23).** `admin/Sessions.tsx` has a row of numbers above the calendar. Clicking a number switches to the List view and shows only those classes; clicking it again, the X on the filter chip, or "Week" goes back to normal. Test classes are left out, and times use the time being agreed (`slots`).
 - **Today:** classes today, not cancelled.

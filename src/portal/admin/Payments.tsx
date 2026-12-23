@@ -1,14 +1,36 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Plus } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { navigate } from '../../lib/router'
 import type { CourseEarning, CoursePayout, Payment, PaymentStatus } from '../../lib/database.types'
-import { matches, useCrm, useS } from './data'
-import { Chips, Drawer, Empty, Field, Kpi, PageHeader, Pill, SearchBox } from './ui'
+import { DAY, matches, useCrm, useS } from './data'
+import { Chips, Drawer, Empty, Field, Kpi, PageHeader, Panel, Pill, SearchBox } from './ui'
+
+// Numbers on top cover both places money is tracked: payment records and each class's payment state. Each number opens
+// the list behind it (a row opens the class, or the payment record). Test classes are left out.
+const MONEY_KINDS = ['collected', 'waiting', 'proof', 'later', 'refunded', 'free'] as const
+type MoneyKind = (typeof MONEY_KINDS)[number]
+type MoneyRow = { key: string; student_id: string; session_id: string | null; payment: Payment | null; amount: number | null; currency: string; at: string; state: string }
+const MP = ['30', 'all'] as const
+const MT = {
+  en: {
+    period: { '30': 'Last 30 days', all: 'All time' } as Record<(typeof MP)[number], string>, hint: 'Click any number to see who is behind it', close: 'Close', none: 'Nothing here.',
+    label: { collected: 'Collected', waiting: 'Waiting for payment', proof: 'Proof to check', later: 'Pay later / owed', refunded: 'Refunded or failed', free: 'Free or trial classes' } as Record<MoneyKind, string>,
+    hintOf: { collected: (n: number) => `${n} payments`, waiting: () => 'price, link sent or proof rejected', proof: () => 'payment screenshots waiting for you', later: () => 'agreed to pay after the class', refunded: (n: number) => `${n} payments`, free: () => 'no payment expected' } as Record<MoneyKind, (n: number) => string>,
+    cols: { student: 'Student', klass: 'Class', amount: 'Amount', when: 'Date', state: 'State' },
+    state: { paid: 'Paid', pending: 'Pending', refunded: 'Refunded', failed: 'Failed', awaiting_price: 'Price not set', link_sent: 'Payment link sent', proof_submitted: 'Proof to check', rejected: 'Proof rejected', pay_later: 'Pay later', owed: 'Hours owed', seat: 'Friend seat, pay later', free: 'Free', trial: 'Trial' } as Record<string, string>,
+  },
+  ar: {
+    period: { '30': 'آخر 30 يوم', all: 'كل الوقت' } as Record<(typeof MP)[number], string>, hint: 'دوس على أي رقم تشوف مين وراه', close: 'اقفل', none: 'مفيش حاجة هنا.',
+    label: { collected: 'اللي اتحصّل', waiting: 'مستنيين الدفع', proof: 'إثبات دفع محتاج مراجعة', later: 'هيدفعوا بعدين / عليهم فلوس', refunded: 'اترجعت أو فشلت', free: 'حصص مجانية أو تجربة' } as Record<MoneyKind, string>,
+    hintOf: { collected: (n: number) => `${n} عملية دفع`, waiting: () => 'سعر، لينك اتبعت أو إثبات اترفض', proof: () => 'صور تحويل مستنياك', later: () => 'اتفقوا يدفعوا بعد الحصة', refunded: (n: number) => `${n} عملية`, free: () => 'مفيش دفع متوقع' } as Record<MoneyKind, (n: number) => string>,
+    cols: { student: 'الطالب', klass: 'الحصة', amount: 'المبلغ', when: 'التاريخ', state: 'الحالة' },
+    state: { paid: 'اتدفعت', pending: 'مستني', refunded: 'اترجعت', failed: 'فشلت', awaiting_price: 'لسه السعر ما اتحددش', link_sent: 'اتبعت لينك الدفع', proof_submitted: 'إثبات محتاج مراجعة', rejected: 'الإثبات اترفض', pay_later: 'هيدفع بعدين', owed: 'عليه ساعات', seat: 'مكان صاحب، هيدفع بعدين', free: 'مجانية', trial: 'تجربة' } as Record<string, string>,
+  },
+}
 
 const STATUSES: PaymentStatus[] = ['pending', 'paid', 'refunded', 'failed']
 const CURRENCIES = ['EGP', 'USD']
-
-const sumBy = (list: Payment[]) => list.reduce<Record<string, number>>((acc, p) => ({ ...acc, [p.currency]: (acc[p.currency] ?? 0) + Number(p.amount) }), {})
 
 export default function Payments() {
   const { s, lang, status, fmtDate, fmtMoney } = useS()
@@ -31,6 +53,46 @@ export default function Payments() {
   const rows = filter === 'all' ? searched : searched.filter((p) => p.status === filter)
   const money = (m: Record<string, number>) => Object.entries(m).map(([c, n]) => fmtMoney(n, c)).join(' · ') || '—'
 
+  // ── Numbers and drill-down ──
+  const M = MT[lang === 'ar' ? 'ar' : 'en']
+  const [mp, setMp] = useState<(typeof MP)[number]>('30')
+  const [drill, setDrill] = useState<MoneyKind | null>(null)
+  const [now] = useState(() => Date.now())
+  const lists = useMemo(() => {
+    const since = mp === 'all' ? 0 : now - 30 * DAY
+    const inP = (iso?: string | null) => Boolean(iso) && new Date(iso as string).getTime() >= since
+    const real = data.sessions.filter((x) => !x.is_test)
+    const live = real.filter((x) => x.status !== 'cancelled' && x.status !== 'no_show')
+    const out: Record<MoneyKind, MoneyRow[]> = { collected: [], waiting: [], proof: [], later: [], refunded: [], free: [] }
+    const fromSession = (x: (typeof real)[number], state: string, at = x.starts_at): MoneyRow => ({
+      key: `s-${x.id}-${state}`, student_id: x.student_id, session_id: x.id, payment: null, amount: x.payment_amount ?? null, currency: x.payment_currency ?? 'EGP', at, state })
+    const fromPayment = (p: Payment): MoneyRow => ({
+      key: `p-${p.id}`, student_id: p.student_id, session_id: p.session_id ?? null, payment: p, amount: Number(p.amount), currency: p.currency, at: p.paid_at ?? p.created_at, state: p.status })
+    for (const p of data.payments) {
+      if (p.status === 'paid' && inP(p.paid_at)) out.collected.push(fromPayment(p))
+      else if (p.status === 'pending') out.waiting.push(fromPayment(p))
+      else if ((p.status === 'refunded' || p.status === 'failed') && inP(p.paid_at ?? p.created_at)) out.refunded.push(fromPayment(p))
+    }
+    for (const x of real) if (x.payment_state === 'paid' && inP(x.paid_at) && x.payment_amount) out.collected.push(fromSession(x, 'paid', x.paid_at ?? x.starts_at))
+    for (const x of live) {
+      const st = x.payment_state ?? 'none'
+      if (st === 'awaiting_price' || st === 'link_sent' || st === 'rejected') out.waiting.push(fromSession(x, st))
+      else if (st === 'proof_submitted') out.proof.push(fromSession(x, st))
+      else if (st === 'pay_later') out.later.push(fromSession(x, st))
+      else if (Number(x.owed_hours) > 0 && st !== 'paid') out.later.push(fromSession(x, 'owed'))
+      if ((st === 'free' || st === 'trial') && inP(x.starts_at)) out.free.push(fromSession(x, st))
+    }
+    for (const d of seatDebts) {
+      const x = live.find((y) => y.id === d.session_id)
+      if (x) out.later.push({ key: `seat-${d.session_id}-${d.student_id}`, student_id: d.student_id, session_id: x.id, payment: null, amount: d.pay_amount, currency: 'EGP', at: x.starts_at, state: 'seat' })
+    }
+    for (const k of MONEY_KINDS) out[k].sort((a, b) => b.at.localeCompare(a.at))
+    return out
+  }, [data.payments, data.sessions, seatDebts, mp, now])
+  const sumRows = (rs: MoneyRow[]) => rs.reduce<Record<string, number>>((acc, r) => (r.amount ? { ...acc, [r.currency]: (acc[r.currency] ?? 0) + r.amount } : acc), {})
+  const refOf = (id: string | null) => (id ? data.sessions.find((x) => x.id === id)?.ref : undefined)
+  const openRow = (r: MoneyRow) => { if (r.payment) setEditing(r.payment); else if (r.session_id) navigate(`/admin/sessions?open=${r.session_id}`); else navigate(`/admin/students?open=${r.student_id}`) }
+
   return (
     <>
       <PageHeader title={s.payments} actions={<button className="btn primary" onClick={() => setEditing('new')}><Plus size={16} /> {s.record}</button>} />
@@ -51,10 +113,42 @@ export default function Payments() {
         </table></div>
         {!seatDebts.length && !data.sessions.some((x) => Number(x.owed_hours) > 0 && x.payment_state !== 'paid' && x.status !== 'cancelled') && <p className="hint">{s.nothing}</p>}
       </section>
-      <div className="kpis two">
-        <Kpi label={s.total} value={money(sumBy(data.payments.filter((p) => p.status === 'paid')))} />
-        <Kpi label={s.outstanding} value={money(sumBy(data.payments.filter((p) => p.status === 'pending')))} />
+      <div className="toolbar fbx-toolbar">
+        <div className="chips" role="tablist">
+          {MP.map((p) => <button key={p} role="tab" aria-selected={mp === p} className={mp === p ? 'on' : ''} onClick={() => setMp(p)}>{M.period[p]}</button>)}
+        </div>
       </div>
+      <div className="kpis">
+        {MONEY_KINDS.map((k) => {
+          const rs = lists[k], amount = k === 'collected' || k === 'refunded'
+          return <Kpi key={k} label={M.label[k]} hint={amount ? M.hintOf[k](rs.length) : money(sumRows(rs)) !== '—' ? `${M.hintOf[k](rs.length)} · ${money(sumRows(rs))}` : M.hintOf[k](rs.length)}
+            value={amount ? money(sumRows(rs)) : <span className={rs.length && (k === 'proof' || k === 'waiting') ? 'red' : ''}>{rs.length}</span>}
+            onClick={() => setDrill((d) => (d === k ? null : k))} active={drill === k} />
+        })}
+      </div>
+      <p className="ax-clickhint muted">{M.hint}</p>
+      {drill && (
+        <Panel title={<>{M.label[drill]} <span className="ax-drill-n" dir="ltr">{lists[drill].length}</span></>}
+          action={<button type="button" className="icon" onClick={() => setDrill(null)} aria-label={M.close} title={M.close}><X size={16} /></button>} flush>
+          <div className="ax-drill">
+            {lists[drill].length === 0 ? <Empty>{M.none}</Empty> : (
+              <div className="table-wrap">
+                <table className="tbl">
+                  <thead><tr><th>{M.cols.student}</th><th className="hide-sm">{M.cols.klass}</th><th className="end">{M.cols.amount}</th><th>{M.cols.state}</th><th className="hide-sm">{M.cols.when}</th></tr></thead>
+                  <tbody>{lists[drill].map((r) => (
+                    <tr key={r.key} onClick={() => openRow(r)} style={{ cursor: 'pointer' }}>
+                      <td><b dir="auto">{nameOf(r.student_id)}</b></td>
+                      <td className="hide-sm" dir="ltr">{refOf(r.session_id) ? `S-${refOf(r.session_id)}` : r.payment ? <span dir="auto">{r.payment.package}</span> : '—'}</td>
+                      <td className="end num">{r.amount ? <b>{fmtMoney(r.amount, r.currency)}</b> : '—'}</td>
+                      <td><small className={r.state === 'proof_submitted' || r.state === 'rejected' || r.state === 'failed' ? 'red' : r.state === 'paid' ? '' : 'muted'}>{M.state[r.state] ?? r.state}</small></td>
+                      <td className="hide-sm">{fmtDate(r.at)}</td>
+                    </tr>))}</tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </Panel>
+      )}
 
       <div className="toolbar">
         <SearchBox value={q} onChange={setQ} />
