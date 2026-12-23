@@ -133,3 +133,38 @@
   .fbx-when { margin-inline-start: 0; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .fbx-bar i { animation: none; } }
+
+/* Admin: tutor ranking */
+.fbx-rank .fbx-pos { font: 700 15px 'Chakra Petch', monospace; color: #C6F432; width: 36px; }
+.fbx-rank tr.fbx-new .fbx-pos, .fbx-rank tr.fbx-new b { color: var(--muted); }
+.fbx-sc { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.fbx-sc > b { font: 700 15px 'Chakra Petch', monospace; min-width: 2ch; }
+.fbx-meter { display: inline-block; width: 72px; height: 6px; border-radius: 999px; background: #262625; overflow: hidden; flex-shrink: 0; }
+.fbx-meter i { display: block; height: 100%; border-radius: inherit; transform-origin: inline-start; animation: fbx-grow .9s cubic-bezier(.16, 1, .3, 1) both; }
+.fbx-meter.t-top i, .fbx-meter.t-good i, .fbx-meter.t-part i { background: #C6F432; }
+.fbx-meter.t-good i { background: #93B51E; }
+.fbx-meter.t-watch i { background: #F0C062; }
+.fbx-meter.t-weak i { background: #F28B82; }
+.fbx-meter.t-new i { background: #4A4A47; }
+.fbx-tier { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; border: 1px solid var(--line); color: var(--ink-2); }
+.fbx-tier.t-top { background: #C6F432; border-color: #C6F432; color: #1C1C1C; }
+.fbx-tier.t-good { color: #C6F432; border-color: rgba(198, 244, 50, .45); }
+.fbx-tier.t-watch { color: #F0C062; border-color: rgba(240, 192, 98, .45); }
+.fbx-tier.t-weak { color: #F28B82; border-color: rgba(242, 139, 130, .5); }
+.fbx-tier.t-new { color: var(--muted); }
+.fbx-profile { display: grid; grid-template-columns: minmax(150px, 200px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.fbx-big { display: grid; gap: 8px; justify-items: start; }
+.fbx-big > b { font: 700 56px/1 'Chakra Petch', monospace; color: #C6F432; letter-spacing: -.02em; }
+.fbx-big > small:first-of-type { margin-top: -6px; color: var(--muted); }
+.fbx-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.fbx-parts li { display: grid; grid-template-columns: minmax(130px, 180px) minmax(0, 1fr) 3ch; align-items: center; column-gap: 12px; row-gap: 4px; }
+.fbx-parts .fbx-meter { width: 100%; height: 8px; }
+.fbx-parts li > b { font: 600 14px 'Chakra Petch', monospace; text-align: end; }
+.fbx-pf { grid-column: 1 / -1; }
+@media (max-width: 720px) {
+  .fbx-profile { grid-template-columns: minmax(0, 1fr); }
+  .fbx-parts li { grid-template-columns: minmax(0, 1fr) 3ch; }
+  .fbx-parts .fbx-meter { grid-column: 1 / -1; grid-row: 2; }
+  .fbx-meter { width: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .fbx-meter i { animation: none; } }

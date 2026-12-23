@@ -1,4 +1,5 @@
-// Class and tutor feedback from students (migration 140), admin only: response rate, averages, a per-tutor table,
+// Class and tutor feedback from students (migration 140), admin only: response rate, averages, the tutor ranking
+// (feedback/ranking.ts: student rating + book-again + reliability → 0–100 and a tier), a breakdown per tutor,
 // what students praise or flag per aspect, and every answer with its comments. An admin marks an answer handled with
 // a note; any later change by the student re-opens it. Test classes are left out.
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -8,6 +9,7 @@ import type { FeedbackAspect, SessionFeedbackLink, SessionRating } from '../../l
 import { DAY, useCrm, useS } from './data'
 import { Chips, Empty, Kpi, PageHeader, Panel } from './ui'
 import { ASPECTS, FB } from '../feedback/shared'
+import { MIN_CLASSES, rankTutors, type RankSession, type Tier, type TutorRank } from '../feedback/ranking'
 
 type Link = Pick<SessionFeedbackLink, 'session_id' | 'student_id' | 'created_at' | 'opened_at'>
 const PERIODS = ['30', '90', 'all'] as const
@@ -29,6 +31,14 @@ const T = {
     aboutClass: 'About the class', aboutTutor: 'About the tutor', againQ: 'Book again',
     note: 'Note (what you did about it)', handle: 'Mark handled', reopen: 'Re-open', handledBy: (who: string, when: string) => `Handled by ${who} · ${when}`,
     via: { portal: 'Portal', whatsapp: 'WhatsApp', link: 'Survey link' }, classShort: 'Class', tutorShort: 'Tutor',
+    ranking: 'Tutor ranking', how: 'Score out of 100: student rating 50%, would book again 15%, reliability 35%',
+    score: 'Score', classes: 'Classes', late: 'Late', missed: 'Missed / dropped', rankOf: (r: number, n: number) => `#${r} of ${n}`,
+    tier: { top: 'Excellent', good: 'Good', watch: 'Watch', weak: 'Weak', new: 'New' } as Record<Tier, string>,
+    newHint: `Fewer than ${MIN_CLASSES} classes in this period, not ranked yet`,
+    partRating: 'Student rating', partRebook: 'Would book again', partRel: 'Reliability',
+    facts: (x: TutorRank) => `${x.taught} classes · ${x.late} late (over 5 min) · ${x.missed} missed · ${x.dropped} handed to a substitute · ${x.left} left mid-class`,
+    ratingFacts: (x: TutorRank) => (x.ratings ? `${one(x.rating)} ★ from ${x.ratings} answers` : 'No answers yet'),
+    rebookFacts: (x: TutorRank) => (x.rebook == null ? 'Not answered yet' : `${Math.round(x.rebook * 100)}% said yes`),
   },
   ar: {
     title: 'التقييمات', sub: 'رأي الطلبة في كل حصة وكل مدرّس', export: 'تحميل CSV',
@@ -43,6 +53,14 @@ const T = {
     aboutClass: 'عن الحصة', aboutTutor: 'عن المدرّس', againQ: 'يحجز تاني',
     note: 'ملاحظة (عملت إيه في الموضوع)', handle: 'اتعامل معاه', reopen: 'افتحه تاني', handledBy: (who: string, when: string) => `اتعامل معاه ${who} · ${when}`,
     via: { portal: 'المنصة', whatsapp: 'واتساب', link: 'لينك التقييم' }, classShort: 'الحصة', tutorShort: 'المدرّس',
+    ranking: 'ترتيب المدرّسين', how: 'الدرجة من 100: تقييم الطلبة 50%، هيحجزوا تاني 15%، الالتزام 35%',
+    score: 'الدرجة', classes: 'الحصص', late: 'تأخير', missed: 'غياب / سابها', rankOf: (r: number, n: number) => `رقم ${r} من ${n}`,
+    tier: { top: 'ممتاز', good: 'كويس', watch: 'محتاج متابعة', weak: 'ضعيف', new: 'جديد' } as Record<Tier, string>,
+    newHint: `أقل من ${MIN_CLASSES} حصص في الفترة دي، لسه ما اترتّبش`,
+    partRating: 'تقييم الطلبة', partRebook: 'هيحجزوا معاه تاني', partRel: 'الالتزام',
+    facts: (x: TutorRank) => `${x.taught} حصة · ${x.late} تأخير (أكتر من 5 دقايق) · ${x.missed} غياب · ${x.dropped} سابها لبديل · ${x.left} خرج في نص الحصة`,
+    ratingFacts: (x: TutorRank) => (x.ratings ? `${one(x.rating)} ★ من ${x.ratings} تقييم` : 'لسه مفيش تقييمات'),
+    rebookFacts: (x: TutorRank) => (x.rebook == null ? 'لسه محدش جاوب' : `${Math.round(x.rebook * 100)}% قالوا أيوه`),
   },
 }
 
@@ -62,6 +80,7 @@ export default function Feedback() {
   const { data } = useCrm()
   const [rows, setRows] = useState<SessionRating[]>([])
   const [links, setLinks] = useState<Link[]>([])
+  const [incidents, setIncidents] = useState<{ session_id: string; kind: string }[]>([])
   const [period, setPeriod] = useState<Period>('90')
   const [view, setView] = useState<View | 'all'>('all')
   const [tutor, setTutor] = useState('')
@@ -70,11 +89,12 @@ export default function Feedback() {
   const [busy, setBusy] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    const [r, l] = await Promise.all([
+    const [r, l, i] = await Promise.all([
       supabase.from('session_ratings').select('*').order('updated_at', { ascending: false }).limit(3000),
       supabase.from('session_feedback_links').select('session_id, student_id, created_at, opened_at').order('created_at', { ascending: false }).limit(5000),
+      supabase.from('session_incidents').select('session_id, kind').eq('kind', 'tutor_gone').limit(5000),
     ])
-    setRows(r.data ?? []); setLinks(l.data ?? [])
+    setRows(r.data ?? []); setLinks(l.data ?? []); setIncidents((i.data ?? []) as { session_id: string; kind: string }[])
   }, [])
   useEffect(() => {
     let live = true
@@ -101,23 +121,23 @@ export default function Feedback() {
   const againYes = againAnswers.filter((r) => r.again === 'yes').length
   const openCount = scoped.filter((r) => needsAttention(r) && !r.reviewed_at).length
 
-  const tutorRows = useMemo(() => {
-    type Acc = { cls: number[]; tut: number[]; yes: number; againN: number; low: number; good: Map<FeedbackAspect, number>; bad: Map<FeedbackAspect, number> }
-    const acc = new Map<string, Acc>()
+  // Ranking over the period: every tutor with a class (finished, missed or dropped) in it.
+  const ranks = useMemo(() => rankTutors(data.sessions as unknown as RankSession[], rows, incidents, since), [data.sessions, rows, incidents, since])
+  const rankedCount = ranks.filter((x) => x.rank != null).length
+  const picked = ranks.find((x) => x.tutor_id === tutor) ?? null
+  // What students praised / flagged per tutor (for the ranking table).
+  const aspectsOf = useMemo(() => {
+    const m = new Map<string, { good: Map<FeedbackAspect, number>; bad: Map<FeedbackAspect, number> }>()
     for (const r of inPeriod) {
       const id = tutorOf(r.session_id)
       if (!id) continue
-      const a: Acc = acc.get(id) ?? { cls: [], tut: [], yes: 0, againN: 0, low: 0, good: new Map(), bad: new Map() }
-      a.cls.push(r.stars); if (r.tutor_stars != null) a.tut.push(r.tutor_stars)
-      if (r.again) { a.againN += 1; if (r.again === 'yes') a.yes += 1 }
-      if (needsAttention(r)) a.low += 1
+      const a = m.get(id) ?? { good: new Map<FeedbackAspect, number>(), bad: new Map<FeedbackAspect, number>() }
       for (const k of r.good) a.good.set(k, (a.good.get(k) ?? 0) + 1)
       for (const k of r.improve) a.bad.set(k, (a.bad.get(k) ?? 0) + 1)
-      acc.set(id, a)
+      m.set(id, a)
     }
-    return [...acc.entries()].map(([id, a]) => ({ id, name: names.get(id) ?? '—', ...a, clsAvg: avg(a.cls), tutAvg: avg(a.tut) }))
-      .sort((x, y) => (x.tutAvg ?? x.clsAvg ?? 0) - (y.tutAvg ?? y.clsAvg ?? 0))   // weakest first: that is where the work is
-  }, [inPeriod, names, tutorOf])
+    return m
+  }, [inPeriod, tutorOf])
 
   const aspectCounts = useMemo(() => ASPECTS.map((k) => ({
     k, good: scoped.filter((r) => r.good.includes(k)).length, bad: scoped.filter((r) => r.improve.includes(k)).length,
@@ -156,7 +176,7 @@ export default function Feedback() {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
 
-  const tutorsWithFeedback = tutorRows.map((x) => ({ id: x.id, name: x.name })).sort((a, b) => a.name.localeCompare(b.name))
+  const tutorsWithFeedback = ranks.map((x) => ({ id: x.tutor_id, name: names.get(x.tutor_id) ?? '—' })).sort((a, b) => a.name.localeCompare(b.name))
 
   return (
     <>
@@ -180,26 +200,53 @@ export default function Feedback() {
         <Kpi label={t.open} value={<span className={openCount ? 'fbx-warn' : ''}>{openCount}</span>} hint={t.openHint} />
       </div>
 
-      {tutorRows.length > 0 && !tutor && (
-        <Panel title={t.tutors} flush>
+      {ranks.length > 0 && !tutor && (
+        <Panel title={t.ranking} action={<small className="muted">{t.how}</small>} flush>
           <div className="table-wrap">
-            <table className="tbl">
-              <thead><tr><th>{t.tutor}</th><th>{t.tutorShort} ★</th><th>{t.classShort} ★</th><th>{t.n}</th><th className="hide-sm">{t.again}</th><th className="hide-md">{t.strong}</th><th className="hide-md">{t.weak}</th><th>{t.low}</th></tr></thead>
+            <table className="tbl fbx-rank">
+              <thead><tr><th>#</th><th>{t.tutor}</th><th>{t.score}</th><th>★</th><th className="hide-sm">{t.again}</th><th className="hide-sm">{t.classes}</th><th className="hide-sm">{t.late}</th><th className="hide-sm">{t.missed}</th><th className="hide-md">{t.strong}</th><th className="hide-md">{t.weak}</th></tr></thead>
               <tbody>
-                {tutorRows.map((x) => (
-                  <tr key={x.id} onClick={() => setTutor(x.id)} style={{ cursor: 'pointer' }}>
-                    <td><b dir="auto">{x.name}</b></td>
-                    <td dir="ltr">{one(x.tutAvg)}</td>
-                    <td dir="ltr">{one(x.clsAvg)}</td>
-                    <td dir="ltr">{x.cls.length}</td>
-                    <td className="hide-sm" dir="ltr">{x.againN ? `${Math.round((x.yes / x.againN) * 100)}%` : '—'}</td>
-                    <td className="hide-md fbx-good-t">{topAspects(x.good, f.aspect)}</td>
-                    <td className="hide-md fbx-bad-t">{topAspects(x.bad, f.aspect)}</td>
-                    <td>{x.low ? <span className="fbx-warn" dir="ltr">{x.low}</span> : <span className="muted">0</span>}</td>
-                  </tr>
-                ))}
+                {ranks.map((x) => {
+                  const asp = aspectsOf.get(x.tutor_id)
+                  return (
+                    <tr key={x.tutor_id} onClick={() => setTutor(x.tutor_id)} style={{ cursor: 'pointer' }} className={x.tier === 'new' ? 'fbx-new' : ''} title={x.tier === 'new' ? t.newHint : undefined}>
+                      <td className="fbx-pos" dir="ltr">{x.rank ?? '—'}</td>
+                      <td><b dir="auto">{names.get(x.tutor_id) ?? '—'}</b></td>
+                      <td><span className="fbx-sc"><span className={`fbx-meter t-${x.tier}`} aria-hidden><i style={{ width: `${x.score}%` }} /></span><b dir="ltr">{x.score}</b><span className={`fbx-tier t-${x.tier}`}>{t.tier[x.tier]}</span></span></td>
+                      <td dir="ltr">{x.ratings ? `${one(x.rating)} (${x.ratings})` : '—'}</td>
+                      <td className="hide-sm" dir="ltr">{x.rebook == null ? '—' : `${Math.round(x.rebook * 100)}%`}</td>
+                      <td className="hide-sm" dir="ltr">{x.taught}</td>
+                      <td className="hide-sm" dir="ltr">{x.late ? <span className="fbx-warn">{x.late}</span> : 0}</td>
+                      <td className="hide-sm" dir="ltr">{x.missed + x.dropped ? <span className="fbx-warn">{x.missed} / {x.dropped}</span> : '0 / 0'}</td>
+                      <td className="hide-md fbx-good-t">{asp ? topAspects(asp.good, f.aspect) : '—'}</td>
+                      <td className="hide-md fbx-bad-t">{asp ? topAspects(asp.bad, f.aspect) : '—'}</td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
+          </div>
+        </Panel>
+      )}
+
+      {picked && (
+        <Panel title={<>{names.get(picked.tutor_id) ?? '—'}{picked.rank != null ? ` · ${t.rankOf(picked.rank, rankedCount)}` : ''}</>} action={<button className="btn ghost" onClick={() => setTutor('')}>{t.allTutors}</button>}>
+          <div className="fbx-profile">
+            <div className="fbx-big">
+              <b dir="ltr">{picked.score}</b><small>/ 100</small>
+              <span className={`fbx-tier t-${picked.tier}`}>{t.tier[picked.tier]}</span>
+              {picked.tier === 'new' && <small className="muted">{t.newHint}</small>}
+            </div>
+            <ul className="fbx-parts">
+              {([[t.partRating, picked.parts.rating, '50%', t.ratingFacts(picked)], [t.partRebook, picked.parts.rebook, '15%', t.rebookFacts(picked)], [t.partRel, picked.parts.reliability, '35%', t.facts(picked)]] as const).map(([label, v, w, facts]) => (
+                <li key={label}>
+                  <span className="fbx-pl">{label} <small className="muted">{w}</small></span>
+                  <span className="fbx-meter t-part" aria-hidden><i style={{ width: `${Math.round(v * 100)}%` }} /></span>
+                  <b dir="ltr">{Math.round(v * 100)}</b>
+                  <small className="muted fbx-pf">{facts}</small>
+                </li>
+              ))}
+            </ul>
           </div>
         </Panel>
       )}
