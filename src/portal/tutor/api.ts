@@ -84,7 +84,8 @@ export async function call<T>(body: Record<string, unknown>): Promise<{ data: T 
     : body
   const { data, error } = await supabase.functions.invoke('tutor', { body: payload })
   if (!error) {
-    if (data && typeof data === 'object' && (data as { ok?: boolean }).ok === false) {
+    // External actions answer 200 {ok:false} instead of an error status; only they are read this way.
+    if (payload !== body && data && typeof data === 'object' && (data as { ok?: boolean }).ok === false) {
       return { data: null, error: (data as { error?: string }).error ?? 'generic' }
     }
     return { data: data as T, error: null }

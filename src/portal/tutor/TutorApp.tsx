@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, CalendarDays, Globe, Home as HomeIcon, LogOut, MessageSquare, RefreshCw, User, Users } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import { Link, navigate, usePath } from '../../lib/router'
@@ -41,13 +41,15 @@ function parseRoute(path: string): { route: Route; id: string | null } {
 export default function TutorApp() {
   const { lang } = useT()
   const path = usePath()
-  useEffect(() => {
+  // Read the per-device key from #k= during the first render, before any redirect can drop the fragment.
+  useState(() => {
     const m = window.location.hash.match(/^#k=([^&]+)/)
-    if (m && path !== '/tutor/enter') {
+    if (m && window.location.pathname !== '/tutor/enter') {
       setExtKey(decodeURIComponent(m[1]))
       window.history.replaceState(null, '', window.location.pathname + window.location.search)
     }
-  }, [path])
+    return null
+  })
   return (
     <div className="crm student tutor" dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang}>
       {path === '/tutor/enter' ? <Enter /> : <Guard roles={['tutor']}><Dashboard path={path} /></Guard>}
@@ -58,7 +60,10 @@ export default function TutorApp() {
 function Dashboard({ path }: { path: string }) {
   const { s, toggle, locale } = useT()
   const { profile, signOut } = useAuth()
-  const [items, setItems] = useState<Item[] | null>(null)
+  const [own, setOwn] = useState<Item[] | null>(null)
+  const [extItems, setExtItems] = useState<Item[]>([])
+  // External items stay on screen until the next answer arrives, so a slow or failed reload never makes them flicker.
+  const items = useMemo(() => (own === null ? null : extItems.length ? [...own, ...extItems].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) : own), [own, extItems])
   const [failed, setFailed] = useState(false)
   const [unread, setUnread] = useState(0)
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -96,16 +101,14 @@ function Dashboard({ path }: { path: string }) {
       return
     }
     setFailed(false)
-    setItems(data.sessions)
+    setOwn(data.sessions)
 
     if (extP) {
       const extRes = await extP
       if (seq !== loadSeq.current) return
-      const extItems = extRes.data?.items
-      if (Array.isArray(extItems) && extItems.length) {
-        setItems([...data.sessions, ...extItems].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)))
-      }
-    }
+      const list = extRes.data?.items
+      if (Array.isArray(list)) setExtItems(list)
+    } else setExtItems([])
   }, [])
 
   useEffect(() => {

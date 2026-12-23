@@ -371,7 +371,7 @@ Deno.serve(async (req) => {
       return json({ hints })
     }
     if (typeof body.action === 'string' && EXT_PROXY_ACTIONS.has(body.action)) {
-      return await handleExtProxy(body.action, me, body, CORS)
+      return await handleExtProxy(body.action, me, body, CORS, fetch, req.headers.get('Origin'))
     }
     if (me?.role !== 'tutor') return json({ error: 'forbidden' }, 403)
     if (body.action === 'list') return json({ sessions: await list(db, user.id) })

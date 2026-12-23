@@ -224,6 +224,7 @@ export async function handleExtProxy(
   body: Row,
   corsHeaders: Record<string, string>,
   fetchFn: FetchLike = fetch,
+  origin: string | null = null,
 ): Promise<Response> {
   const json = (payload: unknown) =>
     new Response(JSON.stringify(payload), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
@@ -291,7 +292,7 @@ export async function handleExtProxy(
   if (action === 'ext_upload_start') {
     const res = await extCall<{ upload_url?: string; ticket?: string }>(
       'upload_start',
-      { phone, key, id: extId, name: body.name, mime: body.mime, size: body.size },
+      { phone, key, id: extId, name: body.name, mime: body.mime, size: body.size, origin },
       DEFAULT_TIMEOUT_MS,
       fetchFn,
     )
