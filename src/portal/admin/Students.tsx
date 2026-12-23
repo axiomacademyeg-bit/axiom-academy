@@ -11,7 +11,7 @@ export default function Students() {
   const { s, lang, fmtDate } = useS()
   const { data, nameOf } = useCrm()
   const [q, setQ] = useState('')
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('open'))  // deep link from the Overview drill-down
 
   const students = useMemo(
     () => data.profiles.filter((p) => p.role === 'student' && matches(q, p.full_name, p.email, p.phone, p.university, p.major, p.country)),

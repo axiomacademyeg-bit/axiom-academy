@@ -1,5 +1,5 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-23 (Tutor ranking in the Feedback tab; Class + tutor feedback survey: login-free /rate link, admin Feedback tab; Capstone Lab: public page, home section with workshop photo, student tab, admin tab, notifications; Zoom capacity: one class per licence, steering, clash alerts, licence advice; Dashboard motion layer + admin system pulse; Old failing tests fixed; Every session scenario closed; Admin alert email when WhatsApp refuses; Urgent booking auto-offer; Unpaid group seat auto-release; WhatsApp template fallback for payment messages; Same tutor again; In-class and recording lab checks; Silent tutor → automatic re-offer; Use a cancelled-class credit; Busy-tutor + daylight-saving lab checks; Burst load: faster new-request alerts; Drive quota alert; Stopped-template alerts + fallback; Receipt amount check; Class star ratings; Account deletion with booked classes; Duplicate-request merge + urgent bookings; Stalled-time and admin-approval reminders; Duplicate receipt rejection; WhatsApp delivery fallback by email/push; Zoom-failure retries; auto re-offer of expired tutor offers; tutor no-show auto-cancel; automatic substitute tutors + tutor courses; ops backups/alerts)_
+_Last updated: 2026-12-23 (Overview numbers open the people behind them + contact-to-payment funnel; Tutor ranking in the Feedback tab; Class + tutor feedback survey: login-free /rate link, admin Feedback tab; Capstone Lab: public page, home section with workshop photo, student tab, admin tab, notifications; Zoom capacity: one class per licence, steering, clash alerts, licence advice; Dashboard motion layer + admin system pulse; Old failing tests fixed; Every session scenario closed; Admin alert email when WhatsApp refuses; Urgent booking auto-offer; Unpaid group seat auto-release; WhatsApp template fallback for payment messages; Same tutor again; In-class and recording lab checks; Silent tutor → automatic re-offer; Use a cancelled-class credit; Busy-tutor + daylight-saving lab checks; Burst load: faster new-request alerts; Drive quota alert; Stopped-template alerts + fallback; Receipt amount check; Class star ratings; Account deletion with booked classes; Duplicate-request merge + urgent bookings; Stalled-time and admin-approval reminders; Duplicate receipt rejection; WhatsApp delivery fallback by email/push; Zoom-failure retries; auto re-offer of expired tutor offers; tutor no-show auto-cancel; automatic substitute tutors + tutor courses; ops backups/alerts)_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
 
@@ -67,6 +67,15 @@ Reminder "change time" button (2026-12-21): the student's press now also message
   The sidebar badge counts attention items that are not yet handled. Team shows tutor stars, falling back to class stars.
 - **Privacy:** tutors never see any of this.
 - **Tests:** SQL `session_feedback`; the lab rating scenario was updated (70/70).
+
+**Overview drill-down (2026-12-23).** In `admin/Overview.tsx`, every number opens an inline list under the numbers, for the selected month. `Kpi` in `ui.tsx` takes `onClick`/`active`; the Revenue card stays not clickable because it holds the show/hide button.
+- **The numbers:** new contacts, sign-ups, session requests, payments and sessions held each open their list. The "Where contacts came from" rows open the contacts from that source.
+- **Linking people:** a lead and a student are the same person when the last 10 digits of the phone match, or the email does (`phoneKey`/`mailKey`; no DB link exists).
+- **The lists:**
+  - each contact shows its source and its steps (signed up / requested a class / paid);
+  - each sign-up shows the lead it came from, or "signed up directly";
+  - each row opens its record: Leads and Students now accept `?open=<id>`, and Sessions already did.
+- **Funnel strip:** contacts who first reached us this month → how many signed up → requested a class → paid, each a percentage of the contacts and each clickable.
 
 **Tutor ranking (2026-12-23, admin only, never shown to tutors).** `src/portal/feedback/ranking.ts` (pure, no imports; tested by Deno `tutor_ranking`) scores each tutor 0–100 over the Feedback tab's period. The score is made of three parts:
 - **Student rating, 50%:** the tutor stars, else the class stars, pulled toward 4.0 with weight 3.

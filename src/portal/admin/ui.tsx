@@ -105,9 +105,10 @@ export function Field({ label, children, full = false }: { label: string; childr
   return <label className={`f ${full ? 'full' : ''}`}><span>{label}</span>{children}</label>
 }
 
-export function Kpi({ label, value, hint, trend }: { label: ReactNode; value: ReactNode; hint?: ReactNode; trend?: number | null }) {
+export function Kpi({ label, value, hint, trend, onClick, active }: { label: ReactNode; value: ReactNode; hint?: ReactNode; trend?: number | null; onClick?: () => void; active?: boolean }) {
+  const Tag = onClick ? 'button' : 'div'
   return (
-    <div className="kpi">
+    <Tag className={`kpi ${onClick ? 'kpi-btn' : ''} ${active ? 'on' : ''}`} {...(onClick ? { type: 'button' as const, onClick, 'aria-pressed': Boolean(active) } : {})}>
       <span className="kpi-label">{label}</span>
       <strong className="kpi-value">{typeof value === 'number' ? <CountUp value={value} /> : value}</strong>
       {(hint || trend != null) && (
@@ -115,7 +116,7 @@ export function Kpi({ label, value, hint, trend }: { label: ReactNode; value: Re
           {trend != null && <em className={trend >= 0 ? 'up' : 'down'}>{trend >= 0 ? '▲' : '▼'} {Math.abs(trend)}%</em>} {hint}
         </span>
       )}
-    </div>
+    </Tag>
   )
 }
 

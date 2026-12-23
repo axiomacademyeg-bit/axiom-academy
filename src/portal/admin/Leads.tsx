@@ -16,7 +16,7 @@ export default function Leads() {
     return STATUSES.includes(p as LeadStatus) ? (p as LeadStatus) : 'all'
   })
   const [view, setView] = useState<'table' | 'board'>('table')
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('open'))  // deep link from the Overview drill-down
   const [creating, setCreating] = useState(false)
 
   const searched = useMemo(() => data.leads.filter((l) => matches(q, l.name, l.phone, l.email, l.subject, l.country, l.source)), [data.leads, q])
