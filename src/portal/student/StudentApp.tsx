@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
-import { CalendarPlus, CalendarDays, CreditCard, ExternalLink, Globe, Library, MessageCircleQuestion, Home as HomeIcon, LogOut, Menu, UserRound, BookOpen, Users } from 'lucide-react'
+import { CalendarPlus, CalendarDays, Cpu, CreditCard, ExternalLink, Globe, Library, MessageCircleQuestion, Home as HomeIcon, LogOut, Menu, UserRound, BookOpen, Users } from 'lucide-react'
 import { Link, usePath } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
 import { isNative } from '../../lib/native'
@@ -28,6 +28,7 @@ import { FRIENDS_UPDATED_EVENT, listFriendRequests } from './friendsApi'
 const Learning = lazy(() => import('./Learning'))
 const JoinGroup = lazy(() => import('./JoinGroup'))
 const Friends = lazy(() => import('./Friends'))
+const Capstone = lazy(() => import('./Capstone'))
 
 const NAV = [
   { href: '/dashboard', key: 'home', icon: HomeIcon, Page: Home },
@@ -35,6 +36,7 @@ const NAV = [
   { href: '/dashboard/sessions', key: 'sessions', icon: CalendarDays, Page: Sessions },
   { href: '/dashboard/learning', key: 'myCourses', icon: BookOpen, Page: Learning },
   { href: '/dashboard/ask', key: 'ask', icon: MessageCircleQuestion, Page: Ask },
+  { href: '/dashboard/capstone', key: 'capstoneNav', icon: Cpu, Page: Capstone },
   { href: '/dashboard/materials', key: 'materials', icon: Library, Page: Materials },
   { href: '/dashboard/friends', key: 'friendsNav', icon: Users, Page: Friends },
   { href: '/dashboard/payments', key: 'payments', icon: CreditCard, Page: Payments },

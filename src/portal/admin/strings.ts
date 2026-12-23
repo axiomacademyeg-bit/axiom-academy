@@ -79,7 +79,7 @@ const en = {
   noPhone: 'No WhatsApp number — add it in Team (tutors) or ask the student to fill their profile.', sent: 'Sent · link valid 7 days', whatsapp: 'WhatsApp',
   days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   // assignments
-  assignmentsNav: 'Assignments', newTask: 'New assignment', kind: 'Type', kAssignment: 'Assignment', kCapstone: 'Capstone', dueAt: 'Deadline', ref: 'Code', title: 'Title', details: 'Details',
+  capstoneNav: 'Capstone Lab', assignmentsNav: 'Assignments', newTask: 'New assignment', kind: 'Type', kAssignment: 'Assignment', kCapstone: 'Capstone', dueAt: 'Deadline', ref: 'Code', title: 'Title', details: 'Details',
   t_requested: 'Requested', t_assigned: 'Assigned', t_in_progress: 'In progress', t_delivered: 'Delivered', t_cancelled: 'Cancelled',
   review: 'Needs review', reviewHint: 'Held by the checker. Nothing reached the other side yet.', approve: 'Approve & send', block: 'Block', editSend: 'Edit before sending',
   original: 'Original', sentAs: 'Sent as', msgFrom: 'From', toTutor: 'To tutor', toStudent: 'To student',
@@ -249,7 +249,7 @@ const ar: typeof en = {
   confirmFailed: 'تعذّر التأكيد. حاول مرة أخرى.', zoomFailed: 'تم التأكيد، لكن تعذّر إنشاء اجتماع Zoom — الصق رابطًا وأكّد مرة أخرى.', emailFailed: 'لم يُرسل بريد التأكيد.', messageStudent: 'راسل الطالب عبر واتساب', pickTutor: 'اختر المدرّس أولًا.',
   noPhone: 'لا يوجد رقم واتساب — أضفه في الفريق (للمدرّسين) أو اطلب من الطالب إكمال ملفه.', sent: 'تم الإرسال · الرابط صالح 7 أيام', whatsapp: 'واتساب',
   days: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
-  assignmentsNav: 'الواجبات', newTask: 'واجب جديد', kind: 'النوع', kAssignment: 'واجب', kCapstone: 'مشروع تخرّج', dueAt: 'الموعد النهائي', ref: 'الرمز', title: 'العنوان', details: 'التفاصيل',
+  capstoneNav: 'معمل الكابستون', assignmentsNav: 'الواجبات', newTask: 'واجب جديد', kind: 'النوع', kAssignment: 'واجب', kCapstone: 'مشروع تخرّج', dueAt: 'الموعد النهائي', ref: 'الرمز', title: 'العنوان', details: 'التفاصيل',
   t_requested: 'مطلوب', t_assigned: 'تم التعيين', t_in_progress: 'قيد التنفيذ', t_delivered: 'تم التسليم', t_cancelled: 'ملغي',
   review: 'بحاجة لمراجعة', reviewHint: 'أوقفها الفحص. لم يصل شيء للطرف الآخر بعد.', approve: 'موافقة وإرسال', block: 'حظر', editSend: 'تعديل قبل الإرسال',
   original: 'الأصل', sentAs: 'أُرسلت كـ', msgFrom: 'من', toTutor: 'للمدرّس', toStudent: 'للطالب',

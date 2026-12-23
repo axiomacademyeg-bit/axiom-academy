@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capstone Lab · Axiom Academy</title>
+<meta name="description" content="Axiom Capstone Lab: send your graduation project design and our engineers fabricate it in the Axiom workshop (PCB, CNC, 3D printing, firmware) and guide you until the defense.">
+<link rel="canonical" href="https://axiomacademyeg.com/capstone">
+<meta property="og:title" content="Capstone Lab · Axiom Academy">
+<meta property="og:description" content="Your design, built in our workshop. PCB, CNC, 3D printing, firmware and expert reviews for capstone projects.">
+<meta property="og:image" content="https://axiomacademyeg.com/email-logo.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tomorrow:wght@400;500;600;700&family=Chakra+Petch:wght@400;500;600&family=Reem+Kufi:wght@500;600;700&family=Noto+Kufi+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script>try{var l=localStorage.getItem('ax-lang');if(l==='ar'){document.documentElement.lang='ar';document.documentElement.dir='rtl'}}catch(e){}</script>
+<style>
+:root{color-scheme:dark;--bg:#1C1C1C;--lime:#C6F432;--paper:#F2F2EC;--mute:#A3A39C;--dim:#6E6E69;--rule:#333331;--panel:#232322;--ps:max(4vw,18px);--ease:cubic-bezier(.16,1,.3,1)}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}
+html{overflow-x:hidden}
+body{background:var(--bg);color:var(--paper);font:16px/1.55 'Chakra Petch',system-ui,sans-serif;overflow-x:clip}
+html[lang=ar] body{font-family:'Noto Kufi Arabic',sans-serif;font-weight:300;line-height:1.85}
+html[lang=en] .ar,html[lang=ar] .en{display:none!important}
+a{color:inherit;text-decoration:none}
+button,input,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+p{color:var(--mute)}
+.d{font-family:Tomorrow,sans-serif;font-weight:600;letter-spacing:-.035em;line-height:.92}
+html[lang=ar] .d{font-family:'Reem Kufi',sans-serif;font-weight:700;letter-spacing:0;line-height:1.2}
+.m{font:600 13px 'Chakra Petch',monospace;letter-spacing:.08em;text-transform:uppercase}
+html[lang=ar] .m{font-family:'Noto Kufi Arabic';letter-spacing:0;text-transform:none;font-size:14px}
+.pad{padding-inline:var(--ps)}
+:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+
+header.top{position:absolute;top:0;inset-inline:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:22px var(--ps)}
+header.top .brand{display:flex;align-items:center;gap:10px;font:700 18px Tomorrow,sans-serif;letter-spacing:.02em}
+header.top .brand svg{flex:none}
+header.top .back{font-size:14px;color:var(--mute);transition:color .2s}
+header.top .back:hover{color:var(--paper)}
+
+nav{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:4px;padding:5px;border-radius:999px;background:rgba(28,28,28,.9);backdrop-filter:blur(10px);box-shadow:inset 0 0 0 1px #333}
+nav a,nav button{font:500 14px Tomorrow,sans-serif;padding:9px 14px;min-height:44px;display:inline-flex;align-items:center;border-radius:999px;color:#d9d9d2;transition:color .2s,background .2s;white-space:nowrap}
+html[lang=ar] nav a,html[lang=ar] nav button{font-family:'Noto Kufi Arabic'}
+nav a:hover,nav button:hover{color:var(--paper);background:#2c2c2b}
+nav .bk{background:var(--lime);color:var(--bg)}nav .bk:hover{background:#d6fb5c;color:var(--bg)}
+
+/* Hero */
+#hero{min-height:100svh;display:grid;align-content:end;gap:4vh;padding-top:120px;padding-bottom:16vh;position:relative}
+#hero .kick{color:var(--lime)}
+#hero h1{font-size:clamp(56px,11.5vw,200px);max-width:11ch}
+#hero h1 .ln{display:block;overflow:hidden;padding-bottom:.06em}
+#hero h1 .ln span{display:block;transform:translateY(105%);animation:up 1.1s var(--ease) forwards}
+#hero h1 .ln:nth-child(2) span{animation-delay:.12s;color:var(--lime)}
+#hero .sub{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:24px 60px}
+#hero .sub p{font-size:clamp(17px,1.5vw,21px);max-width:46ch;color:#d6d6cf;opacity:0;animation:fade .9s .5s var(--ease) forwards}
+.ctas{display:flex;flex-wrap:wrap;gap:10px;opacity:0;animation:fade .9s .65s var(--ease) forwards}
+.cta{display:inline-flex;align-items:center;gap:12px;background:var(--lime);color:var(--bg);font:700 clamp(17px,1.4vw,21px) Tomorrow,sans-serif;padding:18px 30px;border-radius:999px;transition:background .2s,transform .2s}
+html[lang=ar] .cta{font-family:'Reem Kufi'}
+.cta:hover{background:#d6fb5c}.cta:active{transform:scale(.97)}
+.cta.ghost{background:none;color:var(--paper);box-shadow:inset 0 0 0 1px #4a4a46}.cta.ghost:hover{box-shadow:inset 0 0 0 1px var(--lime);color:var(--lime)}
+/* the seven-cell rail: the same mark the portal uses to show where a project is */
+.cells{position:absolute;top:120px;inset-inline-end:var(--ps);display:grid;grid-template-columns:repeat(7,14px);gap:3px}
+.cells i{height:14px;background:#2a2a29}
+.cells i.on{background:var(--lime);animation:cell 7s steps(1) infinite;animation-delay:calc(var(--i)*1s)}
+@keyframes cell{0%{opacity:1}85%{opacity:1}86%{opacity:.15}100%{opacity:.15}}
+@keyframes up{to{transform:none}}
+@keyframes fade{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* Marquee */
+#mq{border-block:1px solid var(--rule);overflow:hidden;padding-block:.2em;direction:ltr}
+#mq .row{display:flex;width:max-content;animation:mq 38s linear infinite;font-size:clamp(30px,4vw,64px)}
+#mq .row span{display:inline-flex;align-items:center;gap:.4em;padding-inline:.4em;white-space:nowrap}
+#mq .row q{quotes:none;width:.3em;height:.3em;background:var(--lime);display:inline-block}
+#mq .row span:nth-child(even){color:#6f6f69}
+@keyframes mq{to{transform:translateX(-50%)}}
+
+/* Tracks */
+section.blk{padding-block:16vh}
+.h2{font-size:clamp(40px,6vw,96px);max-width:20ch;margin-bottom:7vh;text-wrap:balance}
+.tr{display:grid;grid-template-columns:70px minmax(0,1.1fr) minmax(0,1fr);gap:16px 4vw;align-items:start;padding-block:4vh;border-top:1px solid var(--rule);position:relative}
+.tr:last-child{border-bottom:1px solid var(--rule)}
+.tr::before{content:"";position:absolute;top:-1px;inset-inline-start:0;width:100%;height:3px;background:var(--lime);transform:scaleX(0);transform-origin:left;transition:transform 1.2s var(--ease)}
+html[lang=ar] .tr::before{transform-origin:right}
+.tr.in::before{transform:scaleX(1)}
+.tr .n{font:600 16px Tomorrow,sans-serif;color:var(--lime);padding-top:.5em}
+.tr h3{font-size:clamp(30px,3.6vw,58px)}
+.tr p{font-size:17px;max-width:48ch}
+.tr ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.tr li{font:500 13px 'Chakra Petch',monospace;padding:5px 10px;background:var(--panel);color:#d6d6cf}
+
+/* Statement */
+#own{padding-block:18vh;border-top:1px solid var(--rule)}
+#own .big{font-size:clamp(36px,5.6vw,92px);max-width:16ch}
+#own .big em{font-style:normal;color:var(--lime)}
+#own .pts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:9vh;border-top:1px solid var(--rule)}
+#own .pts div{padding:26px 24px 0 0;display:grid;gap:8px}
+html[lang=ar] #own .pts div{padding:26px 0 0 24px}
+#own .pts b{font:600 clamp(19px,1.6vw,24px)/1.2 Tomorrow,sans-serif;color:var(--paper)}
+html[lang=ar] #own .pts b{font-family:'Reem Kufi'}
+#own .pts .x{color:#ff8a7a}
+
+/* Steps */
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+.steps .bar{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin-bottom:22px}
+.steps .bar i{height:14px;background:#2a2a29;position:relative;overflow:hidden}
+.steps .bar i::after{content:"";position:absolute;inset:0;background:var(--lime);transform:scaleX(0);transform-origin:left;transition:transform .8s var(--ease);transition-delay:calc(var(--i)*.18s)}
+html[lang=ar] .steps .bar i::after{transform-origin:right}
+.steps.in .bar i::after{transform:scaleX(1)}
+.steps .s{padding-inline-end:18px;display:grid;gap:8px;align-content:start}
+.steps .s small{font:600 14px Tomorrow,sans-serif;color:var(--lime)}
+.steps .s b{font:600 clamp(19px,1.5vw,23px)/1.2 Tomorrow,sans-serif}
+html[lang=ar] .steps .s b{font-family:'Reem Kufi'}
+.steps .s p{font-size:15px}
+
+/* FAQ */
+.qa{border-top:1px solid var(--rule)}
+.qa:last-child{border-bottom:1px solid var(--rule)}
+.qa summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:20px;padding:24px 0;font:600 clamp(19px,1.7vw,26px)/1.25 Tomorrow,sans-serif}
+html[lang=ar] .qa summary{font-family:'Reem Kufi'}
+.qa summary::-webkit-details-marker{display:none}
+.qa summary::after{content:"+";color:var(--lime);font-weight:400;transition:transform .3s var(--ease)}
+.qa[open] summary::after{transform:rotate(45deg)}
+.qa p{padding-bottom:24px;max-width:70ch;font-size:17px}
+
+/* Form */
+#start{padding-block:16vh 22vh;border-top:1px solid var(--rule)}
+.fw{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:6vh 6vw;align-items:start}
+.fw .side p{font-size:17px;max-width:38ch;margin-top:18px}
+.fw .side .wa{display:inline-flex;flex-direction:column;margin-top:28px;padding:18px 22px;box-shadow:inset 0 0 0 1px var(--rule);transition:box-shadow .2s}
+.fw .side .wa:hover{box-shadow:inset 0 0 0 1px var(--lime)}
+.fw .side .wa b{font:600 20px Tomorrow,sans-serif;direction:ltr;color:var(--lime)}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px;position:relative}
+form .full{grid-column:1/-1}
+.fl{display:grid;gap:8px}
+.fl label,.fl .lg{font-size:14px;color:var(--mute)}
+.fl input,.fl textarea{width:100%;background:transparent;border:0;border-bottom:1px solid #4a4a46;padding:10px 0;font-size:18px;color:var(--paper);border-radius:0;transition:border-color .2s}
+.fl textarea{resize:vertical;min-height:96px}
+.fl input:focus,.fl textarea:focus{outline:none;border-color:var(--lime)}
+.fl input::placeholder,.fl textarea::placeholder{color:var(--dim)}
+.fl input[type=date]{color-scheme:dark}
+.fl .err{display:none;color:#ff8a7a;font-size:13px}
+.fl.bad .err{display:block}.fl.bad input{border-color:#ff8a7a}
+.pick{display:flex;flex-wrap:wrap;gap:6px}
+.pick button{padding:11px 16px;box-shadow:inset 0 0 0 1px #4a4a46;color:var(--mute);transition:background .2s,color .2s,box-shadow .2s,transform .12s}
+.pick button:hover{color:var(--paper);box-shadow:inset 0 0 0 1px var(--mute)}
+.pick button:active{transform:scale(.97)}
+.pick button[aria-pressed=true]{background:var(--lime);color:var(--bg);box-shadow:none}
+.sb{justify-self:start;background:var(--lime);color:var(--bg);font:700 18px Tomorrow,sans-serif;padding:18px 34px;border-radius:999px;transition:background .2s,transform .2s}
+html[lang=ar] .sb{font-family:'Reem Kufi'}
+.sb:hover{background:#d6fb5c}.sb:active{transform:scale(.97)}.sb:disabled{opacity:.5;cursor:wait}
+.ok{display:none}
+form.sent>*:not(.ok){display:none}
+form.sent .ok{display:grid;gap:14px;grid-column:1/-1;padding:28px;background:var(--panel)}
+.ok b{font:600 26px Tomorrow,sans-serif;color:var(--lime)}
+html[lang=ar] .ok b{font-family:'Reem Kufi'}
+.ok a{color:var(--lime);text-decoration:underline;text-underline-offset:4px}
+.ferr{color:#ff8a7a;font-size:14px;display:none}.ferr.on{display:block}
+
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:40px var(--ps) 110px;border-top:1px solid var(--rule);color:var(--dim);font-size:14px}
+footer a:hover{color:var(--paper)}
+
+[data-r]{opacity:0;transform:translateY(26px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+[data-r].in{opacity:1;transform:none}
+
+@media(max-width:860px){
+  .tr{grid-template-columns:44px minmax(0,1fr)}.tr>div:last-child{grid-column:2}
+  #own .pts{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr}.steps .bar{display:none}.steps .s{padding:18px 0;border-top:1px solid var(--rule)}
+  .fw{grid-template-columns:1fr}
+  form{grid-template-columns:1fr}
+  .cells{display:none}
+}
+@media(max-width:520px){nav .hm{display:none}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  #hero h1 .ln span{transform:none}#hero .sub p,.ctas{opacity:1}
+  [data-r]{opacity:1;transform:none}
+  .tr::before,.steps .bar i::after{transform:scaleX(1)}
+}
+</style>
+<script>
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init','2043131853311080');fbq('track','PageView');
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href*="wa.me"]');if(a&&window.fbq)fbq('track','Contact')},true);
+</script>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="/" aria-label="Axiom Academy"><svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" aria-hidden="true" viewBox="0 0 120 120"><rect width="120" height="120" fill="#1C1C1C"/><defs><clipPath id="axm"><rect x="0" y="10" width="120" height="100"/></clipPath></defs><rect x="8" y="10" width="104" height="32" rx="6" fill="#C6F432"/><rect x="20" y="10" width="2.5" height="32" fill="#93B51E"/><rect x="26" y="10" width="2.5" height="32" fill="#93B51E"/><rect x="94" y="10" width="2.5" height="32" fill="#93B51E"/><rect x="100" y="10" width="2.5" height="32" fill="#93B51E"/><rect x="4" y="44" width="104" height="32" rx="6" fill="#C6F432"/><rect x="16" y="44" width="2.5" height="32" fill="#93B51E"/><rect x="22" y="44" width="2.5" height="32" fill="#93B51E"/><rect x="90" y="44" width="2.5" height="32" fill="#93B51E"/><rect x="96" y="44" width="2.5" height="32" fill="#93B51E"/><rect x="11" y="78" width="104" height="32" rx="6" fill="#C6F432"/><rect x="23" y="78" width="2.5" height="32" fill="#93B51E"/><rect x="29" y="78" width="2.5" height="32" fill="#93B51E"/><rect x="97" y="78" width="2.5" height="32" fill="#93B51E"/><rect x="103" y="78" width="2.5" height="32" fill="#93B51E"/><g clip-path="url(#axm)"><path d="M60 12 L100 108 H81 L60 58 L39 108 H20 Z" fill="#93B51E" transform="translate(0 3)"/><path d="M60 12 L100 108 H81 L60 58 L39 108 H20 Z" fill="#1C1C1C"/></g><path d="M60 80 L70 108 H50 Z" fill="#C6F432"/></svg><span class="en">AXIOM</span><span class="ar">أكسيوم</span></a>
+  <a class="back" href="/"><span class="en">Tutoring</span><span class="ar">الحصص الدراسية</span></a>
+</header>
+
+<nav>
+  <a class="hm" href="/"><span class="en">Home</span><span class="ar">الرئيسية</span></a>
+  <button id="lang" type="button"><span class="en">العربية</span><span class="ar">English</span></button>
+  <a class="bk" href="#start"><span class="en">Start a project</span><span class="ar">ابدأ مشروعك</span></a>
+</nav>
+
+<main>
+<section id="hero" class="pad" aria-labelledby="h">
+  <div class="cells" aria-hidden="true"><i class="on" style="--i:0"></i><i class="on" style="--i:1"></i><i class="on" style="--i:2"></i><i class="on" style="--i:3"></i><i class="on" style="--i:4"></i><i class="on" style="--i:5"></i><i class="on" style="--i:6"></i></div>
+  <span class="m kick"><span class="en">Axiom Capstone Lab</span><span class="ar">معمل الكابستون من أكسيوم</span></span>
+  <h1 class="d" id="h"><span class="en"><span class="ln"><span>Your design.</span></span><span class="ln"><span>Our workshop.</span></span></span><span class="ar"><span class="ln"><span>تصميمك.</span></span><span class="ln"><span>ورشتنا.</span></span></span></h1>
+  <div class="sub">
+    <p><span class="en">Send your graduation project design. Our engineers and CNC lead check it, fabricate it in the Axiom workshop and guide you until the defense.</span><span class="ar">أرسل تصميم مشروع تخرجك. يراجعه مهندسونا ورئيس قسم CNC، ثم نصنّعه في ورشة أكسيوم ونرشدك حتى يوم المناقشة.</span></p>
+    <div class="ctas"><a class="cta" href="#start"><span class="en">Start a project</span><span class="ar">ابدأ مشروعك</span></a><a class="cta ghost en" target="_blank" rel="noopener" href="https://wa.me/201100359496?text=Hi%20Axiom%2C%20I%20have%20a%20capstone%20project%3A%20">WhatsApp</a><a class="cta ghost ar" target="_blank" rel="noopener" href="https://wa.me/201100359496?text=%D9%85%D8%B1%D8%AD%D8%A8%D9%8B%D8%A7%20%D8%A3%D9%83%D8%B3%D9%8A%D9%88%D9%85%D8%8C%20%D9%84%D8%AF%D9%8A%20%D9%85%D8%B4%D8%B1%D9%88%D8%B9%20%D8%AA%D8%AE%D8%B1%D8%AC%3A%20">واتساب</a></div>
+  </div>
+</section>
+
+<div id="mq" aria-hidden="true"><div class="row" id="mqr"></div></div>
+
+<section class="blk pad" id="what" aria-labelledby="wh">
+  <h2 class="d h2" id="wh" data-r><span class="en">What we build with you</span><span class="ar">ما نصنعه معك</span></h2>
+  <div class="tr" data-t><span class="n">01</span><h3 class="d"><span class="en">PCB fabrication</span><span class="ar">تصنيع الدوائر المطبوعة PCB</span></h3>
+    <div><p><span class="en">Send your Gerber files. We check them for manufacturing errors, fabricate the boards, source the parts and assemble them, then test the board with you.</span><span class="ar">أرسل ملفات Gerber، فنراجعها من أخطاء التصنيع، ثم نصنّع الكروت ونوفّر المكونات ونركّبها، ونختبر الكارت معك.</span></p>
+    <ul><li>Gerber</li><li>PCBA</li><li><span class="en">Parts sourcing</span><span class="ar">توفير المكونات</span></li><li><span class="en">Board test</span><span class="ar">اختبار الكارت</span></li></ul></div></div>
+  <div class="tr" data-t><span class="n">02</span><h3 class="d"><span class="en">Mechanical and CNC</span><span class="ar">الميكانيكا وCNC</span></h3>
+    <div><p><span class="en">Our CNC lead turns your CAD into real parts: CNC machining, laser cutting and 3D printing, then the mechanical assembly.</span><span class="ar">يحوّل رئيس قسم CNC تصميمك على CAD إلى قطع حقيقية: تشغيل CNC وقص بالليزر وطباعة ثلاثية الأبعاد، ثم التجميع الميكانيكي.</span></p>
+    <ul><li>CNC</li><li><span class="en">Laser cutting</span><span class="ar">قص بالليزر</span></li><li><span class="en">3D printing</span><span class="ar">طباعة ثلاثية الأبعاد</span></li><li>STEP / STL</li></ul></div></div>
+  <div class="tr" data-t><span class="n">03</span><h3 class="d"><span class="en">Software and embedded</span><span class="ar">البرمجيات والأنظمة المدمجة</span></h3>
+    <div><p><span class="en">Firmware, an app or a dashboard for your project: we review your code, find what is blocking you and help you fix it.</span><span class="ar">البرنامج الثابت أو التطبيق أو لوحة التحكم الخاصة بمشروعك: نراجع الكود، ونحدد ما يعطّلك، ونساعدك على إصلاحه.</span></p>
+    <ul><li>Firmware</li><li>Arduino / STM32 / ESP32</li><li><span class="en">App and dashboard</span><span class="ar">تطبيق ولوحة تحكم</span></li></ul></div></div>
+  <div class="tr" data-t><span class="n">04</span><h3 class="d"><span class="en">Expert review</span><span class="ar">مراجعة مع خبير</span></h3>
+    <div><p><span class="en">A live session with an engineer before you fabricate and before the defense: design checks, calculations and the questions the committee will ask.</span><span class="ar">جلسة مباشرة مع مهندس قبل التصنيع وقبل المناقشة: مراجعة التصميم والحسابات والأسئلة التي ستطرحها اللجنة.</span></p>
+    <ul><li><span class="en">Design check</span><span class="ar">مراجعة التصميم</span></li><li><span class="en">Defense prep</span><span class="ar">التحضير للمناقشة</span></li></ul></div></div>
+</section>
+
+<section id="own" class="pad" aria-labelledby="ow">
+  <h2 class="d big" id="ow" data-r><span class="en">It stays <em>your</em> project.</span><span class="ar">يظل المشروع <em>مشروعك</em>.</span></h2>
+  <div class="pts" data-r>
+    <div><b><span class="en">You bring the design.</span><span class="ar">أنت تحضر التصميم.</span></b><p><span class="en">Your idea, your schematic, your CAD. That is what you defend.</span><span class="ar">فكرتك ومخططك وتصميمك على CAD، وهذا ما ستدافع عنه.</span></p></div>
+    <div><b><span class="en">We build it and flag mistakes.</span><span class="ar">نصنّعه وننبّهك إلى الأخطاء.</span></b><p><span class="en">If something will not work, we show you where and help you correct it before we cut or print.</span><span class="ar">إذا كان هناك ما لن يعمل، نوضح لك موضعه ونساعدك على تصحيحه قبل القص أو الطباعة.</span></p></div>
+    <div><b class="x"><span class="en">We don't do it for you.</span><span class="ar">لا ننفّذ المشروع نيابةً عنك.</span></b><p><span class="en">No ready-made projects. You understand every part you present.</span><span class="ar">لا مشروعات جاهزة؛ ستفهم كل جزء تعرضه.</span></p></div>
+  </div>
+</section>
+
+<section class="blk pad" id="how" aria-labelledby="hw">
+  <h2 class="d h2" id="hw" data-r><span class="en">From files to defense</span><span class="ar">من الملفات إلى المناقشة</span></h2>
+  <div class="steps" id="steps">
+    <div class="bar" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i></div>
+    <div class="s"><small>01</small><b><span class="en">Send your design</span><span class="ar">أرسل تصميمك</span></b><p><span class="en">The project, the files you have and your deadline.</span><span class="ar">المشروع والملفات المتاحة وموعد التسليم.</span></p></div>
+    <div class="s"><small>02</small><b><span class="en">Review and quote</span><span class="ar">مراجعة وعرض سعر</span></b><p><span class="en">An engineer checks it and sends one clear price, with a deposit.</span><span class="ar">يراجعه مهندس ويرسل سعرًا واحدًا واضحًا مع قيمة المقدم.</span></p></div>
+    <div class="s"><small>03</small><b><span class="en">Accept and pay the deposit</span><span class="ar">وافق وادفع المقدم</span></b><p><span class="en">From your Axiom portal, in one tap.</span><span class="ar">من بوابة أكسيوم بضغطة واحدة.</span></p></div>
+    <div class="s"><small>04</small><b><span class="en">Built in the workshop</span><span class="ar">التنفيذ في الورشة</span></b><p><span class="en">Follow every step, message the engineers, send new files.</span><span class="ar">تابع كل مرحلة، وراسل المهندسين، وأرسل ملفات جديدة.</span></p></div>
+    <div class="s"><small>05</small><b><span class="en">Handover</span><span class="ar">التسليم</span></b><p><span class="en">We walk you through how it works, ready for the committee.</span><span class="ar">نشرح لك طريقة عمله، لتكون جاهزًا أمام اللجنة.</span></p></div>
+  </div>
+</section>
+
+<section class="blk pad" id="faq" aria-labelledby="fq">
+  <h2 class="d h2" id="fq" data-r><span class="en">Questions</span><span class="ar">أسئلة</span></h2>
+  <details class="qa"><summary><span class="en">Can you do the whole project for me?</span><span class="ar">هل يمكنكم تنفيذ المشروع كاملًا بدلًا مني؟</span></summary><p><span class="en">No. You bring the design and we fabricate it. If part of it is wrong, we show you and help you fix it, so you can explain every part at the defense.</span><span class="ar">لا. أنت تحضر التصميم ونحن نصنّعه، وإذا كان فيه جزء خاطئ نوضحه لك ونساعدك على إصلاحه، حتى تستطيع شرح كل جزء في المناقشة.</span></p></details>
+  <details class="qa"><summary><span class="en">Which files should I send?</span><span class="ar">ما الملفات التي أرسلها؟</span></summary><p><span class="en">Gerber files for boards, STEP or STL for mechanical parts, your code, and any PDF or sketch that explains the project. If you are not sure, send what you have and we will tell you what is missing.</span><span class="ar">ملفات Gerber للكروت، وSTEP أو STL للقطع الميكانيكية، والكود، وأي ملف PDF أو رسم يشرح المشروع. إن لم تكن متأكدًا فأرسل ما لديك وسنخبرك بما ينقص.</span></p></details>
+  <details class="qa"><summary><span class="en">How much does it cost?</span><span class="ar">كم التكلفة؟</span></summary><p><span class="en">Every project is different, so each one gets its own quote after the engineer reviews it. You pay a deposit to start and the rest before handover.</span><span class="ar">لكل مشروع طبيعته، لذلك يحصل كل مشروع على عرض سعر خاص بعد مراجعة المهندس. تدفع مقدمًا للبدء والباقي قبل التسليم.</span></p></details>
+  <details class="qa"><summary><span class="en">How long does it take?</span><span class="ar">كم يستغرق التنفيذ؟</span></summary><p><span class="en">It depends on the parts and the workshop queue. Tell us your deadline when you send the request; the earlier you send it, the more room there is to fix mistakes.</span><span class="ar">يعتمد ذلك على القطع وجدول الورشة. اذكر موعد التسليم عند إرسال الطلب؛ وكلما أرسلته مبكرًا زادت فرصة تصحيح الأخطاء.</span></p></details>
+  <details class="qa"><summary><span class="en">Where do I follow my project?</span><span class="ar">أين أتابع مشروعي؟</span></summary><p><span class="en">In the Capstone Lab tab of your Axiom portal: the quote, the payment, each workshop step and your messages with the engineers. Updates also reach you on WhatsApp.</span><span class="ar">في تبويب «معمل الكابستون» داخل بوابة أكسيوم: عرض السعر والدفع وكل مرحلة في الورشة ورسائلك مع المهندسين، وتصلك التحديثات أيضًا عبر واتساب.</span></p></details>
+</section>
+
+<section id="start" class="pad" aria-labelledby="st">
+  <div class="fw">
+    <div class="side" data-r>
+      <h2 class="d h2" id="st" style="margin-bottom:0"><span class="en">Start your project</span><span class="ar">ابدأ مشروعك</span></h2>
+      <p><span class="en">Tell us what you are building. An engineer replies on WhatsApp. To upload files and follow the work, sign in to the portal with the same number.</span><span class="ar">أخبرنا بما تبنيه، وسيرد عليك مهندس عبر واتساب. ولرفع الملفات ومتابعة العمل، سجّل الدخول إلى البوابة بالرقم نفسه.</span></p>
+      <a class="wa" target="_blank" rel="noopener" href="https://wa.me/201100359496"><span class="en">Or message us on WhatsApp</span><span class="ar">أو راسلنا عبر واتساب</span><b>+20 110 035 9496</b></a>
+    </div>
+    <form id="f" novalidate data-r>
+      <input id="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);opacity:0;pointer-events:none">
+      <div class="fl" id="nmw"><label for="nm"><span class="en">Full name</span><span class="ar">الاسم بالكامل</span></label><input id="nm" autocomplete="name"><span class="err"><span class="en">Please enter your name.</span><span class="ar">يُرجى إدخال اسمك.</span></span></div>
+      <div class="fl" id="phw"><label for="ph"><span class="en">WhatsApp number</span><span class="ar">رقم واتساب</span></label><input id="ph" type="tel" dir="ltr" placeholder="+20 1XX XXX XXXX" autocomplete="tel"><span class="err"><span class="en">Please enter a WhatsApp number.</span><span class="ar">يُرجى إدخال رقم واتساب.</span></span></div>
+      <div class="fl"><label for="un"><span class="en">University</span><span class="ar">الجامعة</span></label><input id="un"></div>
+      <div class="fl"><label for="fa"><span class="en">Faculty and department</span><span class="ar">الكلية والقسم</span></label><input id="fa"></div>
+      <div class="fl full" id="tiw"><label for="ti"><span class="en">Project title</span><span class="ar">عنوان المشروع</span></label><input id="ti" maxlength="200"><span class="err"><span class="en">Please add a project title.</span><span class="ar">يُرجى كتابة عنوان المشروع.</span></span></div>
+      <div class="fl full" id="tkw"><span class="lg"><span class="en">What do you need?</span><span class="ar">ما الذي تحتاجه؟</span></span>
+        <div class="pick" id="tk">
+          <button type="button" data-k="pcb" aria-pressed="false"><span class="en">PCB fabrication</span><span class="ar">تصنيع PCB</span></button>
+          <button type="button" data-k="mechanical" aria-pressed="false"><span class="en">Mechanical and CNC</span><span class="ar">الميكانيكا وCNC</span></button>
+          <button type="button" data-k="software" aria-pressed="false"><span class="en">Software and embedded</span><span class="ar">البرمجيات والأنظمة المدمجة</span></button>
+          <button type="button" data-k="review" aria-pressed="false"><span class="en">Expert review</span><span class="ar">مراجعة مع خبير</span></button>
+        </div><span class="err"><span class="en">Choose at least one.</span><span class="ar">اختر خيارًا واحدًا على الأقل.</span></span></div>
+      <div class="fl"><label for="dl"><span class="en">Delivery deadline</span><span class="ar">موعد التسليم</span></label><input id="dl" type="date"></div>
+      <div class="fl full"><label for="id"><span class="en">About the project and where you are now</span><span class="ar">عن المشروع وما وصلت إليه</span></label><textarea id="id" maxlength="3000"></textarea></div>
+      <p class="ferr full" id="ferr" role="alert"><span class="en">Something went wrong. Please try again or message us on WhatsApp.</span><span class="ar">حدثت مشكلة، حاول مرة أخرى أو راسلنا عبر واتساب.</span></p>
+      <button class="sb" type="submit"><span class="en">Send request</span><span class="ar">أرسل الطلب</span></button>
+      <div class="ok" role="status"><b><span class="en">Request received.</span><span class="ar">وصلنا طلبك.</span></b>
+        <p><span class="en">Your reference is </span><span class="ar">رقم طلبك </span><strong id="ref" dir="ltr" style="color:var(--paper)"></strong><span class="en">. An engineer will message you on WhatsApp. Sign in with the same number to upload your files and follow the project:</span><span class="ar">. سيراسلك مهندس عبر واتساب. سجّل الدخول بالرقم نفسه لرفع ملفاتك ومتابعة المشروع:</span> <a href="/login"><span class="en">open the portal</span><span class="ar">افتح البوابة</span></a></p></div>
+    </form>
+  </div>
+</section>
+</main>
+
+<footer><span>© Axiom Academy</span><span><a href="/"><span class="en">Tutoring</span><span class="ar">الحصص الدراسية</span></a> · <a href="/privacy"><span class="en">Privacy</span><span class="ar">الخصوصية</span></a></span></footer>
+
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)},$$=function(s){return [].slice.call(document.querySelectorAll(s))};
+var H=document.documentElement;
+function setL(l){H.lang=l;H.dir=l==='ar'?'rtl':'ltr';try{localStorage.setItem('ax-lang',l)}catch(e){}}
+$('#lang').onclick=function(){setL(H.lang==='ar'?'en':'ar')};
+
+var W=['PCB','PCBA','CNC','LASER','3D PRINT','FIRMWARE','STM32','ESP32','GERBER','STEP','DESIGN REVIEW'];
+var row=W.map(function(w){return '<span>'+w+' <q></q></span>'}).join('');$('#mqr').innerHTML=row+row;
+
+var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.18});
+$$('[data-r],[data-t],#steps').forEach(function(el){io.observe(el)});
+
+var tk=[];$$('#tk button').forEach(function(b){b.onclick=function(){var k=b.dataset.k,i=tk.indexOf(k);if(i<0)tk.push(k);else tk.splice(i,1);b.setAttribute('aria-pressed',i<0?'true':'false');$('#tkw').classList.remove('bad')}});
+$('#dl').min=new Date().toISOString().slice(0,10);
+
+$('#f').onsubmit=function(e){
+  e.preventDefault();var ok=true,v=function(i){return(document.getElementById(i)||{}).value||''};
+  [['nm','nmw'],['ph','phw'],['ti','tiw']].forEach(function(p){var bad=!v(p[0]).trim();document.getElementById(p[1]).classList.toggle('bad',bad);if(bad)ok=false});
+  if(!tk.length){$('#tkw').classList.add('bad');ok=false}
+  if(!ok)return;
+  var btn=e.target.querySelector('.sb'),eid='cap_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);btn.disabled=true;$('#ferr').classList.remove('on');
+  fetch('https://hlliwyksbgbafjnjgtmv.supabase.co/functions/v1/capstone',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'site_request',name:v('nm'),phone:v('ph'),university:v('un'),faculty:v('fa'),title:v('ti'),tracks:tk,deadline:v('dl'),idea:v('id'),event_id:eid,hp:v('hp')})})
+    .then(function(r){return r.json()}).then(function(r){if(!r.ok)throw 0;$('#ref').textContent=r.ref||'';e.target.classList.add('sent');if(window.fbq)fbq('track','Lead',{content_name:'Capstone Lab'},{eventID:eid})})
+    .catch(function(){btn.disabled=false;$('#ferr').classList.add('on')});
+};
+})();
+</script>
+</body>
+</html>

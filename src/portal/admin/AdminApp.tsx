@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { BarChart3, BookOpen, CalendarDays, Inbox as InboxIcon, BrainCircuit, CreditCard, ExternalLink, Globe, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, MessagesSquare, Send, Target, Users, UserCog } from 'lucide-react'
+import { BarChart3, BookOpen, CalendarDays, Cpu, Inbox as InboxIcon, BrainCircuit, CreditCard, ExternalLink, Globe, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, MessagesSquare, Send, Target, Users, UserCog } from 'lucide-react'
 import { Link, usePath } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
 import Guard from '../Guard'
@@ -22,6 +22,8 @@ import Inbox from './Inbox'
 import Support from './Support'
 import Growth from './Growth'
 import Posting from './Posting'
+import Capstone from './Capstone'
+import { useCapstoneNew } from '../capstone/shared'
 import Assistant from './Assistant'
 import WhatsAppStop from './WhatsAppStop'
 import { support, usePoll } from '../support/api'
@@ -36,6 +38,7 @@ const GROUPS = [
   { title: 'navTeach', items: [
     { href: '/admin/sessions', key: 'sessions', icon: CalendarDays, Page: Sessions },
     { href: '/admin/students', key: 'students', icon: Users, Page: Students },
+    { href: '/admin/capstone', key: 'capstoneNav', icon: Cpu, Page: Capstone },
     { href: '/admin/support', key: 'supportNav', icon: MessagesSquare, Page: Support },
     { href: '/admin/inbox', key: 'inbox', icon: InboxIcon, Page: Inbox },
   ] },
@@ -89,7 +92,8 @@ function Layout() {
   const [now] = useState(() => Date.now())
   const overdue = data.followUps.filter((f) => !f.done && new Date(f.due_at).getTime() < now).length
   const requests = data.sessions.filter((x) => x.status === 'requested').length
-  const badges: Partial<Record<string, number>> = { leads: newLeads, followUps: overdue, sessions: requests, inbox: waiting.inbox, supportNav: waiting.support }
+  const capNew = useCapstoneNew()
+  const badges: Partial<Record<string, number>> = { capstoneNav: capNew, leads: newLeads, followUps: overdue, sessions: requests, inbox: waiting.inbox, supportNav: waiting.support }
 
   const name = profile?.full_name || profile?.email || ''
 

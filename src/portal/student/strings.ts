@@ -2,7 +2,7 @@ import type { Lang } from '../i18n'
 
 const en = {
   selected: 'selected', search: 'Search files', libraryNoFiles: 'No files in this folder', newFolder: 'New folder',
-  home: 'Home', book: 'Book a session', sessions: 'My sessions', myCourses: 'My courses', browseCourses: 'Browse courses', ask: 'Ask your tutor', materials: 'My library', payments: 'Payments', profile: 'Profile', fromMaterials: 'Pick from my materials',
+  home: 'Home', book: 'Book a session', sessions: 'My sessions', myCourses: 'My courses', browseCourses: 'Browse courses', ask: 'Ask your tutor', capstoneNav: 'Capstone Lab', materials: 'My library', payments: 'Payments', profile: 'Profile', fromMaterials: 'Pick from my materials',
   signOut: 'Sign out', site: 'Back to website', portal: 'Student',
   // home
   tutorSuggested: 'Your tutor suggested a new time', reviewTime: 'Review and reply',
@@ -161,7 +161,7 @@ const en = {
 }
 
 const ar: typeof en = {
-  home: 'الرئيسية', book: 'احجز جلسة', sessions: 'جلساتي', myCourses: 'كورساتي', browseCourses: 'تصفح الكورسات', ask: 'اسأل مدرّسك', materials: 'مكتبتي', payments: 'المدفوعات', profile: 'الملف الشخصي', fromMaterials: 'اختار من مكتبتي',
+  home: 'الرئيسية', book: 'احجز جلسة', sessions: 'جلساتي', myCourses: 'كورساتي', browseCourses: 'تصفح الكورسات', ask: 'اسأل مدرّسك', capstoneNav: 'معمل الكابستون', materials: 'مكتبتي', payments: 'المدفوعات', profile: 'الملف الشخصي', fromMaterials: 'اختار من مكتبتي',
   selected: 'مختار', search: 'دوّر في الملفات', libraryNoFiles: 'مفيش ملفات هنا', newFolder: 'مجلد جديد',
   signOut: 'تسجيل الخروج', site: 'العودة للموقع', portal: 'الطالب',
   tutorSuggested: 'المدرّس اقترح ميعادًا جديدًا', reviewTime: 'راجع الميعاد ورد',

@@ -10,6 +10,8 @@ for x in app assets delete-account email-logo.png favicon.svg images manifest.we
 done
 cp dist/index.html "$OUT/portal.html"
 cp design/motion/index.html "$OUT/index.html"
+# Capstone Lab page (static, same look as the home page); Cloudflare serves capstone.html at /capstone.
+cp design/motion/capstone.html "$OUT/capstone.html"
 cp -R design/motion/img "$OUT/img"
 cat > "$OUT/_redirects" <<'R'
 /login /portal 200
@@ -33,7 +35,7 @@ if [ "${COURSES_ENABLED:-0}" = "1" ]; then
 else
   D=$(date +%F)
   { echo '<?xml version="1.0" encoding="UTF-8"?>'; echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-    for u in "" privacy terms.html; do echo "<url><loc>https://axiomacademyeg.com/$u</loc><lastmod>$D</lastmod></url>"; done
+    for u in "" capstone privacy terms.html; do echo "<url><loc>https://axiomacademyeg.com/$u</loc><lastmod>$D</lastmod></url>"; done
     echo '</urlset>'; } > "$OUT/sitemap.xml"
 fi
 set -a; . "$HOME/.config/axiom/cloudflare.env"; set +a
