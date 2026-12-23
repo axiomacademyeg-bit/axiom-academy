@@ -183,6 +183,17 @@ footer a:hover{color:var(--paper)}
 #hero>.cells{z-index:1}
 @keyframes hz{to{transform:none}}
 @media(prefers-reduced-motion:reduce){.hph img{animation:none;transform:none}}
+.tr{grid-template-columns:70px minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr)}
+.tph{margin:0;aspect-ratio:4/3;overflow:hidden;background:var(--panel);clip-path:inset(100% 0 0 0);transition:clip-path 1.2s var(--ease) .15s}
+.tr.in .tph{clip-path:inset(0)}
+.tph img,.ownph img{width:100%;height:100%;object-fit:cover;display:block;filter:grayscale(1) contrast(1.1) brightness(.88);transition:filter .6s var(--ease),transform 1.2s var(--ease)}
+.tr:hover .tph img,.ownph:hover img{filter:grayscale(0) contrast(1.05) brightness(.95);transform:scale(1.04)}
+.ownph{margin:8vh 0 0;aspect-ratio:21/9;overflow:hidden;background:var(--panel)}
+.ownph img{object-position:50% 32%}
+.ownph+.pts{margin-top:6vh}
+@media(max-width:1100px){.tr{grid-template-columns:70px minmax(0,1fr) minmax(0,1fr)}.tph{grid-column:2/-1;aspect-ratio:16/8}}
+@media(max-width:860px){.tr{grid-template-columns:44px minmax(0,1fr)}.tr>div{grid-column:2}.tph{grid-column:2;aspect-ratio:16/10}.ownph{aspect-ratio:4/3}}
+@media(prefers-reduced-motion:reduce){.tph{clip-path:none;transition:none}.tph img,.ownph img{transition:none}}
 </style>
 <script>
 !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
@@ -221,20 +232,25 @@ document.addEventListener('click',function(e){var a=e.target.closest&&e.target.c
   <h2 class="d h2" id="wh" data-r><span class="en">What we build with you</span><span class="ar">ما نصنعه معك</span></h2>
   <div class="tr" data-t><span class="n">01</span><h3 class="d"><span class="en">PCB fabrication</span><span class="ar">تصنيع الدوائر المطبوعة PCB</span></h3>
     <div><p><span class="en">Send your Gerber files. We check them for manufacturing errors, fabricate the boards, source the parts and assemble them, then test the board with you.</span><span class="ar">أرسل ملفات Gerber، فنراجعها من أخطاء التصنيع، ثم نصنّع الكروت ونوفّر المكونات ونركّبها، ونختبر الكارت معك.</span></p>
-    <ul><li>Gerber</li><li>PCBA</li><li><span class="en">Parts sourcing</span><span class="ar">توفير المكونات</span></li><li><span class="en">Board test</span><span class="ar">اختبار الكارت</span></li></ul></div></div>
+    <ul><li>Gerber</li><li>PCBA</li><li><span class="en">Parts sourcing</span><span class="ar">توفير المكونات</span></li><li><span class="en">Board test</span><span class="ar">اختبار الكارت</span></li></ul></div>
+    <figure class="tph"><img src="img/cap-pcb.webp" width="1000" height="667" loading="lazy" decoding="async" alt="A hand holding an assembled green circuit board" style="object-position:55% 55%"></figure></div>
   <div class="tr" data-t><span class="n">02</span><h3 class="d"><span class="en">Mechanical and CNC</span><span class="ar">الميكانيكا وCNC</span></h3>
     <div><p><span class="en">Our CNC lead turns your CAD into real parts: CNC machining, laser cutting and 3D printing, then the mechanical assembly.</span><span class="ar">يحوّل رئيس قسم CNC تصميمك على CAD إلى قطع حقيقية: تشغيل CNC وقص بالليزر وطباعة ثلاثية الأبعاد، ثم التجميع الميكانيكي.</span></p>
-    <ul><li>CNC</li><li><span class="en">Laser cutting</span><span class="ar">قص بالليزر</span></li><li><span class="en">3D printing</span><span class="ar">طباعة ثلاثية الأبعاد</span></li><li>STEP / STL</li></ul></div></div>
+    <ul><li>CNC</li><li><span class="en">Laser cutting</span><span class="ar">قص بالليزر</span></li><li><span class="en">3D printing</span><span class="ar">طباعة ثلاثية الأبعاد</span></li><li>STEP / STL</li></ul></div>
+    <figure class="tph"><img src="img/cap-mech.webp" width="1000" height="667" loading="lazy" decoding="async" alt="A 3D-printed gear mechanism next to pliers" style="object-position:35% 50%"></figure></div>
   <div class="tr" data-t><span class="n">03</span><h3 class="d"><span class="en">Software and embedded</span><span class="ar">البرمجيات والأنظمة المدمجة</span></h3>
     <div><p><span class="en">Firmware, an app or a dashboard for your project: we review your code, find what is blocking you and help you fix it.</span><span class="ar">البرنامج الثابت أو التطبيق أو لوحة التحكم الخاصة بمشروعك: نراجع الكود، ونحدد ما يعطّلك، ونساعدك على إصلاحه.</span></p>
-    <ul><li>Firmware</li><li>Arduino / STM32 / ESP32</li><li><span class="en">App and dashboard</span><span class="ar">تطبيق ولوحة تحكم</span></li></ul></div></div>
+    <ul><li>Firmware</li><li>Arduino / STM32 / ESP32</li><li><span class="en">App and dashboard</span><span class="ar">تطبيق ولوحة تحكم</span></li></ul></div>
+    <figure class="tph"><img src="img/cap-soft.webp" width="1000" height="667" loading="lazy" decoding="async" alt="A student in safety glasses checking a machine" style="object-position:40% 45%"></figure></div>
   <div class="tr" data-t><span class="n">04</span><h3 class="d"><span class="en">Expert review</span><span class="ar">مراجعة مع خبير</span></h3>
     <div><p><span class="en">A live session with an engineer before you fabricate and before the defense: design checks, calculations and the questions the committee will ask.</span><span class="ar">جلسة مباشرة مع مهندس قبل التصنيع وقبل المناقشة: مراجعة التصميم والحسابات والأسئلة التي ستطرحها اللجنة.</span></p>
-    <ul><li><span class="en">Design check</span><span class="ar">مراجعة التصميم</span></li><li><span class="en">Defense prep</span><span class="ar">التحضير للمناقشة</span></li></ul></div></div>
+    <ul><li><span class="en">Design check</span><span class="ar">مراجعة التصميم</span></li><li><span class="en">Defense prep</span><span class="ar">التحضير للمناقشة</span></li></ul></div>
+    <figure class="tph"><img src="img/cap-review.webp" width="1000" height="667" loading="lazy" decoding="async" alt="Engineers talking next to a CNC router in a workshop" style="object-position:45% 50%"></figure></div>
 </section>
 
 <section id="own" class="pad" aria-labelledby="ow">
   <h2 class="d big" id="ow" data-r><span class="en">It stays <em>your</em> project.</span><span class="ar">يظل المشروع <em>مشروعك</em>.</span></h2>
+  <figure class="ownph" data-r><img src="img/cap-team.webp" srcset="img/cap-team-800.webp 800w, img/cap-team.webp 1800w" sizes="(max-width:860px) 100vw, 90vw" width="1800" height="1200" loading="lazy" decoding="async" alt="Three students in safety glasses with the robot they built"></figure>
   <div class="pts" data-r>
     <div><b><span class="en">You bring the design.</span><span class="ar">أنت تحضر التصميم.</span></b><p><span class="en">Your idea, your schematic, your CAD. That is what you defend.</span><span class="ar">فكرتك ومخططك وتصميمك على CAD، وهذا ما ستدافع عنه.</span></p></div>
     <div><b><span class="en">We build it and flag mistakes.</span><span class="ar">نصنّعه وننبّهك إلى الأخطاء.</span></b><p><span class="en">If something will not work, we show you where and help you correct it before we cut or print.</span><span class="ar">إذا كان هناك ما لن يعمل، نوضح لك موضعه ونساعدك على تصحيحه قبل القص أو الطباعة.</span></p></div>
