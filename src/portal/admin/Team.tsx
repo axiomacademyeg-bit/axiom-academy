@@ -19,9 +19,9 @@ export default function Team() {
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<AppRole>('tutor')
   const [error, setError] = useState(false)
-  // Average class rating per tutor (scenario 45).
-  const [ratings, setRatings] = useState<{ session_id: string; stars: number }[]>([])
-  useEffect(() => { void supabase.from('session_ratings').select('session_id, stars').then(({ data: r }) => setRatings(r ?? [])) }, [])
+  // Average rating per tutor: the tutor stars when given, else the class stars (scenario 45, migration 140).
+  const [ratings, setRatings] = useState<{ session_id: string; stars: number; tutor_stars: number | null }[]>([])
+  useEffect(() => { void supabase.from('session_ratings').select('session_id, stars, tutor_stars').then(({ data: r }) => setRatings(r ?? [])) }, [])
   const ratingOf = useMemo(() => {
     const tutorOf = new Map(data.sessions.map((x) => [x.id, x.tutor_id]))
     const acc = new Map<string, { sum: number; n: number; low: number }>()
@@ -29,7 +29,8 @@ export default function Team() {
       const tid = tutorOf.get(r.session_id)
       if (!tid) continue
       const a = acc.get(tid) ?? { sum: 0, n: 0, low: 0 }
-      a.sum += r.stars; a.n += 1; if (r.stars <= 2) a.low += 1
+      const v = r.tutor_stars ?? r.stars
+      a.sum += v; a.n += 1; if (v <= 2) a.low += 1
       acc.set(tid, a)
     }
     return acc

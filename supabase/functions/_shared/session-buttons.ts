@@ -247,7 +247,10 @@ export async function handlePress(db: SupabaseClient, m: any, deps: { reply: (to
       if (!q.session_id || !student) { await say(EXPIRED.ar); break }
       const { error } = await db.from('session_ratings').upsert({ session_id: q.session_id, student_id: student, stars, source: 'whatsapp' }, { onConflict: 'session_id,student_id' })
       if (error) { console.error('[buttons] rating', error.message); await say('حصلت مشكلة وإحنا بنسجل تقييمك، جرّب تاني من صفحة حصصي.'); break }
-      await say(stars <= 2 ? 'متأسفين إن الحصة ما كانتش كويسة 🙏 الإدارة هتشوف الموضوع. لو حابب تكتب إيه اللي حصل، اكتبه من صفحة حصصي: https://axiomacademyeg.com/dashboard/sessions' : 'شكرًا على تقييمك 🙏')
+      const link = await (await import('./session-followups.ts')).feedbackLink(db, q.session_id, student).catch(() => null) ?? 'https://axiomacademyeg.com/dashboard/sessions'
+      await say(stars <= 2
+        ? `متأسفين إن الحصة ما كانتش كويسة 🙏 الإدارة هتشوف الموضوع. قولنا إيه اللي حصل وقيّم المدرّس هنا (دقيقة واحدة): ${link}`
+        : `شكرًا على تقييمك 🙏 لو عندك دقيقة، قيّم المدرّس وقولنا رأيك بالتفصيل: ${link}`)
       break
     }
     case 'sub_offer:accept': {

@@ -145,7 +145,15 @@ export type SessionTranscript = { id: string; session_id: string; meeting_id: st
 export type TranscriptFlag = { id: string; transcript_id: string; session_id: string; kind: string; severity: string; speaker: string | null; at_second: number | null; quote: string; via: string; reviewed_at: string | null; created_at: string }
 export type TutorSettings = { tutor_id: string; trial_unpaid: boolean; updated_at: string }
 /** Courses a tutor can cover; the automatic substitute search matches on these. */
-export type SessionRating = { session_id: string; student_id: string; stars: number; comment: string | null; source: 'portal' | 'whatsapp'; created_at: string; updated_at: string; alerted_at: string | null }
+export type FeedbackAspect = 'explain' | 'pace' | 'punctual' | 'prepared' | 'interact' | 'tech'
+export type SessionRating = {
+  session_id: string; student_id: string; stars: number; comment: string | null; source: 'portal' | 'whatsapp' | 'link'; created_at: string; updated_at: string; alerted_at: string | null
+  tutor_stars: number | null; good: FeedbackAspect[]; improve: FeedbackAspect[]; again: 'yes' | 'maybe' | 'no' | null; tutor_comment: string | null
+  reviewed_at: string | null; reviewed_by: string | null; admin_note: string | null
+}
+export type SessionFeedbackLink = { token: string; session_id: string; student_id: string; created_at: string; expires_at: string; opened_at: string | null }
+export type FeedbackAnswer = Pick<SessionRating, 'stars' | 'comment' | 'tutor_stars' | 'good' | 'improve' | 'again' | 'tutor_comment'>
+export type FeedbackFormPayload = { subject: string; tutor: string; student: string; starts_at: string; duration: number; rating: FeedbackAnswer | null }
 export type TutorProfile = { tutor_id: string; courses: string[]; accepts_substitutes: boolean; is_test: boolean; updated_at: string }
 
 export type Lead = Timestamps & {
@@ -607,6 +615,7 @@ export type Database = {
       tutors: Table<TutorSettings, 'tutor_id', 'updated_at'>
       tutor_profile: Table<TutorProfile, 'tutor_id'>
       session_ratings: Table<SessionRating, 'session_id' | 'student_id' | 'stars', 'created_at' | 'updated_at'>
+      session_feedback_links: Table<SessionFeedbackLink, 'session_id' | 'student_id', 'token' | 'created_at'>
       session_transcripts: Table<SessionTranscript, 'session_id' | 'meeting_id' | 'text', 'id' | 'created_at'>
       transcript_flags: Table<TranscriptFlag, 'transcript_id' | 'session_id' | 'kind' | 'quote', 'id' | 'created_at'>
       tutor_students: Table<TutorStudent, 'tutor_id' | 'student_id', Gen>
@@ -665,6 +674,9 @@ export type Database = {
       current_role_name: { Args: Record<string, never>; Returns: AppRole | null }
       is_admin: { Args: Record<string, never>; Returns: boolean }
       shared_session: { Args: { p_token: string }; Returns: (SharePayload & { expires_at: string }) | null }
+      feedback_form: { Args: { p_token: string }; Returns: FeedbackFormPayload | null }
+      feedback_submit: { Args: { p_token: string; p_stars: number; p_tutor_stars: number | null; p_good: string[]; p_improve: string[]; p_again: string | null; p_comment: string | null; p_tutor_comment: string | null }; Returns: boolean }
+      feedback_review: { Args: { p_session: string; p_student: string; p_note: string | null; p_done: boolean }; Returns: undefined }
       delete_my_account: { Args: Record<string, never>; Returns: undefined }
       set_session_student_notes: { Args: { p_session: string; p_notes: string }; Returns: undefined }
       move_material_files: { Args: { p_files: string[]; p_folder: string | null }; Returns: number }

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { BarChart3, BookOpen, CalendarDays, Cpu, Inbox as InboxIcon, BrainCircuit, CreditCard, ExternalLink, Globe, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, MessagesSquare, Send, Target, Users, UserCog } from 'lucide-react'
+import { BarChart3, BookOpen, CalendarDays, Cpu, Star, Inbox as InboxIcon, BrainCircuit, CreditCard, ExternalLink, Globe, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, MessagesSquare, Send, Target, Users, UserCog } from 'lucide-react'
 import { Link, usePath } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
 import Guard from '../Guard'
@@ -23,6 +23,8 @@ import Support from './Support'
 import Growth from './Growth'
 import Posting from './Posting'
 import Capstone from './Capstone'
+import Feedback from './Feedback'
+import { useFeedbackAttention } from '../feedback/shared'
 import { useCapstoneNew } from '../capstone/shared'
 import Assistant from './Assistant'
 import WhatsAppStop from './WhatsAppStop'
@@ -38,6 +40,7 @@ const GROUPS = [
   { title: 'navTeach', items: [
     { href: '/admin/sessions', key: 'sessions', icon: CalendarDays, Page: Sessions },
     { href: '/admin/students', key: 'students', icon: Users, Page: Students },
+    { href: '/admin/feedback', key: 'feedbackNav', icon: Star, Page: Feedback },
     { href: '/admin/capstone', key: 'capstoneNav', icon: Cpu, Page: Capstone },
     { href: '/admin/support', key: 'supportNav', icon: MessagesSquare, Page: Support },
     { href: '/admin/inbox', key: 'inbox', icon: InboxIcon, Page: Inbox },
@@ -93,7 +96,8 @@ function Layout() {
   const overdue = data.followUps.filter((f) => !f.done && new Date(f.due_at).getTime() < now).length
   const requests = data.sessions.filter((x) => x.status === 'requested').length
   const capNew = useCapstoneNew()
-  const badges: Partial<Record<string, number>> = { capstoneNav: capNew, leads: newLeads, followUps: overdue, sessions: requests, inbox: waiting.inbox, supportNav: waiting.support }
+  const fbOpen = useFeedbackAttention()
+  const badges: Partial<Record<string, number>> = { feedbackNav: fbOpen, capstoneNav: capNew, leads: newLeads, followUps: overdue, sessions: requests, inbox: waiting.inbox, supportNav: waiting.support }
 
   const name = profile?.full_name || profile?.email || ''
 

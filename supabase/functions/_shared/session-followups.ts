@@ -165,9 +165,18 @@ export async function accountDeletionNotices(db: SupabaseClient) {
   }
 }
 
-/** Scenario 45: ~20 min after a class finishes, each student in it is asked for 1–5 stars (a WhatsApp list inside the
- *  24-hour chat; otherwise a template message with the My Sessions link). Asked once per class, within 24 h. */
+/** Scenario 45 + migration 140: ~20 min after a class finishes, each student in it is asked for 1–5 stars (a WhatsApp list
+ *  inside the 24-hour chat; otherwise a template message) plus a login-free survey link for the class and the tutor.
+ *  Asked once per class, within 24 h. */
 export const RATING_AFTER_MIN = 20
+/** The student's own survey link for one class (created once, valid 14 days from the latest ask). */
+export async function feedbackLink(db: SupabaseClient, sessionId: string, studentId: string): Promise<string | null> {
+  const { data, error } = await db.from('session_feedback_links')
+    .upsert({ session_id: sessionId, student_id: studentId, expires_at: new Date(Date.now() + 14 * 864e5).toISOString() }, { onConflict: 'session_id,student_id' })
+    .select('token').single()
+  if (error || !data?.token) { console.error('[feedback link]', error?.message); return null }
+  return `https://axiomacademyeg.com/rate/${data.token}`
+}
 export async function ratingAsks(db: SupabaseClient, now: number) {
   const { data } = await db.from('sessions').select('id, ref, student_id, tutor_id, subject_id, is_group, is_test, finished_at')
     .eq('status', 'completed').is('rating_asked_at', null).not('finished_at', 'is', null).not('tutor_id', 'is', null)
@@ -188,24 +197,42 @@ export async function ratingAsks(db: SupabaseClient, now: number) {
       const { data: p } = await db.from('profiles').select('phone').eq('id', student).maybeSingle()
       const to = waNumber(p?.phone)
       if (!to) continue
+      const link = await feedbackLink(db, s.id, student)
       const body = `⭐ إيه رأيك في حصة ${title}${tutorName ? ` مع ${tutorName}` : ''}؟ اختار تقييمك:`
       const r = await askChoices(db, { to, party: 'student', kind: 'rate_session', sessionId: s.id, body, ref: { student_id: student }, expiresMin: 3 * 24 * 60 }).catch(() => ({ id: null }))
       if (!r.id) {
-        const msg = `⭐ إيه رأيك في حصة ${title}${tutorName ? ` مع ${tutorName}` : ''}؟ قيّمها من هنا: https://axiomacademyeg.com/dashboard/sessions`
+        const msg = `⭐ إيه رأيك في حصة ${title}${tutorName ? ` و${tutorName}` : ' والمدرّس'}؟ قولنا رأيك في دقيقة: ${link ?? 'https://axiomacademyeg.com/dashboard/sessions'}`
         await sendSessionUpdate(db, to, 'student', msg, [{ name: 'session_live_update', params: [title, msg] }]).catch((e) => console.error('[rating ask]', e))
       }
     }
   }
 }
 
-/** A rating of 2 stars or less (or a changed one) → one admin card. */
-export async function ratingAlerts(db: SupabaseClient) {
-  const { data } = await db.from('session_ratings').select('session_id, student_id, stars, comment, source').lte('stars', 2).is('alerted_at', null).limit(20)
+const ASPECT_AR: Record<string, string> = { explain: 'الشرح', pace: 'سرعة الشرح', punctual: 'الالتزام بالميعاد', prepared: 'التحضير', interact: 'الرد على الأسئلة', tech: 'الصوت والصورة' }
+const AGAIN_AR: Record<string, string> = { yes: 'أيوه', maybe: 'ممكن', no: 'لأ' }
+/** Feedback that needs attention (class or tutor ≤2 stars, or "would not book again") → one admin card, once per change.
+ *  Waits 10 minutes after the last edit so a student still filling the survey produces one card, not several. */
+export const ALERT_SETTLE_MIN = 10
+export async function ratingAlerts(db: SupabaseClient, now = Date.now()) {
+  const { data } = await db.from('session_ratings').select('session_id, student_id, stars, comment, tutor_stars, tutor_comment, again, improve, source')
+    .or('stars.lte.2,tutor_stars.lte.2,again.eq.no').is('alerted_at', null).lte('updated_at', new Date(now - ALERT_SETTLE_MIN * 60000).toISOString()).limit(20)
   for (const r of data ?? []) {
-    const { data: claimed } = await db.from('session_ratings').update({ alerted_at: new Date().toISOString() }).eq('session_id', r.session_id).eq('student_id', r.student_id).is('alerted_at', null).select('session_id')
+    const { data: claimed } = await db.from('session_ratings').update({ alerted_at: new Date(now).toISOString() }).eq('session_id', r.session_id).eq('student_id', r.student_id).is('alerted_at', null).select('session_id')
     if (!claimed?.length) continue
+    const { data: ses } = await db.from('sessions').select('is_test').eq('id', r.session_id).maybeSingle()
+    if (ses?.is_test) continue   // test classes never page the admins
     const { data: st } = await db.from('profiles').select('full_name, phone').eq('id', r.student_id).maybeSingle()
-    await notifyAdmin(db, await sessionCard(db, r.session_id, { icon: '⭐', title: `تقييم ضعيف للحصة (${r.stars} من 5)`, extra: [['اللي قيّم', `${st?.full_name ?? 'طالب'}${st?.phone ? ` (+${String(st.phone).replace(/\D/g, '')})` : ''}`], ['التعليق', r.comment ? `"${String(r.comment).slice(0, 300)}"` : 'من غير تعليق'], ['من', r.source === 'whatsapp' ? 'واتساب' : 'المنصة']], ask: 'كلّم الطالب وشوف إيه اللي حصل مع المدرّس' })).catch(() => {})
+    const tutorLow = (r.tutor_stars != null && r.tutor_stars <= 2) || r.again === 'no'
+    const title = r.stars <= 2 && tutorLow ? 'تقييم ضعيف للحصة والمدرّس' : tutorLow ? 'تقييم ضعيف للمدرّس' : `تقييم ضعيف للحصة (${r.stars} من 5)`
+    const quote = (v: string | null) => (v ? `"${String(v).slice(0, 300)}"` : null)
+    await notifyAdmin(db, await sessionCard(db, r.session_id, { icon: '⭐', title, extra: [
+      ['اللي قيّم', `${st?.full_name ?? 'طالب'}${st?.phone ? ` (+${String(st.phone).replace(/\D/g, '')})` : ''}`],
+      ['الحصة', `${r.stars} من 5`], ['المدرّس', r.tutor_stars != null ? `${r.tutor_stars} من 5` : null],
+      ['يحجز معاه تاني؟', r.again ? AGAIN_AR[r.again] : null],
+      ['محتاج يتحسن', (r.improve ?? []).length ? (r.improve as string[]).map((k) => ASPECT_AR[k] ?? k).join('، ') : null],
+      ['عن الحصة', quote(r.comment)], ['عن المدرّس', quote(r.tutor_comment)],
+      ['من', r.source === 'whatsapp' ? 'واتساب' : r.source === 'link' ? 'لينك التقييم' : 'المنصة'],
+    ], ask: 'كلّم الطالب وشوف إيه اللي حصل مع المدرّس، وبعدها علّم عليه "اتعامل معاه" في صفحة التقييمات' })).catch(() => {})
   }
 }
 

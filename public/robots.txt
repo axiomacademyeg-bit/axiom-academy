@@ -4,5 +4,7 @@ Disallow: /dashboard
 Disallow: /tutor
 Disallow: /admin
 Disallow: /app
+Disallow: /rate
+Disallow: /share
 
 Sitemap: https://axiomacademyeg.com/sitemap.xml

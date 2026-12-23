@@ -14,11 +14,14 @@ const InstallPage = lazy(() => import('./portal/InstallPage'))
 const LegalPage = lazy(() => import('./portal/LegalPage'))
 const CoursesApp = lazy(() => import('./portal/courses/CoursesApp'))
 const VerifyCertificate = lazy(() => import('./portal/courses/VerifyCertificate'))
+const RatePage = lazy(() => import('./portal/feedback/RatePage'))
 
 function PortalRoutes({ path }: { path: string }) {
   usePageMeta(path)
   const share = path.match(/^\/share\/([0-9a-f-]{36})$/)
   if (share) return <Suspense fallback={null}><SharePage token={share[1]} /></Suspense>
+  const rate = path.match(/^\/rate\/([0-9a-f-]{36})$/)
+  if (rate) return <Suspense fallback={null}><RatePage token={rate[1]} /></Suspense>
   const verify = path.match(/^\/verify\/([A-Za-z0-9-]+)$/)
   if (COURSES_ENABLED && verify) return <Suspense fallback={null}><VerifyCertificate code={verify[1]} /></Suspense>
   if (COURSES_ENABLED && /^\/courses\/[a-z0-9-]+$/.test(path)) return <Suspense fallback={null}><CoursesApp /></Suspense>

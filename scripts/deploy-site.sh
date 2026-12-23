@@ -18,6 +18,7 @@ cat > "$OUT/_redirects" <<'R'
 /dashboard /portal 200
 /dashboard/* /portal 200
 /verify /portal 200
+/rate/* /portal 200
 /verify/* /portal 200
 /admin /portal 200
 /tutor /portal 200

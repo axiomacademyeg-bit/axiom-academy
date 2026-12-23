@@ -606,7 +606,7 @@ await scenario('A student who deleted their account: the tutor hears the class i
 })
 
 // ── Rating after the class (scenario 45) ──
-await scenario('20 min after a class the student is asked for stars once; 2 stars by button reaches the admin once, and again when the comment changes', async () => {
+await scenario('20 min after a class the student is asked once with a survey link; a weak class or tutor reaches the admin once after the survey settles, and again when it changes', async () => {
   await q(`update sessions set rating_asked_at=now() where rating_asked_at is null`)
   const id = await mk({ status: 'completed', starts_at: iso(Date.now() - 90 * M), finished_at: iso(Date.now() - 25 * M) })
   const fresh = await mk({ status: 'completed', starts_at: iso(Date.now() - 70 * M), finished_at: iso(Date.now() - 5 * M) })
@@ -625,13 +625,21 @@ await scenario('20 min after a class the student is asked for stars once; 2 star
   }
   const [r] = await q(`select stars, source from session_ratings where session_id=$1 and student_id=$2`, [id, ST])
   check(r?.stars === 2, 'rating not saved')
-  const t0 = Date.now()
+  const [link] = await q(`select token from session_feedback_links where session_id=$1 and student_id=$2`, [id, ST])
+  check(!!link && sent.some((m) => m.to === P.student && m.text.includes(`/rate/${link.token}`)), 'survey link not sent to the student')
+  const t0 = Date.now(), later = () => Date.now() + 11 * M
   await follow.ratingAlerts(db)
-  await follow.ratingAlerts(db)
+  check(await logged('تقييم ضعيف', t0) === 0, 'alerted while the student may still be filling the survey')
+  await follow.ratingAlerts(db, later())
+  await follow.ratingAlerts(db, later())
   check(await logged('تقييم ضعيف', t0) === 1, 'admin not told exactly once')
   await q(`update session_ratings set comment='the tutor was 20 minutes late' where session_id=$1`, [id])
-  await follow.ratingAlerts(db)
+  await follow.ratingAlerts(db, later())
   check(await logged('the tutor was 20 minutes late', t0) === 1, 'changed comment did not reach the admin')
+  // A good class but a weak tutor still reaches the admin, with the tutor details.
+  await q(`update session_ratings set stars=5, comment=null, tutor_stars=1, again='no', improve='{punctual}', tutor_comment='always late' where session_id=$1`, [id])
+  await follow.ratingAlerts(db, later())
+  check(await logged('تقييم ضعيف للمدرّس', t0) === 1 && await logged('الالتزام بالميعاد', t0) === 1, 'weak tutor rating not sent with its details')
 })
 
 // ── Receipt amount (scenario 16) ──
