@@ -10,6 +10,7 @@ import { notifyAdmin, waNumber } from './relay.ts'
 import { sendSessionUpdate } from './session-messaging.ts'
 import { sessionCard } from './admin-card.ts'
 import { availabilityStatus, type TutorAvailability } from './tutor-view.ts'
+import { extBusy, hasExtOverlap } from './ext-feed.ts'
 
 const MIN = 60_000
 const MAX_OFFERS = 6
@@ -56,11 +57,16 @@ export async function candidateTutors(db: SupabaseClient, s: any, exclude: strin
       .gte('starts_at', new Date(start - 24 * 60 * MIN).toISOString()).lte('starts_at', new Date(start + 24 * 60 * MIN).toISOString()),
     db.from('sessions').select('tutor_id').in('tutor_id', ids).eq('student_id', s.student_id).eq('status', 'completed'),
   ])
+  const extMap = !s.is_test && (tutors ?? []).length
+    ? await extBusy((tutors ?? []).map((t: any) => t.phone), new Date(start).toISOString(), new Date(end).toISOString())
+    : {}
   const sameDay = (t: string) => (busy ?? []).filter((b: any) => b.tutor_id === t).length
-  const clash = (t: string) => (busy ?? []).some((b: any) => b.tutor_id === t && Date.parse(b.starts_at) < end && Date.parse(b.starts_at) + (b.duration ?? 60) * MIN > start)
+  const clash = (t: any) =>
+    (busy ?? []).some((b: any) => b.tutor_id === t.id && Date.parse(b.starts_at) < end && Date.parse(b.starts_at) + (b.duration ?? 60) * MIN > start) ||
+    hasExtOverlap(extMap, t.phone, start, s.duration ?? 60)
   const knows = new Set((taught ?? []).map((x: any) => x.tutor_id))
   const ranked = (tutors ?? [])
-    .filter((t: any) => t.role === 'tutor' && waNumber(t.phone) && !clash(t.id))
+    .filter((t: any) => t.role === 'tutor' && waNumber(t.phone) && !clash(t))
     .map((t: any) => {
       const a = (avail ?? []).find((x: any) => x.tutor_id === t.id) as TutorAvailability | undefined
       return { t, hint: availabilityStatus(a, new Date(start).toISOString(), s.duration ?? 60) }

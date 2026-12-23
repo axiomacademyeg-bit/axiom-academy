@@ -22,6 +22,7 @@ import { finishSession } from '../_shared/session-disruption.ts'
 import { tutorJoinUrl } from '../_shared/zoom-links.ts'
 import { redeemTutorLink, tutorLink } from '../_shared/tutor-access.ts'
 import { availabilityStatus, firstNameOnly, hasTaught, isProblemKind, overlaps, sanitizeAvailability, tutorState, type AvailabilityHint } from '../_shared/tutor-view.ts'
+import { EXT_PROXY_ACTIONS, extBusy, extVerify, handleExtBusy, handleExtProxy, handleExtSignin, hasExtOverlap } from '../_shared/ext-feed.ts'
 import { cleanNotesText, mergeDashboardNotes, sanitizeUploadName, TUTOR_MAX_FILE_BYTES } from '../_shared/session-notes.ts'
 
 const CORS = {
@@ -284,7 +285,7 @@ async function file(db: SupabaseClient, me: string, sessionId: string, fileId: s
   return blob ? new Response(blob, { headers }) : json({ error: 'download_failed' }, 502)
 }
 
-async function respond(db: SupabaseClient, me: string, body: Row) {
+async function respond(db: SupabaseClient, me: string, mePhone: string | null | undefined, body: Row) {
   const { session_id, revision, decision, at } = body
   const session = (await mySessions(db, me)).find((s) => s.id === session_id)
   if (!session || !Number.isInteger(revision)) return json({ error: 'not_found' }, 404)
@@ -300,6 +301,10 @@ async function respond(db: SupabaseClient, me: string, body: Row) {
     const { data: booked } = await db.from('sessions').select('starts_at, duration').eq('tutor_id', me).eq('status', 'scheduled').neq('id', session_id)
       .gte('starts_at', new Date(ms - 864e5).toISOString()).lte('starts_at', new Date(ms + 864e5).toISOString())
     if ((booked ?? []).some((b) => overlaps(ms, session.duration, Date.parse(b.starts_at), b.duration))) return json({ error: 'you_are_busy' }, 409)
+    if (mePhone) {
+      const extMap = await extBusy([mePhone], new Date(ms).toISOString(), new Date(ms + (session.duration ?? 60) * 60000).toISOString())
+      if (hasExtOverlap(extMap, mePhone, ms, session.duration ?? 60)) return json({ error: 'you_are_busy' }, 409)
+    }
     const { data, error } = await db.rpc('coordinate_session', { p_session: session_id, p_actor: me, p_revision: revision, p_action: 'propose', p_at: new Date(ms).toISOString() })
     if (error || !data?.ok) return json({ error: data?.error ?? 'unavailable' }, 409)
   } else if (decision === 'decline') {
@@ -320,9 +325,18 @@ async function respond(db: SupabaseClient, me: string, body: Row) {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ error: 'method' }, 405)
-  const body: Row = await req.json().catch(() => ({}))
+  const rawBody = await req.text()
+  let body: Row = {}
+  try { body = rawBody ? JSON.parse(rawBody) : {} } catch { body = {} }
   const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false, autoRefreshToken: false } })
   try {
+    if (req.headers.has('x-ext-sig') || body.action === 'ext_busy' || body.action === 'ext_signin') {
+      const valid = await extVerify(env('EXT_FEED_SECRET'), rawBody, req.headers.get('x-ext-ts'), req.headers.get('x-ext-sig'))
+      if (!valid) return json({ error: 'unauthorized' }, 401)
+      if (body.action === 'ext_busy') return json(await handleExtBusy(db, body))
+      if (body.action === 'ext_signin') return json(await handleExtSignin(db, body, (d, tid) => tutorLink(d as SupabaseClient, tid)))
+      return json({ error: 'unknown_action' }, 400)
+    }
     if (body.action === 'enter') {
       const token_hash = await redeemTutorLink(db, body.token)
       return token_hash ? json({ token_hash }) : json({ error: 'link_invalid' }, 410)
@@ -330,7 +344,7 @@ Deno.serve(async (req) => {
     const asUser = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } })
     const { data: { user } } = await asUser.auth.getUser()
     if (!user) return json({ error: 'unauthorized' }, 401)
-    const { data: me } = await db.from('profiles').select('role, full_name').eq('id', user.id).maybeSingle()
+    const { data: me } = await db.from('profiles').select('role, full_name, phone').eq('id', user.id).maybeSingle()
 
     if (body.action === 'link') {
       if (me?.role !== 'admin') return json({ error: 'forbidden' }, 403)
@@ -341,10 +355,23 @@ Deno.serve(async (req) => {
       if (me?.role !== 'admin') return json({ error: 'forbidden' }, 403)
       const at = String(body.at ?? '')
       const duration = Number(body.duration) || 60
-      const { data: rows } = await db.from('tutor_availability').select('tutor_id, timezone, weekly, days_off')
+      const startMs = Date.parse(at)
+      const [{ data: rows }, { data: tutors }] = await Promise.all([
+        db.from('tutor_availability').select('tutor_id, timezone, weekly, days_off'),
+        Number.isFinite(startMs) ? db.from('profiles').select('id, phone').eq('role', 'tutor').not('phone', 'is', null) : Promise.resolve({ data: [] }),
+      ])
       const hints: Record<string, AvailabilityHint> = {}
       for (const r of rows ?? []) hints[r.tutor_id] = availabilityStatus(r, at, duration)
+      if (Number.isFinite(startMs) && (tutors ?? []).length) {
+        const extMap = await extBusy((tutors ?? []).map((t) => t.phone), new Date(startMs).toISOString(), new Date(startMs + duration * 60000).toISOString())
+        for (const t of (tutors ?? []) as Row[]) {
+          if (hasExtOverlap(extMap, t.phone, startMs, duration)) hints[t.id] = 'busy'
+        }
+      }
       return json({ hints })
+    }
+    if (typeof body.action === 'string' && EXT_PROXY_ACTIONS.has(body.action)) {
+      return await handleExtProxy(body.action, me, body, CORS, fetch, req.headers.get('Origin'))
     }
     if (me?.role !== 'tutor') return json({ error: 'forbidden' }, 403)
     if (body.action === 'list') return json({ sessions: await list(db, user.id) })
@@ -369,7 +396,7 @@ Deno.serve(async (req) => {
     }
     if (body.session_id && !UUID.test(String(body.session_id))) return json({ error: 'not_found' }, 404)
     if (body.action === 'file') return await file(db, user.id, body.session_id, body.file_id)
-    if (body.action === 'respond') return await respond(db, user.id, body)
+    if (body.action === 'respond') return await respond(db, user.id, me.phone, body)
     if (body.action === 'save_notes') return await saveNotes(db, user.id, body)
     if (body.action === 'upload_start') return await uploadStart(db, user.id, body, req.headers.get('Origin'))
     if (body.action === 'upload_finish') return await uploadFinish(db, user.id, body)

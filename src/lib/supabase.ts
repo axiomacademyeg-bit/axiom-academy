@@ -71,11 +71,16 @@ export async function downloadMaterial(f: { id: string; storage_path: string; or
 /** Tutors have no table access: their files stream through the `tutor` function, which checks the session is theirs. */
 export async function downloadTutorFile(sessionId: string, f: { id: string; name: string }) {
   const { data: { session } } = await supabase.auth.getSession()
+  const ext = sessionId.startsWith('x:')
+  let extKey = ''
+  if (ext) {
+    try { extKey = localStorage.getItem('ax.ext.k') ?? '' } catch { extKey = '' }
+  }
   const r = await fetch(`${url}/functions/v1/tutor`, {
     method: 'POST', headers: { Authorization: `Bearer ${session?.access_token ?? ''}`, apikey: anonKey ?? '', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'file', session_id: sessionId, file_id: f.id }),
+    body: JSON.stringify(ext ? { action: 'ext_file', session_id: sessionId, file_id: f.id, key: extKey } : { action: 'file', session_id: sessionId, file_id: f.id }),
   })
-  if (!r.ok) throw new Error('download_failed')
+  if (!r.ok || (ext && r.headers.get('content-type')?.includes('application/json'))) throw new Error('download_failed')
   const href = URL.createObjectURL(await r.blob())
   const a = Object.assign(document.createElement('a'), { href, download: f.name })
   document.body.appendChild(a); a.click(); a.remove()
