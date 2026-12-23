@@ -4,13 +4,21 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import { navigate } from '../../lib/router'
 import { LogoMark } from '../Shell'
-import { call, useT } from './api'
+import { call, setExtKey, useT } from './api'
 
 /** The WhatsApp link lands here. It is spent on a tap, never on load, so a link preview can't use it up. */
 export default function Enter() {
   const { s, toggle } = useT()
   const { session, profile, refreshProfile } = useAuth()
-  const [token] = useState(() => window.location.hash.slice(1))
+  const [token] = useState(() => {
+    const raw = window.location.hash.slice(1)
+    const tilde = raw.indexOf('~')
+    if (tilde >= 0) {
+      setExtKey(raw.slice(tilde + 1))
+      return raw.slice(0, tilde)
+    }
+    return raw
+  })
   const [status, setStatus] = useState<'idle' | 'busy' | 'bad'>(token ? 'idle' : 'bad')
   const mine = profile?.role === 'tutor'
   useEffect(() => { if (mine) navigate('/tutor') }, [mine])

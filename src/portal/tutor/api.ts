@@ -48,9 +48,47 @@ export const useT = () => {
   return { ...i, s: TUTOR_STRINGS[i.lang], locale: i.lang === 'ar' ? 'ar-EG' : 'en-GB' }
 }
 
+const EXT_KEY_STORAGE = 'ax.ext.k'
+
+export function getExtKey(): string | null {
+  try {
+    return localStorage.getItem(EXT_KEY_STORAGE) || null
+  } catch {
+    return null
+  }
+}
+
+export function setExtKey(key: string) {
+  const clean = key.trim()
+  if (!clean) return
+  try {
+    localStorage.setItem(EXT_KEY_STORAGE, clean)
+  } catch { /* ignore storage errors */ }
+}
+
+export const isExtId = (id: unknown): id is string => typeof id === 'string' && id.startsWith('x:')
+
+const EXT_ACTION_MAP: Record<string, string> = {
+  respond: 'ext_respond',
+  save_notes: 'ext_notes',
+  report_problem: 'ext_problem',
+  request_change: 'ext_change',
+  upload_start: 'ext_upload_start',
+  upload_finish: 'ext_upload_finish',
+}
+
 export async function call<T>(body: Record<string, unknown>): Promise<{ data: T | null; error: string | null }> {
-  const { data, error } = await supabase.functions.invoke('tutor', { body })
-  if (!error) return { data: data as T, error: null }
+  const action = typeof body.action === 'string' ? body.action : ''
+  const payload = isExtId(body.session_id) && EXT_ACTION_MAP[action]
+    ? { ...body, action: EXT_ACTION_MAP[action], key: getExtKey() ?? '' }
+    : body
+  const { data, error } = await supabase.functions.invoke('tutor', { body: payload })
+  if (!error) {
+    if (data && typeof data === 'object' && (data as { ok?: boolean }).ok === false) {
+      return { data: null, error: (data as { error?: string }).error ?? 'generic' }
+    }
+    return { data: data as T, error: null }
+  }
   const detail = await (error as { context?: Response }).context?.json?.().catch(() => null)
   return { data: null, error: detail?.error ?? 'generic' }
 }
@@ -102,6 +140,22 @@ export const TUTOR_MAX_BYTES = 20 * 1024 * 1024
 
 export async function uploadTutorFile(sessionId: string, file: File): Promise<{ ok: boolean; error?: string }> {
   if (file.size <= 0 || file.size > TUTOR_MAX_BYTES) return { ok: false, error: 'too_large' }
+  if (isExtId(sessionId)) {
+    const mime = file.type || 'application/octet-stream'
+    const { data: start, error } = await call<{ upload_url: string; ticket: string }>({
+      action: 'upload_start',
+      session_id: sessionId,
+      name: file.name,
+      mime,
+      size: file.size,
+    })
+    if (error || !start?.upload_url) return { ok: false, error: error ?? 'upload_failed' }
+    const put = await fetch(start.upload_url, { method: 'PUT', headers: { 'Content-Type': mime }, body: file }).catch(() => null)
+    if (!put?.ok) return { ok: false, error: 'upload_failed' }
+    const { error: finErr } = await call({ action: 'upload_finish', session_id: sessionId, ticket: start.ticket })
+    if (finErr) return { ok: false, error: finErr }
+    return { ok: true }
+  }
   const { data: start, error } = await call<{ uploadUrl: string; mime: string }>({
     action: 'upload_start',
     session_id: sessionId,

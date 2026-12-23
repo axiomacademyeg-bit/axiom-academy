@@ -23,6 +23,7 @@ export default function SessionItem({ item: x, standalone = false, materialsActi
   const [busy, setBusy] = useState(false)
   const [fileError, setFileError] = useState(false)
   const [all, setAll] = useState(false)
+  const [now] = useState(() => Date.now())
   const alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const chosen = date && time ? new Date(`${date}T${time}`) : null
@@ -146,7 +147,7 @@ export default function SessionItem({ item: x, standalone = false, materialsActi
           <div className="tutor-actions">
             {x.join_url ? <a className="btn primary" href={x.join_url} target="_blank" rel="noreferrer"><Video size={16} aria-hidden /> {s.join}</a> : <span className="hint">{s.joinSoon}</span>}
             <button className="ink-link" onClick={() => setMode('change')}>{s.changeConfirmed}</button>
-            {x.replacing ? <span className="hint">{s.replacingNote}</span> : start.getTime() > Date.now() && <button className="ink-link" onClick={() => setMode('cancel')}>{s.cantAttend}</button>}
+            {x.replacing ? <span className="hint">{s.replacingNote}</span> : !x.id.startsWith('x:') && start.getTime() > now && <button className="ink-link" onClick={() => setMode('cancel')}>{s.cantAttend}</button>}
             {!standalone && <Link className="ink-link" href={`/tutor/sessions/${x.id}`}>{s.openSession}</Link>}
           </div>
         )}

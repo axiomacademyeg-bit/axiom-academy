@@ -4,6 +4,7 @@ import { ask, interactive, type Sender } from './buttons.ts'
 import { isHuman } from './chat-mode.ts'
 import { whatsAppRepliesPaused } from './whatsapp-control.ts'
 import { notifyAdmin, waNumber } from './relay.ts'
+import { extBusy, hasExtOverlap, normPhone, type ExtBusyMap, type ExtBusyRange } from './ext-feed.ts'
 
 export type PickerLang = 'ar' | 'en'
 export type PickerState = { revision: number; tutor_id: string; lang: PickerLang; dayPage?: number; dayStart?: string; day?: string; period?: string; timePage?: number; at?: string }
@@ -34,7 +35,7 @@ export function cairoSlots(day: string, period: string, now = Date.now()): strin
  }
  return out
 }
-export function pickerPage(kind: typeof PICKER_KINDS[number], s: PickerState, now = Date.now()): {body:string;choices:Choice[];values:Record<string,string>;list:boolean} {
+export function pickerPage(kind: typeof PICKER_KINDS[number], s: PickerState, now = Date.now(), busyRanges: ExtBusyRange[] = [], durationMin = 60): {body:string;choices:Choice[];values:Record<string,string>;list:boolean} {
  const t=T[s.lang], values:Record<string,string>={}, choices:Choice[]=[]
  if(kind==='pick_day'){
   const offset=Math.max(0,Math.min(171,Math.trunc(s.dayPage??0)))
@@ -44,7 +45,11 @@ export function pickerPage(kind: typeof PICKER_KINDS[number], s: PickerState, no
  }
  if(kind==='pick_period') return {body:`${dateLabel(s.day!,s.lang)}\n${t.period}`,choices:['morning','afternoon','evening'].map(id=>({id,title:t[id as 'morning']})),values,list:false}
  if(kind==='pick_time'){
-  const all=cairoSlots(s.day!,s.period!,now),offset=Math.max(0,Math.trunc(s.timePage??0))
+  const all=cairoSlots(s.day!,s.period!,now).filter((iso)=>{
+   if(!busyRanges.length)return true
+   const ms=Date.parse(iso),end=ms+Math.max(1,durationMin)*MIN
+   return !busyRanges.some((r)=>{const rs=Date.parse(r.start),re=Date.parse(r.end);return Number.isFinite(rs)&&Number.isFinite(re)&&rs<end&&re>ms})
+  }),offset=Math.max(0,Math.trunc(s.timePage??0))
   for(const [i,iso] of all.slice(offset,offset+8).entries()){
    const id=`time_${String.fromCharCode(97+i)}`;values[id]=iso
    const label=clockLabel(iso), duplicates=all.filter(x=>clockLabel(x)===label).length>1
@@ -86,7 +91,17 @@ async function paused(db: SupabaseClient, to:string) {
  return Boolean(error||mode?.value==='off'||a||b||global)
 }
 async function sendPage(db: SupabaseClient, to:string, sessionId:string, kind: typeof PICKER_KINDS[number], state:PickerState, io:PickerIO, now:number) {
- const page=pickerPage(kind,state,now)
+ let busyRanges: ExtBusyRange[] = [], durationMin = 60
+ if (kind === 'pick_time' && state.day) {
+  const base = Date.parse(`${state.day}T00:00:00Z`)
+  const [extMap, { data: sess }] = await Promise.all([
+   Number.isFinite(base) ? extBusy([to], new Date(base - 12 * 3600000).toISOString(), new Date(base + 36 * 3600000).toISOString()) : Promise.resolve({} as ExtBusyMap),
+   db.from('sessions').select('duration').eq('id', sessionId).maybeSingle(),
+  ])
+  busyRanges = extMap[normPhone(to)] ?? []
+  durationMin = sess?.duration ?? 60
+ }
+ const page=pickerPage(kind,state,now,busyRanges,durationMin)
  // Only one active picker per tutor/session/revision. An old page must never submit an old selection.
  await db.from('wa_questions').update({expires_at:new Date(now-1).toISOString()}).eq('session_id',sessionId).eq('to_number',to).in('kind',[...PICKER_KINDS]).is('answered_at',null)
  const r=await ask(db,io.sender,{to,party:'tutor',kind,sessionId,body:page.body,choices:page.choices,lang:state.lang,ref:{...state,values:page.values},expiresMin:30,fallbackText:`${T[state.lang].typed}\nS${sessionId.slice(0,8)} / ${state.revision}`})
@@ -127,6 +142,11 @@ export async function advanceTimePicker(db:SupabaseClient,q:Question,choice:stri
   if(choice==='change'){s.dayPage=0;delete s.at;next='pick_day'}
   else if(choice==='yes'){
    if(!s.at||!cairoSlots(s.day!,s.period!,now).includes(s.at)){await io.reply(t.stale);return}
+   const ms=Date.parse(s.at)
+   const {data:sess}=await db.from('sessions').select('duration').eq('id',q.session_id).maybeSingle()
+   const dur=sess?.duration??60
+   const extMap=await extBusy([q.to_number],new Date(ms).toISOString(),new Date(ms+dur*MIN).toISOString())
+   if(hasExtOverlap(extMap,q.to_number,ms,dur)){await io.reply(t.error);return}
    const {data:r,error}=await db.rpc('coordinate_session',{p_session:q.session_id,p_actor:s.tutor_id,p_revision:s.revision,p_action:'propose',p_at:s.at})
    if(error||!r?.ok){await io.reply(t.error);return}
    await io.reply(r.action==='escalate'?t.paused:t.sent)

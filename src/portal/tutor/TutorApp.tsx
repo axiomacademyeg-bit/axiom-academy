@@ -6,7 +6,7 @@ import Guard from '../Guard'
 import SupportChat from '../support/SupportChat'
 import { LogoMark } from '../Shell'
 import { NavMarker } from '../motion'
-import { call, useT, type Item, type Notice } from './api'
+import { call, getExtKey, setExtKey, useT, type Item, type Notice } from './api'
 import Enter from './Enter'
 import Home from './Home'
 import Schedule from './Schedule'
@@ -28,7 +28,7 @@ type Route = 'home' | 'schedule' | 'session' | 'students' | 'questions' | 'profi
 function parseRoute(path: string): { route: Route; id: string | null } {
   if (path === '/tutor/schedule') return { route: 'schedule', id: null }
   if (COURSES_ENABLED && path === '/tutor/courses') return { route: 'courses', id: null }
-  const sm = path.match(/^\/tutor\/sessions\/([0-9a-f-]{36})$/i)
+  const sm = path.match(/^\/tutor\/sessions\/((?:x:)?[0-9a-f-]{36})$/i)
   if (sm) return { route: 'session', id: sm[1] }
   const stm = path.match(/^\/tutor\/students\/([0-9a-f-]{36})$/i)
   if (stm) return { route: 'students', id: stm[1] }
@@ -41,6 +41,13 @@ function parseRoute(path: string): { route: Route; id: string | null } {
 export default function TutorApp() {
   const { lang } = useT()
   const path = usePath()
+  useEffect(() => {
+    const m = window.location.hash.match(/^#k=([^&]+)/)
+    if (m && path !== '/tutor/enter') {
+      setExtKey(decodeURIComponent(m[1]))
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    }
+  }, [path])
   return (
     <div className="crm student tutor" dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang}>
       {path === '/tutor/enter' ? <Enter /> : <Guard roles={['tutor']}><Dashboard path={path} /></Guard>}
@@ -74,10 +81,31 @@ function Dashboard({ path }: { path: string }) {
     }
   }, [])
 
+  const loadSeq = useRef(0)
+
   const load = useCallback(async () => {
-    const { data } = await call<{ sessions: Item[] }>({ action: 'list' })
-    if (data) setItems(data.sessions)
-    setFailed(!data)
+    const seq = ++loadSeq.current
+    const extKey = getExtKey()
+    const mainP = call<{ sessions: Item[] }>({ action: 'list' })
+    const extP = extKey ? call<{ items: Item[] }>({ action: 'ext_list', key: extKey }).catch(() => ({ data: null, error: 'unavailable' })) : null
+
+    const { data } = await mainP
+    if (seq !== loadSeq.current) return
+    if (!data) {
+      setFailed(true)
+      return
+    }
+    setFailed(false)
+    setItems(data.sessions)
+
+    if (extP) {
+      const extRes = await extP
+      if (seq !== loadSeq.current) return
+      const extItems = extRes.data?.items
+      if (Array.isArray(extItems) && extItems.length) {
+        setItems([...data.sessions, ...extItems].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)))
+      }
+    }
   }, [])
 
   useEffect(() => {
