@@ -1,13 +1,15 @@
 // Class and tutor feedback from students (migration 140), admin only: response rate, averages, the tutor ranking
 // (feedback/ranking.ts: student rating + book-again + reliability → 0–100 and a tier), a breakdown per tutor,
-// what students praise or flag per aspect, and every answer with its comments. An admin marks an answer handled with
+// what students praise or flag per aspect, and every answer with its comments. Every number at the top opens the
+// students behind it (lowest scores first); a row opens the student, the class ref opens the class. An admin marks an answer handled with
 // a note; any later change by the student re-opens it. Test classes are left out.
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, Download, RotateCcw, Star, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CheckCircle2, Download, RotateCcw, Star, ThumbsDown, ThumbsUp, X } from 'lucide-react'
+import { Link as A, navigate } from '../../lib/router'
 import { supabase } from '../../lib/supabase'
 import type { FeedbackAspect, SessionFeedbackLink, SessionRating } from '../../lib/database.types'
 import { DAY, useCrm, useS } from './data'
-import { Chips, Empty, Kpi, PageHeader, Panel } from './ui'
+import { Avatar, Chips, Empty, Kpi, PageHeader, Panel } from './ui'
 import { ASPECTS, FB } from '../feedback/shared'
 import { MIN_CLASSES, rankTutors, type RankSession, type Tier, type TutorRank } from '../feedback/ranking'
 
@@ -16,6 +18,13 @@ const PERIODS = ['30', '90', 'all'] as const
 type Period = (typeof PERIODS)[number]
 const VIEWS = ['attention', 'comments', 'handled'] as const
 type View = (typeof VIEWS)[number]
+// Drill-down: click a number to see the answers / students behind it (same idea as the Overview page).
+type DrillKind = 'answers' | 'response' | 'class' | 'tutor' | 'again'
+type Drill = { kind: DrillKind; sub: string } | null
+const STARS = ['1', '2', '3', '4', '5'] as const
+const ASK = ['notOpened', 'opened', 'answered'] as const
+type Ask = (typeof ASK)[number]
+const AGAIN = ['no', 'maybe', 'yes'] as const
 
 const T = {
   en: {
@@ -39,6 +48,11 @@ const T = {
     facts: (x: TutorRank) => `${x.taught} classes · ${x.late} late (over 5 min) · ${x.missed} missed · ${x.dropped} handed to a substitute · ${x.left} left mid-class`,
     ratingFacts: (x: TutorRank) => (x.ratings ? `${one(x.rating)} ★ from ${x.ratings} answers` : 'No answers yet'),
     rebookFacts: (x: TutorRank) => (x.rebook == null ? 'Not answered yet' : `${Math.round(x.rebook * 100)}% said yes`),
+    clickHint: 'Click any number to see the students behind it', close: 'Close', noRows: 'Nobody here.',
+    drill: { answers: 'All answers', response: 'Who was asked', class: 'Class ratings', tutor: 'Tutor ratings', again: 'Would book again' } as Record<DrillKind, string>,
+    student: 'Student', klass: 'Class', when: 'Date', sent: 'Asked on', status: 'Status',
+    ask: { notOpened: 'Did not open', opened: 'Opened, no answer', answered: 'Answered' } as Record<Ask, string>,
+    filterTutor: 'Show only this tutor',
   },
   ar: {
     title: 'التقييمات', sub: 'رأي الطلبة في كل حصة وكل مدرّس', export: 'تحميل CSV',
@@ -61,6 +75,11 @@ const T = {
     facts: (x: TutorRank) => `${x.taught} حصة · ${x.late} تأخير (أكتر من 5 دقايق) · ${x.missed} غياب · ${x.dropped} سابها لبديل · ${x.left} خرج في نص الحصة`,
     ratingFacts: (x: TutorRank) => (x.ratings ? `${one(x.rating)} ★ من ${x.ratings} تقييم` : 'لسه مفيش تقييمات'),
     rebookFacts: (x: TutorRank) => (x.rebook == null ? 'لسه محدش جاوب' : `${Math.round(x.rebook * 100)}% قالوا أيوه`),
+    clickHint: 'دوس على أي رقم تشوف الطلبة اللي وراه', close: 'اقفل', noRows: 'مفيش حد هنا.',
+    drill: { answers: 'كل التقييمات', response: 'مين اتسأل', class: 'تقييمات الحصص', tutor: 'تقييمات المدرّسين', again: 'هيحجزوا تاني' } as Record<DrillKind, string>,
+    student: 'الطالب', klass: 'الحصة', when: 'التاريخ', sent: 'اتسأل يوم', status: 'الحالة',
+    ask: { notOpened: 'ما فتحش اللينك', opened: 'فتح وما جاوبش', answered: 'جاوب' } as Record<Ask, string>,
+    filterTutor: 'اعرض المدرّس ده بس',
   },
 }
 
@@ -87,6 +106,10 @@ export default function Feedback() {
   const [limit, setLimit] = useState(40)
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
+  const [drill, setDrill] = useState<Drill>(null)
+  const [drillLimit, setDrillLimit] = useState(60)
+  const feedRef = useRef<HTMLDivElement>(null)
+  const pick = (kind: DrillKind) => { setDrillLimit(60); setDrill((d) => (d?.kind === kind ? null : { kind, sub: 'all' })) }
 
   const load = useCallback(async () => {
     const [r, l, i] = await Promise.all([
@@ -105,6 +128,7 @@ export default function Feedback() {
 
   const sessions = useMemo(() => new Map(data.sessions.map((x) => [x.id, x])), [data.sessions])
   const names = useMemo(() => new Map(data.profiles.map((p) => [p.id, p.full_name || p.email || '—'])), [data.profiles])
+  const contacts = useMemo(() => new Map(data.profiles.map((p) => [p.id, p.phone ?? p.email ?? ''])), [data.profiles])
   const subjects = useMemo(() => new Map(data.subjects.map((x) => [x.id, x.title])), [data.subjects])
   const tutorOf = useCallback((sessionId: string) => sessions.get(sessionId)?.tutor_id ?? '', [sessions])
 
@@ -120,6 +144,43 @@ export default function Feedback() {
   const againAnswers = scoped.filter((r) => r.again)
   const againYes = againAnswers.filter((r) => r.again === 'yes').length
   const openCount = scoped.filter((r) => needsAttention(r) && !r.reviewed_at).length
+
+  // Drill-down lists. Lowest scores first so problems sit at the top.
+  const askStatus = useCallback((l: Link): Ask => (answeredKeys.has(key(l)) ? 'answered' : l.opened_at ? 'opened' : 'notOpened'), [answeredKeys])
+  const drillCounts = useMemo(() => {
+    const c: Record<string, number> = {}
+    const inc = (k: string) => { c[k] = (c[k] ?? 0) + 1 }
+    if (drill?.kind === 'class') for (const r of scoped) inc(String(r.stars))
+    else if (drill?.kind === 'tutor') for (const r of scoped) { if (r.tutor_stars != null) inc(String(r.tutor_stars)) }
+    else if (drill?.kind === 'again') for (const r of scoped) { if (r.again) inc(r.again) }
+    else if (drill?.kind === 'response') for (const l of asked) inc(askStatus(l))
+    return c
+  }, [drill, scoped, asked, askStatus])
+  const drillRows = useMemo(() => {
+    if (!drill || drill.kind === 'response') return []
+    const sub = drill.sub
+    if (drill.kind === 'answers') return scoped
+    if (drill.kind === 'class') return scoped.filter((r) => sub === 'all' || r.stars === Number(sub)).sort((a, b) => a.stars - b.stars)
+    if (drill.kind === 'tutor') return scoped.filter((r) => r.tutor_stars != null && (sub === 'all' || r.tutor_stars === Number(sub))).sort((a, b) => (a.tutor_stars ?? 0) - (b.tutor_stars ?? 0))
+    const order = { no: 0, maybe: 1, yes: 2 }
+    return scoped.filter((r) => r.again && (sub === 'all' || r.again === sub)).sort((a, b) => order[a.again ?? 'yes'] - order[b.again ?? 'yes'])
+  }, [drill, scoped])
+  const askRows = useMemo(() => (drill?.kind !== 'response' ? [] : asked.map((l) => ({ ...l, st: askStatus(l) }))
+    .filter((l) => drill.sub === 'all' || l.st === drill.sub).sort((a, b) => ASK.indexOf(a.st) - ASK.indexOf(b.st))), [drill, asked, askStatus])
+  const setSub = (sub: string) => { setDrillLimit(60); setDrill((d) => (d ? { ...d, sub } : d)) }
+  const classCell = (sessionId: string) => {
+    const x = sessions.get(sessionId)
+    const label = [x?.ref ? `S-${x.ref}` : '', x?.subject_id ? subjects.get(x.subject_id) ?? '' : ''].filter(Boolean).join(' · ') || '—'
+    return <A href={`/admin/sessions?open=${sessionId}`} onClick={(e) => e.stopPropagation()} dir="auto">{label}</A>
+  }
+  const tutorCell = (sessionId: string) => {
+    const id = tutorOf(sessionId)
+    if (!id) return '—'
+    return <button type="button" className="fbx-lnk" dir="auto" title={t.filterTutor} onClick={(e) => { e.stopPropagation(); setTutor(id) }}>{names.get(id) ?? '—'}</button>
+  }
+  const person = (id: string, note?: string | null) => (
+    <div className="cell-person"><Avatar name={names.get(id) ?? '?'} /><div><b dir="auto">{names.get(id) ?? '—'}</b>{note ? <small className="fbx-dc" dir="auto">{note}</small> : <small dir="ltr">{contacts.get(id) ?? ''}</small>}</div></div>
+  )
 
   // Ranking over the period: every tutor with a class (finished, missed or dropped) in it.
   const ranks = useMemo(() => rankTutors(data.sessions as unknown as RankSession[], rows, incidents, since), [data.sessions, rows, incidents, since])
@@ -192,13 +253,60 @@ export default function Feedback() {
       </div>
 
       <div className="kpis">
-        <Kpi label={t.answers} value={scoped.length} />
-        <Kpi label={t.response} value={asked.length ? `${Math.round((answered / asked.length) * 100)}%` : '—'} hint={asked.length ? t.responseHint(answered, asked.length) : undefined} />
-        <Kpi label={t.classAvg} value={<span className="fbx-kv"><Star size={18} fill="currentColor" aria-hidden />{one(avg(scoped.map((r) => r.stars)))}</span>} />
-        <Kpi label={t.tutorAvg} value={<span className="fbx-kv"><Star size={18} fill="currentColor" aria-hidden />{one(avg(scoped.flatMap((r) => (r.tutor_stars != null ? [r.tutor_stars] : []))))}</span>} />
-        <Kpi label={t.again} value={againAnswers.length ? `${Math.round((againYes / againAnswers.length) * 100)}%` : '—'} hint={againAnswers.length ? t.againHint(againAnswers.length) : undefined} />
-        <Kpi label={t.open} value={<span className={openCount ? 'fbx-warn' : ''}>{openCount}</span>} hint={t.openHint} />
+        <Kpi label={t.answers} value={scoped.length} onClick={() => pick('answers')} active={drill?.kind === 'answers'} />
+        <Kpi label={t.response} value={asked.length ? `${Math.round((answered / asked.length) * 100)}%` : '—'} hint={asked.length ? t.responseHint(answered, asked.length) : undefined} onClick={() => pick('response')} active={drill?.kind === 'response'} />
+        <Kpi label={t.classAvg} value={<span className="fbx-kv"><Star size={18} fill="currentColor" aria-hidden />{one(avg(scoped.map((r) => r.stars)))}</span>} onClick={() => pick('class')} active={drill?.kind === 'class'} />
+        <Kpi label={t.tutorAvg} value={<span className="fbx-kv"><Star size={18} fill="currentColor" aria-hidden />{one(avg(scoped.flatMap((r) => (r.tutor_stars != null ? [r.tutor_stars] : []))))}</span>} onClick={() => pick('tutor')} active={drill?.kind === 'tutor'} />
+        <Kpi label={t.again} value={againAnswers.length ? `${Math.round((againYes / againAnswers.length) * 100)}%` : '—'} hint={againAnswers.length ? t.againHint(againAnswers.length) : undefined} onClick={() => pick('again')} active={drill?.kind === 'again'} />
+        <Kpi label={t.open} value={<span className={openCount ? 'fbx-warn' : ''}>{openCount}</span>} hint={t.openHint} active={view === 'attention'}
+          onClick={() => { setDrill(null); setView('attention'); setLimit(40); feedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }} />
       </div>
+      <p className="ax-clickhint muted">{t.clickHint}</p>
+
+      {drill && (
+        <Panel title={<>{t.drill[drill.kind]}{tutor ? ` · ${names.get(tutor) ?? ''}` : ''} <span className="ax-drill-n" dir="ltr">{drill.kind === 'response' ? askRows.length : drillRows.length}</span></>}
+          action={<button type="button" className="icon" onClick={() => setDrill(null)} aria-label={t.close} title={t.close}><X size={16} /></button>} flush>
+          <div className="ax-drill">
+            {drill.kind !== 'answers' && (
+              <div className="fbx-drill-sub">
+                {drill.kind === 'response' && <Chips value={drill.sub as Ask} options={ASK} counts={drillCounts} label={(v) => t.ask[v]} onChange={setSub} />}
+                {(drill.kind === 'class' || drill.kind === 'tutor') && <Chips value={drill.sub as (typeof STARS)[number]} options={STARS} counts={drillCounts} label={(v) => `${v} ★`} onChange={setSub} />}
+                {drill.kind === 'again' && <Chips value={drill.sub as (typeof AGAIN)[number]} options={AGAIN} counts={drillCounts} label={(v) => f.again[v]} onChange={setSub} />}
+              </div>
+            )}
+            {(drill.kind === 'response' ? askRows.length : drillRows.length) === 0 ? <Empty>{t.noRows}</Empty> : (
+              <div className="table-wrap">
+                <table className="tbl">
+                  {drill.kind === 'response' ? <>
+                    <thead><tr><th>{t.student}</th><th className="hide-sm">{t.tutor}</th><th className="hide-sm">{t.klass}</th><th className="hide-sm">{t.sent}</th><th>{t.status}</th></tr></thead>
+                    <tbody>{askRows.slice(0, drillLimit).map((l) => (
+                      <tr key={key(l)} onClick={() => navigate(`/admin/students?open=${l.student_id}`)} style={{ cursor: 'pointer' }}>
+                        <td>{person(l.student_id)}</td>
+                        <td className="hide-sm">{tutorCell(l.session_id)}</td>
+                        <td className="hide-sm">{classCell(l.session_id)}</td>
+                        <td className="hide-sm">{fmtDate(l.created_at)}</td>
+                        <td><span className={`pill pill-${l.st === 'answered' ? 'green' : l.st === 'opened' ? 'amber' : 'grey'}`}><i />{t.ask[l.st]}</span></td>
+                      </tr>))}</tbody>
+                  </> : <>
+                    <thead><tr><th>{t.student}</th><th className="hide-sm">{t.tutor}</th><th className="hide-md">{t.klass}</th><th>{t.classShort} ★</th><th>{t.tutorShort} ★</th><th className="hide-sm">{t.againQ}</th><th className="hide-md">{t.when}</th></tr></thead>
+                    <tbody>{drillRows.slice(0, drillLimit).map((r) => (
+                      <tr key={key(r)} onClick={() => navigate(`/admin/students?open=${r.student_id}`)} style={{ cursor: 'pointer' }}>
+                        <td>{person(r.student_id, r.comment || r.tutor_comment)}</td>
+                        <td className="hide-sm">{tutorCell(r.session_id)}</td>
+                        <td className="hide-md">{classCell(r.session_id)}</td>
+                        <td dir="ltr"><span className={r.stars <= 2 ? 'fbx-warn' : ''}>{r.stars}</span></td>
+                        <td dir="ltr">{r.tutor_stars == null ? '—' : <span className={r.tutor_stars <= 2 ? 'fbx-warn' : ''}>{r.tutor_stars}</span>}</td>
+                        <td className="hide-sm">{r.again ? <span className={`fbx-again ${r.again}`}>{f.again[r.again]}</span> : '—'}</td>
+                        <td className="hide-md">{fmtDate(r.updated_at)}</td>
+                      </tr>))}</tbody>
+                  </>}
+                </table>
+              </div>
+            )}
+            {(drill.kind === 'response' ? askRows.length : drillRows.length) > drillLimit && <button className="btn ghost fbx-more" onClick={() => setDrillLimit((n) => n + 60)}>{t.more} ({(drill.kind === 'response' ? askRows.length : drillRows.length) - drillLimit})</button>}
+          </div>
+        </Panel>
+      )}
 
       {ranks.length > 0 && !tutor && (
         <Panel title={t.ranking} action={<small className="muted">{t.how}</small>} flush>
@@ -268,6 +376,7 @@ export default function Feedback() {
         </Panel>
       )}
 
+      <div ref={feedRef} className="fbx-anchor">
       <Panel title={t.feed} action={tutor ? <button className="btn ghost" onClick={() => setTutor('')}>{t.allTutors}</button> : undefined}>
         <div className="fbx-views">
           <Chips value={view} options={VIEWS} counts={viewCounts} label={(v) => t.view[v]} onChange={(v) => { setView(v); setLimit(40) }} />
@@ -313,6 +422,7 @@ export default function Feedback() {
         )}
         {feed.length > limit && <button className="btn ghost fbx-more" onClick={() => setLimit((n) => n + 40)}>{t.more} ({feed.length - limit})</button>}
       </Panel>
+      </div>
     </>
   )
 }

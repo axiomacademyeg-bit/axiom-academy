@@ -168,3 +168,10 @@
   .fbx-meter { width: 48px; }
 }
 @media (prefers-reduced-motion: reduce) { .fbx-meter i { animation: none; } }
+
+/* Feedback drill-down (numbers open the students behind them) */
+.fbx-drill-sub { padding: 12px 16px 6px; }
+.fbx-lnk { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.fbx-lnk:hover, .fbx-lnk:focus-visible { color: #C6F432; }
+.fbx-dc { display: block; max-inline-size: 36ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.fbx-anchor { scroll-margin-top: 16px; }
