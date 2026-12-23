@@ -16,7 +16,7 @@ const en = {
   loadError: 'We could not load the chats. Check your connection.', retry: 'Try again', loading: 'Loading…',
   err: { too_large: 'The file is larger than 20 MB.', bad_file: 'Send an image, PDF, Word, PowerPoint or Excel file.', slow_down: 'Too many messages in a short time. Wait a few minutes.', closed: 'This chat is closed.', no_mic: 'The microphone is not allowed. Allow it in your settings.', no_rec: 'This device cannot record here. Attach a file instead.', generic: 'That did not go through. Try again.' },
   // admin
-  all: 'All', needsYou: 'Needs you', approve: 'Deliver', reject: 'Reject', edit: 'Edit the text before delivering', reason: 'Reason', sentAs: 'Delivered as', transfer: 'Pass to another tutor', transferPick: 'Choose a tutor', transferGo: 'Pass the question', transferred: 'The question was passed on.', close: 'Close chat', reopen: 'Reopen chat',
+  all: 'All', needsYou: 'Needs you', approve: 'Deliver', reject: 'Reject', edit: 'Edit the text before delivering', reason: 'Reason', sentAs: 'Delivered as', transfer: 'Pass to another tutor', transferPick: 'Choose a tutor', transferGo: 'Pass the question', transferred: 'The question was passed on.', close: 'Close chat', reopen: 'Reopen chat', openStudent: 'Student', openTutor: 'Tutor',
   speed: 'Reply speed, last 30 days', answers: 'answers', avg: 'average', questions: 'questions in 30 days', status: { open: 'Open', closed: 'Closed', blocked: 'Stopped by a user' },
 }
 const ar: typeof en = {
@@ -36,7 +36,7 @@ const ar: typeof en = {
   closed: 'الشات ده مقفول. كلّم فريقنا لو محتاج يتفتح تاني.',
   loadError: 'معرفناش نحمّل الشاتات. اتأكد من النت.', retry: 'جرب تاني', loading: 'جاري التحميل…',
   err: { too_large: 'الملف أكبر من 20 ميجا.', bad_file: 'ابعت صورة أو PDF أو Word أو PowerPoint أو Excel.', slow_down: 'رسايل كتير في وقت قصير. استنى كام دقيقة.', closed: 'الشات ده مقفول.', no_mic: 'المايك مش مسموح. اسمح بيه من الإعدادات.', no_rec: 'الجهاز ده مش بيسجّل من هنا. ابعت ملف بداله.', generic: 'الرسالة ماتبعتتش. جرب تاني.' },
-  all: 'الكل', needsYou: 'محتاج منك', approve: 'وصّلها', reject: 'ارفضها', edit: 'عدّل الكلام قبل ما يوصل', reason: 'السبب', sentAs: 'وصلت كده', transfer: 'حوّل لمدرّس تاني', transferPick: 'اختار مدرّس', transferGo: 'حوّل السؤال', transferred: 'السؤال اتحوّل.', close: 'اقفل الشات', reopen: 'افتح الشات',
+  all: 'الكل', needsYou: 'محتاج منك', approve: 'وصّلها', reject: 'ارفضها', edit: 'عدّل الكلام قبل ما يوصل', reason: 'السبب', sentAs: 'وصلت كده', transfer: 'حوّل لمدرّس تاني', transferPick: 'اختار مدرّس', transferGo: 'حوّل السؤال', transferred: 'السؤال اتحوّل.', close: 'اقفل الشات', reopen: 'افتح الشات', openStudent: 'الطالب', openTutor: 'المدرّس',
   speed: 'سرعة الرد في آخر 30 يوم', answers: 'رد', avg: 'في المتوسط', questions: 'سؤال في 30 يوم', status: { open: 'مفتوح', closed: 'مقفول', blocked: 'موقوف من مستخدم' },
 }
 export const SUPPORT_STRINGS = { en, ar }

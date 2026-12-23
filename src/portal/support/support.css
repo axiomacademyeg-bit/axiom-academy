@@ -72,3 +72,7 @@
   .sup-msg { max-width: 90%; }
 }
 @media (prefers-reduced-motion: reduce) { .sup-rec i { animation: none; } }
+/* Admin: who this chat is between, each opening their record */
+.sup-people { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 12px; }
+.sup-people a { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.sup-people a:hover { color: #C6F432; }

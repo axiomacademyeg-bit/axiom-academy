@@ -1,36 +1,38 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, CalendarPlus, Check, Clock, FileText, Flag, Mic, Paperclip, Send, ShieldCheck, Square, Trash2, X } from 'lucide-react'
 import { Link } from '../../lib/router'
 import { useI18n } from '../i18n'
-import { ACCEPT, prepareFile, sendMessage, support, usePoll, useRecorder, type Message, type Role, type Thread, type TutorSpeed } from './api'
+import { ACCEPT, needsMe, prepareFile, sendMessage, support, usePoll, useRecorder, type Message, type Role, type Thread, type TutorSpeed } from './api'
 import { SUPPORT_STRINGS } from './strings'
 import './support.css'
 
 type S = typeof SUPPORT_STRINGS.en
-type Props = { role: Role; tutors?: { id: string; name: string }[]; onUnread?: (n: number) => void }
+// Admin page extras: `top` renders under the title (the numbers row), `only` narrows the list (a number was clicked; the
+// Needs you / All buttons are ignored while it is set), `onThreads` hands the list up for counting, `onReset` clears `only`.
+type Props = { role: Role; tutors?: { id: string; name: string }[]; onUnread?: (n: number) => void; top?: ReactNode; only?: ((t: Thread) => boolean) | null; onThreads?: (t: Thread[]) => void; onReset?: () => void; needs?: boolean; onNeeds?: (on: boolean) => void }
 const since = (iso: string, s: S) => { const m = Math.max(1, Math.round((Date.now() - Date.parse(iso)) / 60000)); return m < 60 ? `${m} ${s.min}` : m < 2880 ? `${Math.round(m / 60)} ${s.hour}` : `${Math.round(m / 1440)} ${s.day}` }
-/** Waiting long enough (or on us) that an admin should look at it. */
-const needsMe = (t: Thread) => Boolean(t.held || t.reported_at || (t.waiting_since && (t.team || Date.now() - Date.parse(t.waiting_since) > 30 * 60000)))
 
-export default function SupportChat({ role, tutors = [], onUnread }: Props) {
+export default function SupportChat({ role, tutors = [], onUnread, top, only, onThreads, onReset, needs, onNeeds }: Props) {
   const { lang } = useI18n()
   const s = SUPPORT_STRINGS[lang]
   const [threads, setThreads] = useState<Thread[] | null>(null)
   const [speed, setSpeed] = useState<TutorSpeed[]>([])
   const [failed, setFailed] = useState(false)
   const [sel, setSel] = useState<string | null>(() => new URLSearchParams(window.location.search).get('open'))
-  const [filter, setFilter] = useState<'needs' | 'all'>('needs')
+  const [ownFilter, setOwnFilter] = useState<'needs' | 'all'>('needs')
+  const filter = needs === undefined ? ownFilter : needs ? 'needs' : 'all'
+  const setFilter = (k: 'needs' | 'all') => { onReset?.(); if (onNeeds) onNeeds(k === 'needs'); else setOwnFilter(k) }
 
   const load = useCallback(async () => {
     const { data } = await support<{ threads: Thread[]; tutors?: TutorSpeed[] }>({ action: 'list' })
     setFailed(!data)
     // The team chat is the fallback: it goes last until it is used.
-    if (data) { setThreads([...data.threads].sort((a, b) => Number(a.team && !a.last) - Number(b.team && !b.last))); setSpeed(data.tutors ?? []); onUnread?.(data.threads.filter((t) => t.unread || t.waiting_since).length) }
-  }, [onUnread])
+    if (data) { setThreads([...data.threads].sort((a, b) => Number(a.team && !a.last) - Number(b.team && !b.last))); setSpeed(data.tutors ?? []); onUnread?.(data.threads.filter((t) => t.unread || t.waiting_since).length); onThreads?.(data.threads) }
+  }, [onUnread, onThreads])
   usePoll(load, 15000)
 
   const all = threads ?? []
-  const shown = role === 'admin' && filter === 'needs' ? all.filter((t) => needsMe(t) || t.id === sel) : all
+  const shown = only ? all.filter((t) => only(t) || t.id === sel) : role === 'admin' && filter === 'needs' ? all.filter((t) => needsMe(t) || t.id === sel) : all
   const name = (t: Thread) => role === 'student' ? (t.team ? s.team : t.subject ?? s.tutor) : role === 'tutor' ? t.student! : t.team ? t.student ?? '—' : `${t.student ?? '—'} ↔ ${t.tutor ?? '—'}`
   const sub = (t: Thread) => role === 'student' ? (t.team ? s.teamHint : s.tutor) : t.team ? s.teamThread : t.subject
   const lastText = (t: Thread) => !t.last ? (role === 'student' ? sub(t) : '') : `${t.last.mine ? `${s.you}: ` : ''}${t.last.kind === 'voice' ? `${s.voice} ` : t.last.kind === 'need_session' ? s.needSessionMsg : ''}${t.last.body ?? ''}`
@@ -42,6 +44,7 @@ export default function SupportChat({ role, tutors = [], onUnread }: Props) {
         <h1>{role === 'student' ? s.title : role === 'tutor' ? s.titleTutor : s.titleAdmin}</h1>
         <p>{role === 'student' ? s.sub : role === 'tutor' ? s.subTutor : s.subAdmin}</p>
       </div></div>
+      {top}
       {failed && <p className="sup-error" role="alert">{s.loadError} <button className="btn sm" onClick={() => void load()}>{s.retry}</button></p>}
       {role === 'admin' && speed.length > 0 && (
         <details className="sup-speed"><summary>{s.speed}</summary>
@@ -52,7 +55,7 @@ export default function SupportChat({ role, tutors = [], onUnread }: Props) {
         <aside className="sup-list">
           {role === 'admin' && (
             <div className="sup-filter">
-              {(['needs', 'all'] as const).map((k) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{k === 'needs' ? s.needsYou : s.all} <b>{k === 'needs' ? all.filter(needsMe).length : all.length}</b></button>)}
+              {(['needs', 'all'] as const).map((k) => <button key={k} type="button" aria-pressed={!only && filter === k} onClick={() => setFilter(k)}>{k === 'needs' ? s.needsYou : s.all} <b>{k === 'needs' ? all.filter(needsMe).length : all.length}</b></button>)}
             </div>
           )}
           {threads === null && !failed && <p className="sup-empty">{s.loading}</p>}
@@ -128,7 +131,12 @@ function Chat({ role, thread: t, title, sub, s, tutors, onBack, onChanged, onOpe
     <>
       <header className="sup-head">
         <button type="button" className="icon sup-back" onClick={onBack} aria-label={s.back}><ArrowLeft size={18} className="sup-flip" /></button>
-        <div><b><bdi>{title}</bdi></b><small><bdi>{sub}</bdi>{role === 'admin' ? ` · ${s.status[t.status]} · ${t.questions ?? 0} ${s.questions}` : ''}</small></div>
+        <div><b><bdi>{title}</bdi></b><small><bdi>{sub}</bdi>{role === 'admin' ? ` · ${s.status[t.status]} · ${t.questions ?? 0} ${s.questions}` : ''}</small>
+          {role === 'admin' && (t.student_id || t.tutor_id) && <span className="sup-people">
+            {t.student_id && <Link href={`/admin/students?open=${t.student_id}`}>{s.openStudent}: <bdi>{t.student ?? '—'}</bdi></Link>}
+            {t.tutor_id && <Link href="/admin/team">{s.openTutor}: <bdi>{t.tutor ?? '—'}</bdi></Link>}
+          </span>}
+        </div>
         {role !== 'admin' && !t.team && <button type="button" className="icon" onClick={() => setPanel(panel === 'report' ? null : 'report')} aria-label={s.report} title={s.report}><Flag size={16} /></button>}
         {role === 'admin' && t.waiting_since && <button type="button" className="btn sm" onClick={() => setPanel(panel === 'transfer' ? null : 'transfer')}>{s.transfer}</button>}
         {role === 'admin' && <button type="button" className="btn sm" disabled={busy} onClick={() => void act({ action: 'set_status', status: t.status === 'open' ? 'closed' : 'open' })}>{t.status === 'open' ? s.close : s.reopen}</button>}

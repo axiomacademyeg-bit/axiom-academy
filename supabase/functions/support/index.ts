@@ -63,7 +63,7 @@ async function list(db: SupabaseClient, me: Me) {
     return {
       id: t.id, status: t.status, team: !t.tutor_id, subject: titles.slice(0, 3).map((x) => me.role === 'tutor' ? clean(x as string) : x).join(' · ') || null,
       student: me.role === 'student' ? null : me.role === 'tutor' ? clean(name(t.student_id)?.split(' ')[0]) || 'Student' : name(t.student_id),
-      tutor: me.role === 'admin' ? name(t.tutor_id) : null, tutor_id: me.role === 'admin' ? t.tutor_id : undefined,
+      tutor: me.role === 'admin' ? name(t.tutor_id) : null, tutor_id: me.role === 'admin' ? t.tutor_id : undefined, student_id: me.role === 'admin' ? t.student_id : undefined,
       waiting_since: me.role === 'student' ? null : t.waiting_since,
       unread: me.role === 'admin' ? 0 : all.filter((m) => m.sender !== me.role && (!readAt || (m.delivered_at ?? m.created_at) > readAt)).length,
       last: last ? { kind: last.kind, body: (last.sender === me.role || me.role === 'admin' ? (last.kind === 'voice' ? last.transcript : last.original) : last.body)?.slice(0, 120) ?? null, mine: last.sender === me.role, at: last.delivered_at ?? last.created_at } : null,

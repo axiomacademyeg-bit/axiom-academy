@@ -4,12 +4,15 @@ import { supabase } from '../../lib/supabase'
 export type Role = 'student' | 'tutor' | 'admin'
 export type Kind = 'text' | 'image' | 'file' | 'voice' | 'need_session'
 export type Thread = {
-  id: string; status: 'open' | 'closed' | 'blocked'; team: boolean; subject: string | null; student: string | null; tutor: string | null; tutor_id?: string | null
+  id: string; status: 'open' | 'closed' | 'blocked'; team: boolean; subject: string | null; student: string | null; tutor: string | null; tutor_id?: string | null; student_id?: string | null
   waiting_since: string | null; unread: number; last: { kind: Kind; body: string | null; mine: boolean; at: string } | null
   held?: number; questions?: number; reported_at?: string | null; report_reason?: string | null
 }
 export type Message = { id: string; from: 'student' | 'tutor' | 'team'; mine: boolean; kind: Kind; body: string | null; file_name: string | null; size: number | null; status: 'checking' | 'delivered' | 'held' | 'rejected'; at: string; reason?: string | null; delivered_body?: string | null }
 export type TutorSpeed = { id: string; name: string | null; answers: number; avg_min: number }
+
+/** Waiting long enough (or on us) that an admin should look at it. */
+export const needsMe = (t: Thread) => Boolean(t.held || t.reported_at || (t.waiting_since && (t.team || Date.now() - Date.parse(t.waiting_since) > 30 * 60000)))
 
 export async function support<T>(body: Record<string, unknown>): Promise<{ data: T | null; error: string | null }> {
   const { data, error } = await supabase.functions.invoke('support', { body })
