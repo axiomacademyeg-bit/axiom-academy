@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, Bot, Check, Clock, Inbox as InboxAll, Mic, Paperclip, Send, Square, Trash2, UserRound } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
-import { matches, useS } from './data'
-import { Avatar, PageHeader, SearchBox } from './ui'
+import { navigate } from '../../lib/router'
+import { matches, phoneKey, useCrm, useS } from './data'
+import { Avatar, Kpi, PageHeader, SearchBox } from './ui'
 import { webmToOgg } from './webmToOgg'
 import { CannedPicker, DeskStrip, type Canned, type Desk } from './InboxDesk'
 
@@ -11,6 +12,26 @@ type Thread = { channel: Channel; id: string; name: string | null; username: str
 type Admin = { id: string; name: string }
 type Msg = { id: string; direction: 'in' | 'out'; author: string; kind: string | null; body: string; media_url: string | null; created_at: string; status?: string | null; status_error?: string | null }
 type Detail = { messages: Msg[]; window_open: boolean; human_until: string | null }
+
+// Numbers on top filter the conversation list; each WhatsApp chat is matched to a student, lead or tutor by phone
+// (last 10 digits, as in useJourney) and the chat header opens that record.
+const SEGS = ['unread', 'today', 'students', 'leads', 'tutors', 'unknown'] as const
+type Seg = (typeof SEGS)[number]
+type Who = { kind: 'student' | 'lead' | 'tutor'; id: string; name: string } | null
+const ST = {
+  en: {
+    hint: 'Click any number to show only those chats', waiting: 'Waiting for a reply', waitingHint: 'people expecting an answer',
+    label: { unread: 'Unread', today: 'Active today', students: 'Students', leads: 'Leads', tutors: 'Tutors', unknown: 'Not in the CRM' } as Record<Seg, string>,
+    hintOf: { unread: 'chats with new messages', today: 'last message today', students: 'chats with a student', leads: 'chats with a lead', tutors: 'chats with a tutor', unknown: 'WhatsApp numbers we do not know yet' } as Record<Seg, string>,
+    kind: { student: 'Student', lead: 'Lead', tutor: 'Tutor' }, open: 'Open', notInCrm: 'Not in the CRM', addLead: 'Add as a lead', added: 'Added to leads',
+  },
+  ar: {
+    hint: 'دوس على أي رقم يعرضلك المحادثات دي بس', waiting: 'مستنيين رد', waitingHint: 'ناس مستنية إجابة',
+    label: { unread: 'مش مقروءة', today: 'اتكلموا النهارده', students: 'طلبة', leads: 'ليدز', tutors: 'مدرّسين', unknown: 'مش متسجّلين عندنا' } as Record<Seg, string>,
+    hintOf: { unread: 'محادثات فيها رسايل جديدة', today: 'آخر رسالة النهارده', students: 'محادثات مع طالب', leads: 'محادثات مع ليد', tutors: 'محادثات مع مدرّس', unknown: 'أرقام واتساب لسه مش عندنا' } as Record<Seg, string>,
+    kind: { student: 'طالب', lead: 'ليد', tutor: 'مدرّس' }, open: 'افتح', notInCrm: 'مش متسجّل عندنا', addLead: 'ضيفه كليد', added: 'اتضاف للليدز',
+  },
+}
 
 const T = {
   en: {
@@ -91,6 +112,19 @@ const label = (t: Thread) => t.name || (t.channel === 'whatsapp' ? `+${t.id}` : 
 export default function Inbox() {
   const { lang } = useS()
   const tx = T[lang === 'ar' ? 'ar' : 'en']
+  const sx = ST[lang === 'ar' ? 'ar' : 'en']
+  const { data, run } = useCrm()
+  const [seg, setSeg] = useState<Seg | null>(null)
+  const people = useMemo(() => {
+    const m = new Map<string, Who>()
+    for (const l of [...data.leads].sort((a, b) => a.created_at.localeCompare(b.created_at))) { const k = phoneKey(l.phone); if (k && !m.has(k)) m.set(k, { kind: 'lead', id: l.id, name: l.name }) }
+    for (const p of data.profiles) {                                   // an account wins over a lead with the same number
+      const k = phoneKey(p.phone)
+      if (k && (p.role === 'student' || p.role === 'tutor')) m.set(k, { kind: p.role, id: p.id, name: p.full_name || p.email || '—' })
+    }
+    return m
+  }, [data.leads, data.profiles])
+  const whoOf = useCallback((t: Pick<Thread, 'channel' | 'id'>): Who => (t.channel === 'whatsapp' ? people.get(phoneKey(t.id)) ?? null : null), [people])
   const [threads, setThreads] = useState<Thread[]>([])
   const [loaded, setLoaded] = useState(false)
   const [filter, setFilter] = useState<'waiting' | 'all' | Channel>('all')
@@ -153,8 +187,20 @@ export default function Inbox() {
     return c
   }, [threads])
 
+  const [dayStart] = useState(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() })
+  const inSeg = (t: Thread, k: Seg) => {
+    const w = whoOf(t)
+    if (k === 'unread') return t.unread > 0
+    if (k === 'today') return new Date(t.last_at).getTime() >= dayStart
+    if (k === 'students') return w?.kind === 'student'
+    if (k === 'leads') return w?.kind === 'lead'
+    if (k === 'tutors') return w?.kind === 'tutor'
+    return t.channel === 'whatsapp' && !w
+  }
+  const pickSeg = (k: Seg) => { setFilter('all'); setSeg((x) => (x === k ? null : k)) }
   const shown = threads
     .filter((t) => filter === 'all' || (filter === 'waiting' ? t.waiting_since || (sel?.channel === t.channel && sel.id === t.id) : t.channel === filter))
+    .filter((t) => !seg || inSeg(t, seg) || (sel?.channel === t.channel && sel.id === t.id))
     .filter((t) => matches(q, t.name, t.username, t.id, t.last_text))
   if (filter === 'waiting') shown.sort((a, b) => (a.waiting_since ?? '9').localeCompare(b.waiting_since ?? '9'))
   const current = sel ? threads.find((t) => t.channel === sel.channel && t.id === sel.id) : undefined
@@ -254,10 +300,15 @@ export default function Inbox() {
     <>
       <PageHeader title={tx.title} subtitle={tx.subtitle} />
       {desk && <DeskStrip desk={desk} onChanged={loadList} />}
+      <div className="kpis ib-kpis">
+        <Kpi label={sx.waiting} value={<span className={counts.waiting ? 'red' : ''}>{counts.waiting}</span>} hint={sx.waitingHint} active={filter === 'waiting'} onClick={() => { setSeg(null); setFilter((f) => (f === 'waiting' ? 'all' : 'waiting')) }} />
+        {SEGS.map((k) => <Kpi key={k} label={sx.label[k]} value={threads.filter((t) => inSeg(t, k)).length} hint={sx.hintOf[k]} onClick={() => pickSeg(k)} active={seg === k} />)}
+      </div>
+      <p className="ax-clickhint muted">{sx.hint}</p>
       <div className={`ib ${sel ? 'ib-has-sel' : ''}`}>
         <nav className="ib-rail" aria-label={tx.channel}>
           {(['waiting', 'all', 'whatsapp', 'messenger', 'instagram'] as const).map((c) => (
-            <button key={c} type="button" className={filter === c ? 'on' : ''} aria-pressed={filter === c} onClick={() => setFilter(c)}>
+            <button key={c} type="button" className={filter === c ? 'on' : ''} aria-pressed={filter === c} onClick={() => { setFilter(c); setSeg(null) }}>
               <span className={`ib-rail-ico ib-rail-${c}`}>{c === 'waiting' ? <Clock aria-hidden /> : c === 'all' ? <InboxAll aria-hidden /> : <ChannelMark channel={c} />}</span>
               {tx[c]}
               {counts[c] > 0 && <em>{counts[c] > 99 ? '99+' : counts[c]}</em>}
@@ -266,7 +317,7 @@ export default function Inbox() {
         </nav>
         <aside className="ib-list">
           <div className="ib-tools">
-            <div className="ib-list-title"><b>{tx[filter]}</b><small>{shown.length}</small></div>
+            <div className="ib-list-title"><b>{seg ? sx.label[seg] : tx[filter]}</b><small>{shown.length}</small></div>
             <SearchBox value={q} onChange={setQ} />
           </div>
           <ul>
@@ -276,7 +327,7 @@ export default function Inbox() {
                 <button type="button" className={`ib-row ${sel?.channel === t.channel && sel.id === t.id ? 'on' : ''}`} onClick={() => open(t)}>
                   <Face t={t} />
                   <span className="ib-row-main">
-                    <span className="ib-row-top"><b>{label(t)}</b><time>{when(t.last_at)}</time></span>
+                    <span className="ib-row-top"><b>{label(t)}{whoOf(t) && <span className={`ib-who ib-who-${whoOf(t)?.kind}`}>{sx.kind[whoOf(t)!.kind]}</span>}</b><time>{when(t.last_at)}</time></span>
                     <span className="ib-row-sub">
                       <span>{t.last_dir === 'out' ? `${t.last_author === 'staff' ? tx.you : tx.bot}: ` : ''}{t.last_text}</span>
                       {t.unread > 0 && <em>{t.unread}</em>}
@@ -298,6 +349,13 @@ export default function Inbox() {
                 <div>
                   <b>{label(current)}</b>
                   <small>{tx[current.channel]}{current.channel === 'whatsapp' ? ` · +${current.id}` : current.username ? ` · @${current.username}` : ''}</small>
+                  {current.channel === 'whatsapp' && (() => { const w = whoOf(current); return w ? (
+                    <button type="button" className={`ib-who ib-who-${w.kind} ib-who-btn`} onClick={() => navigate(w.kind === 'student' ? `/admin/students?open=${w.id}` : w.kind === 'lead' ? `/admin/leads?open=${w.id}` : '/admin/team')}>
+                      {sx.kind[w.kind]}: <bdi>{w.name}</bdi> · {sx.open}
+                    </button>
+                  ) : (
+                    <span className="ib-who-none">{sx.notInCrm} · <button type="button" className="ax-lnk" onClick={() => void run(() => supabase.from('leads').insert({ source: 'whatsapp', name: current.name || `+${current.id}`, phone: `+${current.id}` }))}>{sx.addLead}</button></span>
+                  ) })()}
                 </div>
                 {current.channel !== 'whatsapp' && (
                   <a className="ib-meta-link" href={`https://business.facebook.com/latest/inbox/${current.channel === 'instagram' ? 'instagram_direct' : 'messenger'}?asset_id=1475712722295847`} target="_blank" rel="noreferrer">{tx.openMeta}</a>

@@ -885,3 +885,15 @@ button.ax-step:hover { border-color: #C6F432; }
 /* Inline name that opens a record (Follow-ups) */
 .ax-lnk { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .ax-lnk:hover, .ax-lnk:focus-visible { color: #C6F432; }
+/* Inbox: compact numbers row + who each chat is */
+.crm .ib-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; margin-bottom: 8px; }
+.crm .ib-kpis .kpi { padding: 10px 12px; gap: 2px; }
+.crm .ib-kpis .kpi-value { font-size: 20px; }
+.crm .ib-kpis .kpi-hint { display: none; }
+.ib-who { display: inline-flex; align-items: center; margin-inline-start: 6px; padding: 0 6px; block-size: 18px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); font-size: 10.5px; font-weight: 600; vertical-align: middle; white-space: nowrap; }
+.ib-who-student { color: #C6F432; border-color: rgba(198, 244, 50, .45); }
+.ib-who-lead { color: #F0C062; border-color: rgba(240, 192, 98, .45); }
+.ib-who-tutor { color: #7DB4F0; border-color: rgba(125, 180, 240, .45); }
+button.ib-who-btn { display: inline-flex; margin: 4px 0 0; block-size: 22px; padding: 0 8px; background: none; font: inherit; font-size: 11.5px; cursor: pointer; }
+button.ib-who-btn:hover { background: #262625; }
+.ib-who-none { display: block; margin-top: 4px; font-size: 11.5px; color: var(--muted); }

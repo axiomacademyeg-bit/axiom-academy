@@ -1,5 +1,5 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-23 (Follow-ups page numbers filter the groups + names open the record; Leads page numbers filter the table + journey column; Payments page numbers open the money behind them; Sessions page numbers filter the list; Students page numbers filter the table; Team page numbers + per-tutor counts open the classes/students behind them; Feedback numbers open the students behind them; Overview numbers open the people behind them + contact-to-payment funnel; Tutor ranking in the Feedback tab; Class + tutor feedback survey: login-free /rate link, admin Feedback tab; Capstone Lab: public page, home section with workshop photo, student tab, admin tab, notifications; Zoom capacity: one class per licence, steering, clash alerts, licence advice; Dashboard motion layer + admin system pulse; Old failing tests fixed; Every session scenario closed; Admin alert email when WhatsApp refuses; Urgent booking auto-offer; Unpaid group seat auto-release; WhatsApp template fallback for payment messages; Same tutor again; In-class and recording lab checks; Silent tutor → automatic re-offer; Use a cancelled-class credit; Busy-tutor + daylight-saving lab checks; Burst load: faster new-request alerts; Drive quota alert; Stopped-template alerts + fallback; Receipt amount check; Class star ratings; Account deletion with booked classes; Duplicate-request merge + urgent bookings; Stalled-time and admin-approval reminders; Duplicate receipt rejection; WhatsApp delivery fallback by email/push; Zoom-failure retries; auto re-offer of expired tutor offers; tutor no-show auto-cancel; automatic substitute tutors + tutor courses; ops backups/alerts)_
+_Last updated: 2026-12-23 (Inbox numbers + each chat linked to its student/lead/tutor; Follow-ups page numbers filter the groups + names open the record; Leads page numbers filter the table + journey column; Payments page numbers open the money behind them; Sessions page numbers filter the list; Students page numbers filter the table; Team page numbers + per-tutor counts open the classes/students behind them; Feedback numbers open the students behind them; Overview numbers open the people behind them + contact-to-payment funnel; Tutor ranking in the Feedback tab; Class + tutor feedback survey: login-free /rate link, admin Feedback tab; Capstone Lab: public page, home section with workshop photo, student tab, admin tab, notifications; Zoom capacity: one class per licence, steering, clash alerts, licence advice; Dashboard motion layer + admin system pulse; Old failing tests fixed; Every session scenario closed; Admin alert email when WhatsApp refuses; Urgent booking auto-offer; Unpaid group seat auto-release; WhatsApp template fallback for payment messages; Same tutor again; In-class and recording lab checks; Silent tutor → automatic re-offer; Use a cancelled-class credit; Busy-tutor + daylight-saving lab checks; Burst load: faster new-request alerts; Drive quota alert; Stopped-template alerts + fallback; Receipt amount check; Class star ratings; Account deletion with booked classes; Duplicate-request merge + urgent bookings; Stalled-time and admin-approval reminders; Duplicate receipt rejection; WhatsApp delivery fallback by email/push; Zoom-failure retries; auto re-offer of expired tutor offers; tutor no-show auto-cancel; automatic substitute tutors + tutor courses; ops backups/alerts)_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
 
@@ -67,6 +67,20 @@ Reminder "change time" button (2026-12-21): the student's press now also message
   The sidebar badge counts attention items that are not yet handled. Team shows tutor stars, falling back to class stars.
 - **Privacy:** tutors never see any of this.
 - **Tests:** SQL `session_feedback`; the lab rating scenario was updated (70/70).
+
+**Inbox numbers (2026-12-23).** `admin/Inbox.tsx` has a compact row of numbers above the inbox.
+- **The numbers:**
+  - waiting for a reply: the same as the rail's Waiting;
+  - unread;
+  - active today;
+  - students, leads and tutors;
+  - not in the CRM: WhatsApp numbers we can't match to anyone.
+- **Filtering:** a number filters the conversation list; the rail buttons clear it.
+- **Who each chat is:** a WhatsApp chat is matched by phone (`phoneKey`, last 10 digits) to a student or tutor account, or else to a lead. An account wins over a lead.
+  - Each row shows a Student / Lead / Tutor tag.
+  - The chat header has a button that opens that record.
+  - An unknown number gets "Add as a lead", which inserts into `leads` with source whatsapp. The leads table has no trigger that sends messages.
+- **Other channels:** Messenger and Instagram chats aren't matched, because there is no phone to match by.
 
 **Follow-ups numbers (2026-12-23).** `admin/FollowUps.tsx` has a row of numbers that filter the groups below; clicking a number again shows everything.
 - **The numbers:**
