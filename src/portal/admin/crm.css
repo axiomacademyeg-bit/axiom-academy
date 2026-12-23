@@ -875,3 +875,8 @@ button.funnel-row.ax-srcrow:hover, button.funnel-row.ax-srcrow.on { background: 
 .tm-stats button:focus-visible { outline: 2px solid #C6F432; outline-offset: 2px; }
 a.tm-rating { text-decoration: none; }
 a.tm-rating:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* Students page: numbers filter the table */
+.st-seg { display: inline-flex; align-items: center; gap: 6px; block-size: 34px; padding: 0 6px 0 12px; border: 1px solid #C6F432; border-radius: 99px; background: rgba(198, 244, 50, .06); font-size: var(--fs-xs); }
+.st-seg b { color: #C6F432; }
+.st-cls { display: grid; gap: 1px; }
+.st-cls small { white-space: nowrap; }

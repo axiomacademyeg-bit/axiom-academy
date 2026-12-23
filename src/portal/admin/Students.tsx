@@ -1,9 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Download, FileText, Mail, MessageCircle, Upload } from 'lucide-react'
+import { Download, FileText, Mail, MessageCircle, Upload, X } from 'lucide-react'
 import { supabase, downloadMaterial, uploadMaterial, ALLOWED_TYPES } from '../../lib/supabase'
 import type { Profile } from '../../lib/database.types'
-import { matches, useCrm, useS } from './data'
-import { Avatar, Drawer, Empty, Field, PageHeader, Pill, SearchBox } from './ui'
+import { DAY, matches, useCrm, useS } from './data'
+import { Avatar, Drawer, Empty, Field, Kpi, PageHeader, Pill, SearchBox } from './ui'
+
+// Numbers on top filter the table to the students behind them (click again to show everyone). Test classes are left out.
+const SEGS = ['new', 'never', 'paid', 'week', 'quiet', 'exam'] as const
+type Seg = (typeof SEGS)[number]
+const TT = {
+  en: {
+    hint: 'Click any number to show only those students', showing: 'Showing', showAll: 'Show all', classCol: 'Classes',
+    next: (d: string) => `Next: ${d}`, last: (d: string) => `Last: ${d}`, none: 'No class yet',
+    label: { new: 'New this month', never: 'Never booked', paid: 'Paid', week: 'Class this week', quiet: 'Gone quiet', exam: 'Exam this week' } as Record<Seg, string>,
+    hintOf: { new: 'signed up in the last 30 days', never: 'signed up, no class requested', paid: 'paid for at least one class', week: 'class in the next 7 days', quiet: 'had a class, none in 30 days, none booked', exam: 'exam in the next 7 days' } as Record<Seg, string>,
+  },
+  ar: {
+    hint: 'دوس على أي رقم يعرضلك الطلبة دول بس', showing: 'معروض', showAll: 'اعرض الكل', classCol: 'الحصص',
+    next: (d: string) => `الجاية: ${d}`, last: (d: string) => `آخر حصة: ${d}`, none: 'لسه مفيش حصص',
+    label: { new: 'جداد الشهر ده', never: 'ما حجزوش خالص', paid: 'دفعوا', week: 'عندهم حصة الأسبوع ده', quiet: 'اختفوا', exam: 'عندهم امتحان الأسبوع ده' } as Record<Seg, string>,
+    hintOf: { new: 'سجّلوا آخر 30 يوم', never: 'سجّلوا وما طلبوش ولا حصة', paid: 'دفعوا حصة واحدة على الأقل', week: 'حصة في الـ7 أيام الجاية', quiet: 'خدوا حصص، ومفيش حصة آخر 30 يوم ولا حاجة محجوزة', exam: 'امتحان في الـ7 أيام الجاية' } as Record<Seg, string>,
+  },
+}
 
 const sizeLabel = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`)
 
@@ -12,29 +30,64 @@ export default function Students() {
   const { data, nameOf } = useCrm()
   const [q, setQ] = useState('')
   const [openId, setOpenId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('open'))  // deep link from the Overview drill-down
+  const T = TT[lang === 'ar' ? 'ar' : 'en']
+  const [seg, setSeg] = useState<Seg | null>(null)
+  const [now] = useState(() => Date.now())
 
-  const students = useMemo(
-    () => data.profiles.filter((p) => p.role === 'student' && matches(q, p.full_name, p.email, p.phone, p.university, p.major, p.country)),
-    [data.profiles, q],
-  )
-  const tutorOf = (id: string) => data.assignments.find((a) => a.student_id === id)?.tutor_id ?? null
-  const open = data.profiles.find((p) => p.id === openId) ?? null
+  // Per student: classes (any status), paid ones, the next booked class and the last finished one.
+  const facts = useMemo(() => {
+    const m = new Map<string, { booked: number; paid: number; next: string | null; last: string | null; recent: boolean }>()
+    for (const x of data.sessions) {
+      if (x.is_test) continue
+      const a = m.get(x.student_id) ?? { booked: 0, paid: 0, next: null, last: null, recent: false }
+      const at = new Date(x.starts_at).getTime()
+      a.booked += 1
+      if (x.payment_state === 'paid') a.paid += 1
+      if (x.status === 'scheduled' && at >= now && (!a.next || at < new Date(a.next).getTime())) a.next = x.starts_at
+      if (x.status === 'completed' && at <= now) { if (!a.last || at > new Date(a.last).getTime()) a.last = x.starts_at; if (at >= now - 30 * DAY) a.recent = true }
+      m.set(x.student_id, a)
+    }
+    return m
+  }, [data.sessions, now])
   const [todayIso] = useState(() => new Date().toISOString().slice(0, 10))
   const [soonIso] = useState(() => new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10))
   const hasExamSoon = (id: string) => data.exams.some((ex) => ex.student_id === id && ex.exam_date >= todayIso && ex.exam_date <= soonIso)
+  const inSeg = (p: Profile, k: Seg) => {
+    const f = facts.get(p.id)
+    if (k === 'new') return new Date(p.created_at).getTime() >= now - 30 * DAY
+    if (k === 'never') return !f
+    if (k === 'paid') return (f?.paid ?? 0) > 0
+    if (k === 'week') return Boolean(f?.next && new Date(f.next).getTime() <= now + 7 * DAY)
+    if (k === 'quiet') return Boolean(f?.last && !f.recent && !f.next)
+    return hasExamSoon(p.id)
+  }
+  const all = data.profiles.filter((p) => p.role === 'student')
+  const segCount = (k: Seg) => all.filter((p) => inSeg(p, k)).length
+  const students = all.filter((p) => matches(q, p.full_name, p.email, p.phone, p.university, p.major, p.country) && (!seg || inSeg(p, seg)))
+  const tutorOf = (id: string) => data.assignments.find((a) => a.student_id === id)?.tutor_id ?? null
+  const open = data.profiles.find((p) => p.id === openId) ?? null
   const paidCountOf = (id: string) => data.sessions.filter((x) => x.student_id === id && !x.is_test && x.payment_state === 'paid').length
   const tierLabel = (paid: number) => (paid >= 3 ? s.tierLoyal : paid >= 1 ? s.tierActive : s.tierNew)
 
   return (
     <>
       <PageHeader title={s.students} subtitle={`${students.length} ${s.rows}`} />
-      <div className="toolbar"><SearchBox value={q} onChange={setQ} /></div>
+      <div className="kpis">
+        <Kpi label={s.students} value={all.length} onClick={() => setSeg(null)} active={seg === null} />
+        {SEGS.map((k) => <Kpi key={k} label={T.label[k]} value={segCount(k)} hint={T.hintOf[k]} onClick={() => setSeg((x) => (x === k ? null : k))} active={seg === k} />)}
+      </div>
+      <p className="ax-clickhint muted">{T.hint}</p>
+      <div className="toolbar">
+        <SearchBox value={q} onChange={setQ} />
+        {seg && <span className="st-seg">{T.showing}: <b>{T.label[seg]}</b> <span dir="ltr">({students.length})</span>
+          <button type="button" className="icon" onClick={() => setSeg(null)} aria-label={T.showAll} title={T.showAll}><X size={14} /></button></span>}
+      </div>
 
       <div className="table-wrap">
         {students.length === 0 ? <Empty>{s.nothing}</Empty> : (
           <table className="tbl">
             <thead>
-              <tr><th>{s.name}</th><th className="hide-sm">{s.university}</th><th className="hide-md">{s.country}</th><th>{s.tutor}</th><th className="hide-md">{s.subjects}</th><th className="hide-md">{s.files}</th><th className="hide-sm">{s.joined}</th></tr>
+              <tr><th>{s.name}</th><th className="hide-sm">{s.university}</th><th className="hide-md">{s.country}</th><th>{s.tutor}</th><th className="hide-md">{s.subjects}</th><th className="hide-md">{s.files}</th><th className="hide-sm">{T.classCol}</th><th className="hide-sm">{s.joined}</th></tr>
             </thead>
             <tbody>
               {students.map((p) => {
@@ -63,6 +116,9 @@ export default function Students() {
                     <td><bdi>{tutor ? nameOf(tutor) : <span className="muted">{s.noTutor}</span>}</bdi></td>
                     <td className="hide-md num">{data.subjects.filter((x) => x.student_id === p.id).length}</td>
                     <td className="hide-md num">{data.files.filter((x) => x.student_id === p.id).length}</td>
+                    <td className="hide-sm">{(() => { const f = facts.get(p.id); return f
+                      ? <span className="st-cls"><b dir="ltr">{f.booked}</b><small className="muted">{f.next ? T.next(fmtDate(f.next)) : f.last ? T.last(fmtDate(f.last)) : ''}</small></span>
+                      : <span className="muted">{T.none}</span> })()}</td>
                     <td className="hide-sm muted">{fmtDate(p.created_at)}</td>
                   </tr>
                 )

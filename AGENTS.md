@@ -1,5 +1,5 @@
 # AGENTS.md — Axiom Academy platform
-_Last updated: 2026-12-23 (Team page numbers + per-tutor counts open the classes/students behind them; Feedback numbers open the students behind them; Overview numbers open the people behind them + contact-to-payment funnel; Tutor ranking in the Feedback tab; Class + tutor feedback survey: login-free /rate link, admin Feedback tab; Capstone Lab: public page, home section with workshop photo, student tab, admin tab, notifications; Zoom capacity: one class per licence, steering, clash alerts, licence advice; Dashboard motion layer + admin system pulse; Old failing tests fixed; Every session scenario closed; Admin alert email when WhatsApp refuses; Urgent booking auto-offer; Unpaid group seat auto-release; WhatsApp template fallback for payment messages; Same tutor again; In-class and recording lab checks; Silent tutor → automatic re-offer; Use a cancelled-class credit; Busy-tutor + daylight-saving lab checks; Burst load: faster new-request alerts; Drive quota alert; Stopped-template alerts + fallback; Receipt amount check; Class star ratings; Account deletion with booked classes; Duplicate-request merge + urgent bookings; Stalled-time and admin-approval reminders; Duplicate receipt rejection; WhatsApp delivery fallback by email/push; Zoom-failure retries; auto re-offer of expired tutor offers; tutor no-show auto-cancel; automatic substitute tutors + tutor courses; ops backups/alerts)_
+_Last updated: 2026-12-23 (Students page numbers filter the table; Team page numbers + per-tutor counts open the classes/students behind them; Feedback numbers open the students behind them; Overview numbers open the people behind them + contact-to-payment funnel; Tutor ranking in the Feedback tab; Class + tutor feedback survey: login-free /rate link, admin Feedback tab; Capstone Lab: public page, home section with workshop photo, student tab, admin tab, notifications; Zoom capacity: one class per licence, steering, clash alerts, licence advice; Dashboard motion layer + admin system pulse; Old failing tests fixed; Every session scenario closed; Admin alert email when WhatsApp refuses; Urgent booking auto-offer; Unpaid group seat auto-release; WhatsApp template fallback for payment messages; Same tutor again; In-class and recording lab checks; Silent tutor → automatic re-offer; Use a cancelled-class credit; Busy-tutor + daylight-saving lab checks; Burst load: faster new-request alerts; Drive quota alert; Stopped-template alerts + fallback; Receipt amount check; Class star ratings; Account deletion with booked classes; Duplicate-request merge + urgent bookings; Stalled-time and admin-approval reminders; Duplicate receipt rejection; WhatsApp delivery fallback by email/push; Zoom-failure retries; auto re-offer of expired tutor offers; tutor no-show auto-cancel; automatic substitute tutors + tutor courses; ops backups/alerts)_
 
 Single source of truth for this repo. Keep it updated in the same commit as any change, and bump the date.
 
@@ -67,6 +67,15 @@ Reminder "change time" button (2026-12-21): the student's press now also message
   The sidebar badge counts attention items that are not yet handled. Team shows tutor stars, falling back to class stars.
 - **Privacy:** tutors never see any of this.
 - **Tests:** SQL `session_feedback`; the lab rating scenario was updated (70/70).
+
+**Students numbers (2026-12-23).** `admin/Students.tsx` has a row of numbers above the table. The table is already the list, so clicking a number filters it to those students, and it combines with search. Clicking the number again, or "Students", shows everyone; a chip by the search box shows the filter in use. Test classes are left out.
+- **New this month:** signed up in the last 30 days.
+- **Never booked:** no class in any status.
+- **Paid:** at least one class with `payment_state='paid'`.
+- **Class this week:** a scheduled class in the next 7 days.
+- **Gone quiet:** had a finished class, but none in the last 30 days and none booked.
+- **Exam this week:** an exam in the next 7 days.
+- **New column "Classes":** the number of classes, plus the next booked class, or the last finished one when nothing is booked.
 
 **Team drill-down (2026-12-23).** `admin/Team.tsx` now has a row of numbers above the members list. Test classes are left out of all of them.
 - **The numbers:** tutors; classes held in the last 30 days; upcoming classes; students taught in the last 30 days; late or missed in the last 30 days; classes waiting for a tutor.
