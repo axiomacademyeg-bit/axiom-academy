@@ -3,7 +3,7 @@ import { ArrowRight, Check, Clock, Eye, EyeOff, Minus, Video, X } from 'lucide-r
 import { Link, navigate } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
 import { supabase } from '../../lib/supabase'
-import { DAY, useCrm, useS } from './data'
+import { DAY, useCrm, useJourney, useS, type Journey } from './data'
 import { Avatar, Empty, Kpi, PageHeader, Panel } from './ui'
 import type { Lead, Profile, Session } from '../../lib/database.types'
 import { useTick } from '../motion'
@@ -180,14 +180,11 @@ const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).pad
 const range = (key: string) => { const [y, mo] = key.split('-').map(Number); return [new Date(y, mo - 1, 1).getTime(), new Date(y, mo, 1).getTime()] as const }
 const pct = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : null)
 /** Same person across a lead and a student account: the last 10 digits of the phone, or the email. */
-const phoneKey = (p?: string | null) => { const d = (p ?? '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-10) : '' }
-const mailKey = (e?: string | null) => (e ?? '').trim().toLowerCase()
 type PaidRow = { id: string; student_id: string; amount: number; currency: string; at: string; session_id: string | null }
 type DrillKind = 'contacts' | 'signups' | 'requests' | 'paid' | 'held'
 type Drill = { kind: DrillKind; source?: string; step?: 'signed' | 'booked' | 'paid' } | null
 
 type Stats = { contactsL: Lead[]; signupsL: Profile[]; reqsL: Session[]; heldL: Session[]; paidL: PaidRow[] }
-type Journey = { studentOf: (l: Lead) => Profile | null; leadOf: (p: Profile) => Lead | null; booked: (id?: string | null) => boolean; paid: (id?: string | null) => boolean }
 
 /** Steps a person has reached: signed up → requested a class → paid. */
 function Steps({ signed, booked, paid, t }: { signed: boolean; booked: boolean; paid: boolean; t: typeof T.en }) {
@@ -325,24 +322,7 @@ export default function Overview() {
   const { cur, prev } = m
 
   // Who became what: a lead is matched to the student account with the same phone or email.
-  const journey = useMemo(() => {
-    const students = data.profiles.filter((p) => p.role === 'student')
-    const byPhone = new Map<string, Profile>(), byMail = new Map<string, Profile>()
-    for (const p of students) { const k = phoneKey(p.phone); if (k && !byPhone.has(k)) byPhone.set(k, p); const e = mailKey(p.email); if (e && !byMail.has(e)) byMail.set(e, p) }
-    const leadPhone = new Map<string, Lead>(), leadMail = new Map<string, Lead>()
-    for (const l of [...data.leads].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
-      const k = phoneKey(l.phone); if (k && !leadPhone.has(k)) leadPhone.set(k, l)
-      const e = mailKey(l.email); if (e && !leadMail.has(e)) leadMail.set(e, l)
-    }
-    const booked = new Set(data.sessions.filter((x) => !x.is_test).map((x) => x.student_id))
-    const paid = new Set<string>([...data.payments.filter((p) => p.status === 'paid').map((p) => p.student_id), ...data.sessions.filter((x) => !x.is_test && x.payment_state === 'paid').map((x) => x.student_id)])
-    return {
-      studentOf: (l: Lead) => byPhone.get(phoneKey(l.phone)) ?? byMail.get(mailKey(l.email)) ?? null,
-      leadOf: (p: Profile) => leadPhone.get(phoneKey(p.phone)) ?? leadMail.get(mailKey(p.email)) ?? null,
-      booked: (id?: string | null) => Boolean(id && booked.has(id)),
-      paid: (id?: string | null) => Boolean(id && paid.has(id)),
-    }
-  }, [data])
+  const journey = useJourney()
   const funnel = useMemo(() => {
     const signed = cur.contactsL.filter((l) => journey.studentOf(l))
     const booked = signed.filter((l) => journey.booked(journey.studentOf(l)?.id))

@@ -119,3 +119,30 @@ export const fold = (v: string | null | undefined) => (v ?? '').toLocaleLowerCas
 export const matches = (q: string, ...fields: (string | null | undefined)[]) => !q || fields.some((f) => fold(f).includes(fold(q)))
 export const DAY = 864e5
 export const toLocalInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+
+// Lead ↔ student: no DB link exists, so the same person is matched by the last 10 phone digits or the email.
+export const phoneKey = (p?: string | null) => { const d = (p ?? '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-10) : '' }
+export const mailKey = (e?: string | null) => (e ?? '').trim().toLowerCase()
+export type Journey = { studentOf: (l: Lead) => Profile | null; leadOf: (p: Profile) => Lead | null; booked: (id?: string | null) => boolean; paid: (id?: string | null) => boolean }
+/** Where each lead got to: signed up (a matching student), booked a real class, paid. Used by Overview and Leads. */
+export function useJourney(): Journey {
+  const { data } = useCrm()
+  return useMemo(() => {
+    const students = data.profiles.filter((p) => p.role === 'student')
+    const byPhone = new Map<string, Profile>(), byMail = new Map<string, Profile>()
+    for (const p of students) { const k = phoneKey(p.phone); if (k && !byPhone.has(k)) byPhone.set(k, p); const e = mailKey(p.email); if (e && !byMail.has(e)) byMail.set(e, p) }
+    const leadPhone = new Map<string, Lead>(), leadMail = new Map<string, Lead>()
+    for (const l of [...data.leads].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+      const k = phoneKey(l.phone); if (k && !leadPhone.has(k)) leadPhone.set(k, l)
+      const e = mailKey(l.email); if (e && !leadMail.has(e)) leadMail.set(e, l)
+    }
+    const booked = new Set(data.sessions.filter((x) => !x.is_test).map((x) => x.student_id))
+    const paid = new Set<string>([...data.payments.filter((p) => p.status === 'paid').map((p) => p.student_id), ...data.sessions.filter((x) => !x.is_test && x.payment_state === 'paid').map((x) => x.student_id)])
+    return {
+      studentOf: (l: Lead) => byPhone.get(phoneKey(l.phone)) ?? byMail.get(mailKey(l.email)) ?? null,
+      leadOf: (p: Profile) => leadPhone.get(phoneKey(p.phone)) ?? leadMail.get(mailKey(p.email)) ?? null,
+      booked: (id?: string | null) => Boolean(id && booked.has(id)),
+      paid: (id?: string | null) => Boolean(id && paid.has(id)),
+    }
+  }, [data.profiles, data.leads, data.sessions, data.payments])
+}

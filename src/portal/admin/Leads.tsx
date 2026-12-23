@@ -1,15 +1,49 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { Columns3, Mail, MessageCircle, Phone, Plus, Rows3 } from 'lucide-react'
+import { Columns3, Mail, MessageCircle, Phone, Plus, Rows3, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { navigate } from '../../lib/router'
 import type { Lead, LeadStatus } from '../../lib/database.types'
-import { DAY, matches, toLocalInput, useCrm, useS } from './data'
-import { Avatar, Chips, Drawer, Empty, Field, PageHeader, Pill, SearchBox } from './ui'
+import { DAY, matches, toLocalInput, useCrm, useJourney, useS } from './data'
+import { Avatar, Chips, Drawer, Empty, Field, Kpi, PageHeader, Pill, SearchBox } from './ui'
 
 const STATUSES: LeadStatus[] = ['new', 'contacted', 'trial', 'paid', 'lost']
+// Numbers on top filter the table / board to the leads behind them (click again for everyone). "Signed up / booked /
+// paid" match the lead to a student by phone or email (useJourney), the same as the Overview funnel.
+const SEGS = ['new30', 'untouched', 'due', 'notSigned', 'signed', 'booked', 'paid'] as const
+type Seg = (typeof SEGS)[number]
+const TT = {
+  en: {
+    all: 'All leads', hint: 'Click any number to show only those leads', showing: 'Showing', showAll: 'Show all', journey: 'Journey',
+    step: { signed: 'Signed up', booked: 'Requested a class', paid: 'Paid' }, openStudent: 'Open the student',
+    label: { new30: 'New this month', untouched: 'Not contacted yet', due: 'Follow-up due', notSigned: 'Not signed up', signed: 'Signed up', booked: 'Requested a class', paid: 'Paid' } as Record<Seg, string>,
+    hintOf: { new30: 'came in the last 30 days', untouched: 'status still New', due: 'follow-up time has come', notSigned: 'over 2 days, no account, not lost', signed: 'has a student account', booked: 'asked for a class', paid: 'paid at least once' } as Record<Seg, string>,
+  },
+  ar: {
+    all: 'كل الليدز', hint: 'دوس على أي رقم يعرضلك الليدز دول بس', showing: 'معروض', showAll: 'اعرض الكل', journey: 'وصل لفين',
+    step: { signed: 'سجّل', booked: 'طلب حصة', paid: 'دفع' }, openStudent: 'افتح الطالب',
+    label: { new30: 'جداد الشهر ده', untouched: 'محدش كلمهم لسه', due: 'جه ميعاد متابعتهم', notSigned: 'ما سجّلوش', signed: 'سجّلوا', booked: 'طلبوا حصة', paid: 'دفعوا' } as Record<Seg, string>,
+    hintOf: { new30: 'جم آخر 30 يوم', untouched: 'لسه حالتهم جديد', due: 'ميعاد المتابعة جه أو عدّى', notSigned: 'عدّى يومين، مفيش حساب، ومش خسرانين', signed: 'عندهم حساب طالب', booked: 'طلبوا حصة', paid: 'دفعوا مرة على الأقل' } as Record<Seg, string>,
+  },
+}
 
 export default function Leads() {
-  const { s, status, fmtDate } = useS()
+  const { s, status, fmtDate, lang } = useS()
   const { data, nameOf } = useCrm()
+  const journey = useJourney()
+  const T = TT[lang === 'ar' ? 'ar' : 'en']
+  const [seg, setSeg] = useState<Seg | null>(null)
+  const [now] = useState(() => Date.now())
+  const dueLeads = useMemo(() => new Set(data.followUps.filter((f) => f.lead_id && !f.done && new Date(f.due_at).getTime() <= now).map((f) => f.lead_id as string)), [data.followUps, now])
+  const inSeg = (l: Lead, k: Seg) => {
+    const st = journey.studentOf(l)
+    if (k === 'new30') return new Date(l.created_at).getTime() >= now - 30 * DAY
+    if (k === 'untouched') return l.status === 'new'
+    if (k === 'due') return dueLeads.has(l.id)
+    if (k === 'notSigned') return !st && l.status !== 'lost' && new Date(l.created_at).getTime() < now - 2 * DAY
+    if (k === 'signed') return Boolean(st)
+    if (k === 'booked') return journey.booked(st?.id)
+    return journey.paid(st?.id)
+  }
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<LeadStatus | 'all'>(() => {
     const p = new URLSearchParams(window.location.search).get('status')
@@ -19,8 +53,8 @@ export default function Leads() {
   const [openId, setOpenId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('open'))  // deep link from the Overview drill-down
   const [creating, setCreating] = useState(false)
 
-  const searched = useMemo(() => data.leads.filter((l) => matches(q, l.name, l.phone, l.email, l.subject, l.country, l.source)), [data.leads, q])
-  const counts = useMemo(() => Object.fromEntries(STATUSES.map((st) => [st, searched.filter((l) => l.status === st).length])), [searched])
+  const searched = data.leads.filter((l) => matches(q, l.name, l.phone, l.email, l.subject, l.country, l.source) && (!seg || inSeg(l, seg)))
+  const counts = Object.fromEntries(STATUSES.map((st) => [st, searched.filter((l) => l.status === st).length]))
   const rows = filter === 'all' ? searched : searched.filter((l) => l.status === filter)
   const open = data.leads.find((l) => l.id === openId) ?? null
 
@@ -32,8 +66,17 @@ export default function Leads() {
         actions={<button className="btn primary" onClick={() => setCreating(true)}><Plus size={16} /> {s.newLead}</button>}
       />
 
+      <div className="kpis">
+        <Kpi label={T.all} value={data.leads.length} onClick={() => setSeg(null)} active={seg === null} />
+        {SEGS.map((k) => { const n = data.leads.filter((l) => inSeg(l, k)).length; return (
+          <Kpi key={k} label={T.label[k]} value={<span className={(k === 'due' || k === 'untouched') && n ? 'red' : ''}>{n}</span>} hint={T.hintOf[k]} onClick={() => setSeg((x) => (x === k ? null : k))} active={seg === k} />) })}
+      </div>
+      <p className="ax-clickhint muted">{T.hint}</p>
+
       <div className="toolbar">
         <SearchBox value={q} onChange={setQ} />
+        {seg && <span className="st-seg">{T.showing}: <b>{T.label[seg]}</b> <span dir="ltr">({searched.length})</span>
+          <button type="button" className="icon" onClick={() => setSeg(null)} aria-label={T.showAll} title={T.showAll}><X size={14} /></button></span>}
         {view === 'table' && <Chips value={filter} options={STATUSES} counts={counts} label={status} onChange={setFilter} />}
         <div className="seg" role="group">
           <button className={view === 'table' ? 'on' : ''} onClick={() => setView('table')} aria-pressed={view === 'table'}><Rows3 size={15} /> {s.table}</button>
@@ -46,7 +89,7 @@ export default function Leads() {
           {rows.length === 0 ? <Empty>{s.nothing}</Empty> : (
             <table className="tbl">
               <thead>
-                <tr><th>{s.name}</th><th>{s.subject}</th><th className="hide-md">{s.country}</th><th className="hide-md">{s.source}</th><th>{s.status}</th><th className="hide-md">{s.assigned}</th><th className="hide-sm">{s.created}</th></tr>
+                <tr><th>{s.name}</th><th>{s.subject}</th><th className="hide-md">{s.country}</th><th className="hide-md">{s.source}</th><th>{s.status}</th><th className="hide-sm">{T.journey}</th><th className="hide-md">{s.assigned}</th><th className="hide-sm">{s.created}</th></tr>
               </thead>
               <tbody>
                 {rows.map((l) => (
@@ -56,6 +99,12 @@ export default function Leads() {
                     <td className="hide-md">{l.country ?? '—'}</td>
                     <td className="hide-md"><span className="tag">{l.source}</span></td>
                     <td><Pill value={l.status} /></td>
+                    <td className="hide-sm">{(() => { const st = journey.studentOf(l); const b = journey.booked(st?.id), pd = journey.paid(st?.id); return (
+                      <span className="ax-steps">
+                        {st ? <button type="button" className="ax-step on" title={T.openStudent} onClick={(e) => { e.stopPropagation(); navigate(`/admin/students?open=${st.id}`) }}>{T.step.signed}</button> : <span className="ax-step">{T.step.signed}</span>}
+                        <span className={`ax-step ${b ? 'on' : ''}`}>{T.step.booked}</span>
+                        <span className={`ax-step ${pd ? 'on' : ''}`}>{T.step.paid}</span>
+                      </span>) })()}</td>
                     <td className="hide-md"><bdi>{l.assigned_to ? nameOf(l.assigned_to) : <span className="muted">{s.unassigned}</span>}</bdi></td>
                     <td className="hide-sm muted">{fmtDate(l.created_at)}</td>
                   </tr>
