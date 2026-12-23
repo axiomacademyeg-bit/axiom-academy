@@ -1,10 +1,20 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Bot, LoaderCircle, Mic, Sparkles, Square, Trash2, UserRound, Wrench } from 'lucide-react'
 import { useVoiceNote } from './useVoiceNote'
 import { supabase } from '../../lib/supabase'
 import type { AssistantRule } from '../../lib/database.types'
-import { useS } from './data'
-import { Empty, PageHeader, Pill } from './ui'
+import { navigate } from '../../lib/router'
+import { phoneKey, useCrm, useS } from './data'
+import { Empty, Kpi, PageHeader, Pill } from './ui'
+
+// Numbers on top open the view behind them (chat modes filtered, or the learned rules); a chat whose number belongs to
+// a student, tutor or lead opens that record from its name.
+const MODE_SEGS = ['all', 'bot', 'human', 'waiting'] as const
+type ModeSeg = (typeof MODE_SEGS)[number]
+const CT = {
+  en: { hint: 'Click any number to see what is behind it', label: { all: 'Chats', bot: 'AI answering', human: 'A person answering', waiting: 'Waiting for a reply' } as Record<ModeSeg, string>, rules: 'Learned rules', rulesHint: 'active, the AI follows them', kind: { student: 'Student', tutor: 'Tutor', lead: 'Lead' } },
+  ar: { hint: 'دوس على أي رقم تشوف اللي وراه', label: { all: 'المحادثات', bot: 'الـ AI بيرد', human: 'حد مننا بيرد', waiting: 'مستنيين رد' } as Record<ModeSeg, string>, rules: 'القواعد اللي اتعلّمها', rulesHint: 'شغّالة، والـ AI ماشي عليها', kind: { student: 'طالب', tutor: 'مدرّس', lead: 'ليد' } },
+}
 
 type Line = 'academy' | 'tutoring'
 type Row = { line: Line; number: string; name: string | null; human_until: string | null; waiting_since: string | null; last: string | null }
@@ -352,6 +362,20 @@ export default function Chats() {
   const [pauseMin, setPauseMin] = useState(120)
   const [view, setView] = useState<'brain' | 'rules' | 'modes'>('brain')
   const [ruleRefresh, setRuleRefresh] = useState(0)
+  const { lang } = useS()
+  const ct = CT[lang === 'ar' ? 'ar' : 'en']
+  const { data } = useCrm()
+  const [modeSeg, setModeSeg] = useState<ModeSeg>('all')
+  const [activeRules, setActiveRules] = useState<number | null>(null)
+  useEffect(() => { void supabase.from('assistant_rules').select('id', { count: 'exact', head: true }).eq('active', true).then(({ count }) => setActiveRules(count ?? 0)) }, [ruleRefresh])
+  const people = useMemo(() => {
+    const m = new Map<string, { kind: 'student' | 'tutor' | 'lead'; href: string }>()
+    for (const l of data.leads) { const k = phoneKey(l.phone); if (k && !m.has(k)) m.set(k, { kind: 'lead', href: `/admin/leads?open=${l.id}` }) }
+    for (const p of data.profiles) { const k = phoneKey(p.phone); if (k && (p.role === 'student' || p.role === 'tutor')) m.set(k, { kind: p.role, href: p.role === 'student' ? `/admin/students?open=${p.id}` : '/admin/team' }) }
+    return m
+  }, [data.leads, data.profiles])
+  const isHuman = (r: Row) => Boolean(r.human_until && Date.parse(r.human_until) > now)
+  const modeOf = (r: Row, k: ModeSeg) => k === 'all' || (k === 'bot' ? !isHuman(r) : k === 'human' ? isHuman(r) : isHuman(r) && Boolean(r.waiting_since))
 
   const load = useCallback(async () => {
     const [{ data: threads }, { data: modes }, { data: cfg }] = await Promise.all([
@@ -386,25 +410,33 @@ export default function Chats() {
   return (
     <>
       <PageHeader title={s.chats} subtitle={s.chatsHint} />
+      <div className="kpis">
+        {MODE_SEGS.map((k) => { const n = (rows ?? []).filter((r) => modeOf(r, k)).length; return (
+          <Kpi key={k} label={ct.label[k]} value={<span className={k === 'waiting' && n ? 'red' : ''}>{n}</span>}
+            onClick={() => { setView('modes'); setModeSeg(k) }} active={view === 'modes' && modeSeg === k} />) })}
+        <Kpi label={ct.rules} value={activeRules ?? '—'} hint={ct.rulesHint} onClick={() => setView('rules')} active={view === 'rules'} />
+      </div>
+      <p className="ax-clickhint muted">{ct.hint}</p>
       <div className="seg" style={{ marginBottom: 14 }}>
         <button type="button" className={view === 'brain' ? 'on' : ''} onClick={() => setView('brain')}>{s.tabBrain}</button>
         <button type="button" className={view === 'rules' ? 'on' : ''} onClick={() => setView('rules')}>{s.tabRules}</button>
-        <button type="button" className={view === 'modes' ? 'on' : ''} onClick={() => setView('modes')}>{s.chatsModes}</button>
+        <button type="button" className={view === 'modes' ? 'on' : ''} onClick={() => { setView('modes'); setModeSeg('all') }}>{s.chatsModes}</button>
       </div>
       {view === 'brain' && <BrainTrainer onRuleSaved={() => { setRuleRefresh((k) => k + 1); setView('rules') }} />}
       {view === 'rules' && <LearnedRulesList refreshKey={ruleRefresh} />}
-      {view === 'modes' && rows && rows.length === 0 && <Empty>—</Empty>}
-      {view === 'modes' && rows && rows.length > 0 && (
+      {view === 'modes' && rows && !rows.some((r) => modeOf(r, modeSeg)) && <Empty>—</Empty>}
+      {view === 'modes' && rows && rows.some((r) => modeOf(r, modeSeg)) && (
         <div className="table-wrap">
           <table className="tbl">
             <thead><tr><th>{s.name}</th><th className="hide-sm">WhatsApp</th><th>{s.status}</th><th /></tr></thead>
             <tbody>
-              {rows.map((r) => {
+              {rows.filter((r) => modeOf(r, modeSeg)).map((r) => {
+                const who = people.get(phoneKey(r.number))
                 const left = r.human_until ? Math.round((Date.parse(r.human_until) - now) / 60000) : 0
                 const human = left > 0
                 return (
                   <tr key={`${r.line}|${r.number}`} style={{ cursor: 'default' }}>
-                    <td><div className="cell-person"><div><b dir="auto">{r.name ?? `+${r.number}`}</b><small>{r.line === 'academy' ? s.academyLine : s.tutoringLine}{r.last ? ` · ${fmtDate(r.last)}` : ''}</small></div></div></td>
+                    <td><div className="cell-person"><div><b dir="auto">{who ? <button type="button" className="ax-lnk" onClick={() => navigate(who.href)}>{r.name ?? `+${r.number}`}</button> : r.name ?? `+${r.number}`}{who && <span className={`ib-who ib-who-${who.kind}`}>{ct.kind[who.kind]}</span>}</b><small>{r.line === 'academy' ? s.academyLine : s.tutoringLine}{r.last ? ` · ${fmtDate(r.last)}` : ''}</small></div></div></td>
                     <td className="hide-sm" dir="ltr">+{r.number}</td>
                     <td>
                       <Pill value={human ? 'pending' : 'completed'} label={human ? `${s.humanMode} · ${left} ${s.minLeft}` : s.botMode} />

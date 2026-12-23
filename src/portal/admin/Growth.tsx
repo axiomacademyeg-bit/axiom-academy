@@ -1,8 +1,17 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle, BarChart3, Download, Flame, MessageCircle, Sparkles, Users } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { navigate } from '../../lib/router'
 import { useS } from './data'
-import { Empty, PageHeader, Panel, Pill } from './ui'
+import { Empty, Kpi, PageHeader, Panel, Pill } from './ui'
+
+// Numbers on top open the tab and filter behind them; a student row opens that student.
+const GT = {
+  en: { hint: 'Click any number to see what is behind it', students: 'Students', loyal: 'Loyal', active: 'Active', fresh: 'New', churn: 'At risk', exams: 'Exams in 2 weeks', courses: 'Courses in demand', topics: 'Topics asked for',
+    hintStudents: 'all tracked students', hintChurn: 'paid before, quiet now', hintExams: 'students to reach now', hintCourses: 'with students or classes', hintTopics: 'requests by topic' },
+  ar: { hint: 'دوس على أي رقم تشوف اللي وراه', students: 'الطلبة', loyal: 'دايمين', active: 'نشطين', fresh: 'جداد', churn: 'ممكن نخسرهم', exams: 'امتحانات خلال أسبوعين', courses: 'مواد عليها طلب', topics: 'مواضيع اتطلبت',
+    hintStudents: 'كل الطلبة', hintChurn: 'دفعوا قبل كده وساكتين دلوقتي', hintExams: 'طلبة لازم نوصلهم دلوقتي', hintCourses: 'فيها طلبة أو حصص', hintTopics: 'طلبات حسب الموضوع' },
+}
 
 type CourseRow = {
   course_code: string
@@ -83,6 +92,7 @@ export default function Growth() {
   const [tierFilter, setTierFilter] = useState<'all' | 'loyal' | 'active' | 'new' | 'churn'>('all')
   const [data, setData] = useState<GrowthData | null>(null)
   const [loading, setLoading] = useState(true)
+  const [now] = useState(() => Date.now())
 
   useEffect(() => {
     let live = true
@@ -118,6 +128,29 @@ export default function Growth() {
   return (
     <>
       <PageHeader title={s.growthNav} subtitle={s.growthSub} />
+
+      {data && (() => {
+        const g = GT[lang === 'ar' ? 'ar' : 'en']
+        const soon = now + 14 * 864e5
+        const exams = data.exam_weeks.filter((w) => new Date(w.week_start).getTime() <= soon && new Date(w.week_start).getTime() + 7 * 864e5 >= now - 864e5).reduce((n, w) => n + w.total_exams, 0)
+        const go = (to: typeof tab, tier?: typeof tierFilter) => { setTab(to); if (tier) setTierFilter(tier) }
+        const on = (to: typeof tab, tier?: typeof tierFilter) => tab === to && (!tier || tierFilter === tier)
+        return (
+          <>
+            <div className="kpis">
+              <Kpi label={g.students} value={students.length} hint={g.hintStudents} onClick={() => go('tiers', 'all')} active={on('tiers', 'all')} />
+              <Kpi label={g.loyal} value={loyalCount} onClick={() => go('tiers', 'loyal')} active={on('tiers', 'loyal')} />
+              <Kpi label={g.active} value={activeCount} onClick={() => go('tiers', 'active')} active={on('tiers', 'active')} />
+              <Kpi label={g.fresh} value={newCount} onClick={() => go('tiers', 'new')} active={on('tiers', 'new')} />
+              <Kpi label={g.churn} value={<span className={churnCount ? 'red' : ''}>{churnCount}</span>} hint={g.hintChurn} onClick={() => go('tiers', 'churn')} active={on('tiers', 'churn')} />
+              <Kpi label={g.exams} value={exams} hint={g.hintExams} onClick={() => go('demand')} active={on('demand')} />
+              <Kpi label={g.courses} value={data.courses.length} hint={g.hintCourses} onClick={() => go('demand')} active={false} />
+              <Kpi label={g.topics} value={data.content_insights.reduce((n, x) => n + x.request_count, 0)} hint={g.hintTopics} onClick={() => go('insights')} active={on('insights')} />
+            </div>
+            <p className="ax-clickhint muted">{g.hint}</p>
+          </>
+        )
+      })()}
 
       <div className="seg" style={{ marginInlineStart: 0, width: 'fit-content', marginBottom: 16 }}>
         <button type="button" className={tab === 'demand' ? 'on' : ''} onClick={() => setTab('demand')}>
@@ -330,7 +363,7 @@ export default function Growth() {
                     const wa = st.phone?.replace(/\D/g, '').replace(/^00/, '')
                     const tierText = st.value_tier === 'loyal' ? s.tierLoyal : st.value_tier === 'active' ? s.tierActive : s.tierNew
                     return (
-                      <tr key={st.id}>
+                      <tr key={st.id} onClick={() => navigate(`/admin/students?open=${st.id}`)} style={{ cursor: 'pointer' }}>
                         <td>
                           <b dir="auto">{st.full_name || '—'}</b>
                           <div><small className="muted">{[st.university, st.country].filter(Boolean).join(' · ') || st.email}</small></div>
@@ -348,7 +381,7 @@ export default function Growth() {
                         <td className="num">{st.free_session_credits ?? 0}</td>
                         <td>
                           {wa ? (
-                            <a className="btn sm" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">
+                            <a className="btn sm" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
                               <MessageCircle size={14} /> WhatsApp
                             </a>
                           ) : '—'}

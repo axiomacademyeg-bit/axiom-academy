@@ -15,14 +15,14 @@ const T = {
     ok: 'Connected', bad: 'Not updating', checking: 'Checking…', lastRead: 'Last successful read', never: 'never', noNumber: 'No reading yet', stale: 'Saved number, not current',
     days: 'Last 14 days', daysHint: 'Pick a day to see its posts', hours: 'By hour', list: 'Posts of the day', empty: 'No posts on this day', unknown: 'Posts cannot be read right now, so this day may be incomplete.',
     open: 'Open post', likes: 'Likes', comments: 'Comments', time: 'Time', failed: 'Could not load posting data. Try again.', avg: 'Daily average, last 7 full days', today: 'Today',
-    kinds: { reel: 'Reel', image: 'Image', album: 'Album', video: 'Video', post: 'Post' } as Record<string, string>,
+    openToday: "Show today's posts", kinds: { reel: 'Reel', image: 'Image', album: 'Album', video: 'Video', post: 'Post' } as Record<string, string>,
   },
   ar: {
     sub: 'اللي نزل فعلًا على إنستجرام وفيسبوك كل يوم (بتوقيت القاهرة)', refresh: 'تحديث', day: 'اليوم', posts: 'البوستات', last: 'آخر بوست', none: 'مفيش بوستات في آخر 30 يوم',
     ok: 'متصل', bad: 'مش بيتحدّث', checking: 'بنراجع…', lastRead: 'آخر قراءة ناجحة', never: 'مفيش', noNumber: 'لسه مفيش قراءة', stale: 'رقم محفوظ، مش محدّث',
     days: 'آخر 14 يوم', daysHint: 'اختار يوم تشوف بوستاته', hours: 'حسب الساعة', list: 'بوستات اليوم', empty: 'مفيش بوستات في اليوم ده', unknown: 'مش قادرين نقرا البوستات دلوقتي، فاليوم ده ممكن يكون ناقص.',
     open: 'افتح البوست', likes: 'لايكات', comments: 'كومنتات', time: 'الوقت', failed: 'البيانات ماتحمّلتش. جرّب تاني.', avg: 'المتوسط اليومي لآخر 7 أيام كاملة', today: 'النهارده',
-    kinds: { reel: 'ريل', image: 'صورة', album: 'ألبوم', video: 'فيديو', post: 'بوست' } as Record<string, string>,
+    openToday: 'اعرض بوستات النهارده', kinds: { reel: 'ريل', image: 'صورة', album: 'ألبوم', video: 'فيديو', post: 'بوست' } as Record<string, string>,
   },
 }
 const NAMES = { en: { instagram: 'Instagram', facebook: 'Facebook' }, ar: { instagram: 'إنستجرام', facebook: 'فيسبوك' } }
@@ -95,7 +95,8 @@ export default function Posting() {
               const last = posts.find((x) => x.platform === p)
               const avg = Array.from({ length: 7 }, (_, i) => count(p, shift(today, -1 - i))).reduce((a, b) => a + b, 0) / 7
               return (
-                <div key={p} className="kpi">
+                <button key={p} type="button" className={`kpi kpi-btn ${only === p && day === today ? 'on' : ''}`} aria-pressed={only === p && day === today} title={t.openToday}
+                  onClick={() => { const on = only === p && day === today; setOnly(on ? 'all' : p); setPicked(null); if (!on) setTimeout(() => document.getElementById('post-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30) }}>
                   <span className="post-top"><span className="kpi-label">{names[p]} · {t.today}</span>
                     <span className={`pill pill-${st?.error ? 'red' : 'green'}`}><i />{st?.error ? t.bad : t.ok}</span></span>
                   <span className="kpi-value">{st?.ok_at ? count(p, today) : '—'}</span>
@@ -108,7 +109,7 @@ export default function Posting() {
                   ) : <span className="kpi-hint">{t.noNumber}</span>}
                   <span className="kpi-hint">{t.lastRead}: {st?.ok_at ? at(st.ok_at) : t.never}</span>
                   {st?.error && <span className="post-error" dir="ltr">Meta: {st.error}</span>}
-                </div>
+                </button>
               )
             })}
           </div>
@@ -138,7 +139,7 @@ export default function Posting() {
             </Panel>
           </div>
 
-          <Panel title={`${t.list} · ${label(day)} · ${num(list.length)}`}>
+          <div id="post-list" className="tm-anchor"><Panel title={`${t.list} · ${label(day)} · ${num(list.length)}`}>
             {broken && <p className="post-alert">{t.unknown}</p>}
             {list.length === 0 ? (!broken && <Empty>{t.empty}</Empty>) : (
               <ul className="rows">
@@ -155,7 +156,7 @@ export default function Posting() {
                 ))}
               </ul>
             )}
-          </Panel>
+          </Panel></div>
         </>
       )}
     </>

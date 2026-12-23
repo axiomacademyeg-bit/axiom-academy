@@ -1,12 +1,12 @@
 // Meta Lead Ads (Instant Form) leads — Migration 75, filled by the meta-leads-webhook function.
 // The page lists them with a status dropdown and a WhatsApp button; FormLeadAlerts (mounted once in the
 // CRM layout) shows a toast with a sound on every new lead, on any admin page, through Supabase Realtime.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { MessageCircle, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
-import { Link } from '../../lib/router'
-import { matches, useS } from './data'
-import { Avatar, Chips, Empty, PageHeader, SearchBox } from './ui'
+import { Link, navigate } from '../../lib/router'
+import { DAY, matches, useJourney, useS } from './data'
+import { Avatar, Chips, Empty, Kpi, PageHeader, SearchBox } from './ui'
 
 type Status = 'new' | 'contacted' | 'booked' | 'paid' | 'junk'
 const STATUSES: Status[] = ['new', 'contacted', 'booked', 'paid', 'junk']
@@ -23,6 +23,25 @@ const table = () => (supabase as any).from('meta_leads')
 const T = {
   en: { title: 'Form leads', sub: 'Meta Instant Form', need: 'Need', subject: 'Subject', ad: 'Ad', status: 'Status', when: 'Received', wa: 'WhatsApp', welcomed: 'Welcome sent', fresh: 'New lead', open: 'Open', all: 'all', s: { new: 'New', contacted: 'Contacted', booked: 'Booked', paid: 'Paid', junk: 'Junk' } },
   ar: { title: 'عملاء الفورم', sub: 'فورم ميتا', need: 'المطلوب', subject: 'المادة', ad: 'الإعلان', status: 'الحالة', when: 'وصل', wa: 'واتساب', welcomed: 'اتبعت الترحيب', fresh: 'عميل جديد', open: 'افتح', all: 'الكل', s: { new: 'جديد', contacted: 'اتكلمنا معاه', booked: 'حجز', paid: 'دفع', junk: 'غير مهتم' } },
+}
+
+// Numbers on top filter the table (click again for everything); they combine with search and the status chips. "Signed
+// up / booked / paid" match the form lead to a student account by phone or email (useJourney), as on Leads.
+const SEGS = ['new30', 'untouched', 'noWelcome', 'signed', 'booked', 'paid', 'junk'] as const
+type Seg = (typeof SEGS)[number]
+const ST = {
+  en: {
+    hint: 'Click any number to show only those leads', showing: 'Showing', showAll: 'Show all', journey: 'Journey', openStudent: 'Open the student',
+    step: { signed: 'Signed up', booked: 'Requested a class', paid: 'Paid' },
+    label: { new30: 'New this month', untouched: 'Not contacted yet', noWelcome: 'Welcome not sent', signed: 'Signed up', booked: 'Requested a class', paid: 'Paid', junk: 'Junk' } as Record<Seg, string>,
+    hintOf: { new30: 'came in the last 30 days', untouched: 'status still New', noWelcome: 'WhatsApp welcome failed or not sent', signed: 'has a student account', booked: 'asked for a class', paid: 'paid at least once', junk: 'marked not interested' } as Record<Seg, string>,
+  },
+  ar: {
+    hint: 'دوس على أي رقم يعرضلك العملاء دول بس', showing: 'معروض', showAll: 'اعرض الكل', journey: 'وصل لفين', openStudent: 'افتح الطالب',
+    step: { signed: 'سجّل', booked: 'طلب حصة', paid: 'دفع' },
+    label: { new30: 'جداد الشهر ده', untouched: 'محدش كلمهم لسه', noWelcome: 'الترحيب ما اتبعتش', signed: 'سجّلوا', booked: 'طلبوا حصة', paid: 'دفعوا', junk: 'غير مهتمين' } as Record<Seg, string>,
+    hintOf: { new30: 'جم آخر 30 يوم', untouched: 'لسه حالتهم جديد', noWelcome: 'رسالة الواتساب فشلت أو ما اتبعتتش', signed: 'عندهم حساب طالب', booked: 'طلبوا حصة', paid: 'دفعوا مرة على الأقل', junk: 'متعلّم إنهم غير مهتمين' } as Record<Seg, string>,
+  },
 }
 
 const waLink = (phone: string | null) => { const d = (phone ?? '').replace(/\D/g, '').replace(/^00/, ''); return d.length >= 8 && !d.startsWith('0') ? `https://wa.me/${d}` : null }
@@ -47,6 +66,20 @@ export default function FormLeads() {
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<Status | 'all'>('all')
   const [focus] = useState(() => new URLSearchParams(window.location.search).get('id'))
+  const sx = ST[lang === 'ar' ? 'ar' : 'en']
+  const journey = useJourney()
+  const [seg, setSeg] = useState<Seg | null>(null)
+  const [now] = useState(() => Date.now())
+  const inSeg = (l: MetaLead, k: Seg) => {
+    const st = journey.studentFor(l.phone, l.email)
+    if (k === 'new30') return new Date(l.created_at).getTime() >= now - 30 * DAY
+    if (k === 'untouched') return l.status === 'new'
+    if (k === 'noWelcome') return !l.whatsapp_welcome_sent && l.status !== 'junk'
+    if (k === 'signed') return Boolean(st)
+    if (k === 'booked') return journey.booked(st?.id)
+    if (k === 'paid') return journey.paid(st?.id)
+    return l.status === 'junk'
+  }
 
   useEffect(() => {
     let live = true
@@ -63,8 +96,8 @@ export default function FormLeads() {
 
   useEffect(() => { if (focus) document.getElementById(`ml-${focus}`)?.scrollIntoView({ block: 'center' }) }, [focus, rows.length])
 
-  const searched = useMemo(() => rows.filter((l) => matches(q, l.full_name, l.phone, l.email, l.need, l.subject, l.campaign_name)), [rows, q])
-  const counts = useMemo(() => Object.fromEntries(STATUSES.map((st) => [st, searched.filter((l) => l.status === st).length])), [searched])
+  const searched = rows.filter((l) => matches(q, l.full_name, l.phone, l.email, l.need, l.subject, l.campaign_name) && (!seg || inSeg(l, seg)))
+  const counts = Object.fromEntries(STATUSES.map((st) => [st, searched.filter((l) => l.status === st).length]))
   const shown = filter === 'all' ? searched : searched.filter((l) => l.status === filter)
 
   async function setStatus(id: string, status: Status) {
@@ -76,14 +109,21 @@ export default function FormLeads() {
   return (
     <>
       <PageHeader title={t.title} subtitle={`${rows.length} · ${t.sub}`} />
+      <div className="kpis">
+        {SEGS.map((k) => { const n = rows.filter((l) => inSeg(l, k)).length; return (
+          <Kpi key={k} label={sx.label[k]} value={<span className={(k === 'untouched' || k === 'noWelcome') && n ? 'red' : ''}>{n}</span>} hint={sx.hintOf[k]} onClick={() => setSeg((x) => (x === k ? null : k))} active={seg === k} />) })}
+      </div>
+      <p className="ax-clickhint muted">{sx.hint}</p>
       <div className="toolbar">
         <SearchBox value={q} onChange={setQ} />
+        {seg && <span className="st-seg">{sx.showing}: <b>{sx.label[seg]}</b> <span dir="ltr">({shown.length})</span>
+          <button type="button" className="icon" onClick={() => setSeg(null)} aria-label={sx.showAll} title={sx.showAll}><X size={14} /></button></span>}
         <Chips value={filter} options={STATUSES} counts={counts} label={(v) => t.s[v]} onChange={setFilter} />
       </div>
       <div className="table-wrap">
         {shown.length === 0 ? <Empty>—</Empty> : (
           <table className="tbl">
-            <thead><tr><th>{t.title}</th><th>{t.need}</th><th>{t.subject}</th><th className="hide-md">{t.ad}</th><th>{t.status}</th><th className="hide-sm">{t.when}</th><th /></tr></thead>
+            <thead><tr><th>{t.title}</th><th>{t.need}</th><th>{t.subject}</th><th className="hide-md">{t.ad}</th><th>{t.status}</th><th className="hide-sm">{sx.journey}</th><th className="hide-sm">{t.when}</th><th /></tr></thead>
             <tbody>
               {shown.map((l) => {
                 const wa = waLink(l.phone)
@@ -98,6 +138,12 @@ export default function FormLeads() {
                         {STATUSES.map((st) => <option key={st} value={st}>{t.s[st]}</option>)}
                       </select>
                     </td>
+                    <td className="hide-sm">{(() => { const st = journey.studentFor(l.phone, l.email); return (
+                      <span className="ax-steps">
+                        {st ? <button type="button" className="ax-step on" title={sx.openStudent} onClick={() => navigate(`/admin/students?open=${st.id}`)}>{sx.step.signed}</button> : <span className="ax-step">{sx.step.signed}</span>}
+                        <span className={`ax-step ${journey.booked(st?.id) ? 'on' : ''}`}>{sx.step.booked}</span>
+                        <span className={`ax-step ${journey.paid(st?.id) ? 'on' : ''}`}>{sx.step.paid}</span>
+                      </span>) })()}</td>
                     <td className="hide-sm muted">{fmtDate(l.created_at)}</td>
                     <td>{wa && <a className="btn" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={15} /> {t.wa}</a>}</td>
                   </tr>

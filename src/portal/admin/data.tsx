@@ -123,7 +123,7 @@ export const toLocalInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOff
 // Lead ↔ student: no DB link exists, so the same person is matched by the last 10 phone digits or the email.
 export const phoneKey = (p?: string | null) => { const d = (p ?? '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-10) : '' }
 export const mailKey = (e?: string | null) => (e ?? '').trim().toLowerCase()
-export type Journey = { studentOf: (l: Lead) => Profile | null; leadOf: (p: Profile) => Lead | null; booked: (id?: string | null) => boolean; paid: (id?: string | null) => boolean }
+export type Journey = { studentFor: (phone?: string | null, email?: string | null) => Profile | null; studentOf: (l: Lead) => Profile | null; leadOf: (p: Profile) => Lead | null; booked: (id?: string | null) => boolean; paid: (id?: string | null) => boolean }
 /** Where each lead got to: signed up (a matching student), booked a real class, paid. Used by Overview and Leads. */
 export function useJourney(): Journey {
   const { data } = useCrm()
@@ -138,8 +138,10 @@ export function useJourney(): Journey {
     }
     const booked = new Set(data.sessions.filter((x) => !x.is_test).map((x) => x.student_id))
     const paid = new Set<string>([...data.payments.filter((p) => p.status === 'paid').map((p) => p.student_id), ...data.sessions.filter((x) => !x.is_test && x.payment_state === 'paid').map((x) => x.student_id)])
+    const studentFor = (phone?: string | null, email?: string | null) => byPhone.get(phoneKey(phone)) ?? byMail.get(mailKey(email)) ?? null
     return {
-      studentOf: (l: Lead) => byPhone.get(phoneKey(l.phone)) ?? byMail.get(mailKey(l.email)) ?? null,
+      studentFor,
+      studentOf: (l: Lead) => studentFor(l.phone, l.email),
       leadOf: (p: Profile) => leadPhone.get(phoneKey(p.phone)) ?? leadMail.get(mailKey(p.email)) ?? null,
       booked: (id?: string | null) => Boolean(id && booked.has(id)),
       paid: (id?: string | null) => Boolean(id && paid.has(id)),
