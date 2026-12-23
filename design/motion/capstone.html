@@ -176,6 +176,13 @@ footer a:hover{color:var(--paper)}
   [data-r]{opacity:1;transform:none}
   .tr::before,.steps .bar i::after{transform:scaleX(1)}
 }
+.hph{position:absolute;inset:0;margin:0;overflow:hidden;z-index:0}
+.hph img{width:100%;height:100%;object-fit:cover;object-position:46% 55%;filter:grayscale(1) contrast(1.12) brightness(.85);transform:scale(1.08);animation:hz 2.4s var(--ease) forwards}
+.hph::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,var(--bg) 6%,rgba(28,28,28,.86) 38%,rgba(28,28,28,.5) 70%,rgba(28,28,28,.72) 100%)}
+#hero>.kick,#hero>h1,#hero>.sub{position:relative;z-index:1}
+#hero>.cells{z-index:1}
+@keyframes hz{to{transform:none}}
+@media(prefers-reduced-motion:reduce){.hph img{animation:none;transform:none}}
 </style>
 <script>
 !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
@@ -198,6 +205,7 @@ document.addEventListener('click',function(e){var a=e.target.closest&&e.target.c
 
 <main>
 <section id="hero" class="pad" aria-labelledby="h">
+  <figure class="hph" aria-hidden="true"><img src="img/capstone-cnc.webp" srcset="img/capstone-cnc-720.webp 720w, img/capstone-cnc.webp 1188w" sizes="100vw" width="1188" height="792" fetchpriority="high" decoding="async" alt=""></figure>
   <div class="cells" aria-hidden="true"><i class="on" style="--i:0"></i><i class="on" style="--i:1"></i><i class="on" style="--i:2"></i><i class="on" style="--i:3"></i><i class="on" style="--i:4"></i><i class="on" style="--i:5"></i><i class="on" style="--i:6"></i></div>
   <span class="m kick"><span class="en">Axiom Capstone Lab</span><span class="ar">معمل الكابستون من أكسيوم</span></span>
   <h1 class="d" id="h"><span class="en"><span class="ln"><span>Your design.</span></span><span class="ln"><span>Our workshop.</span></span></span><span class="ar"><span class="ln"><span>تصميمك.</span></span><span class="ln"><span>ورشتنا.</span></span></span></h1>

@@ -275,6 +275,15 @@ html[lang=ar] .cm b{font-family:'Reem Kufi'}
   .steps{top:auto;bottom:12vh;left:var(--ps);right:var(--pe);width:auto}html[lang=ar] .steps{right:var(--ps);left:var(--pe)}.steps div{font-size:16px;padding:10px 0}
 }
 @media(max-width:560px){.two{grid-template-columns:minmax(0,1fr)}}
+#lab .intro{grid-column:1/-1;margin:0 0 2vh;color:var(--lime);font-size:14px;text-transform:uppercase;letter-spacing:.14em}
+#lab .lb{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:10px;border-top:1px solid var(--rule);padding-top:16px}
+#lab .lb p{grid-column:1/3;font-size:18px;color:#d6d6cf;max-width:46ch;margin:0}
+#lab .lb ol{grid-column:3/5;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
+#lab .lb li{display:flex;gap:12px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--rule);color:var(--paper)}
+#lab .lb li b{color:var(--lime);font:500 12px Tomorrow,sans-serif;letter-spacing:.08em}
+#lab .go{grid-column:1/-1;margin-top:6vh}
+@media(max-width:900px){#lab .lb{grid-template-columns:minmax(0,1fr);row-gap:22px}#lab .lb p,#lab .lb ol{grid-column:auto}}
+@media(max-width:560px){#lab .lb ol{grid-template-columns:minmax(0,1fr)}}
 </style>
 <!-- Meta Pixel (Axiom dataset 2043131853311080) -->
 <script>
@@ -353,6 +362,17 @@ document.addEventListener('click',function(e){var a=e.target.closest&&e.target.c
     <span class="k"><a class="lnk" href="https://wa.me/201100359496"><span class="en">Get a quote</span><span class="ar">اطلب عرض سعر</span></a></span></div>
   <div class="fr fee s" data-r="up" style="padding-bottom:0"><span class="d ft"><span class="en">Fees</span><span class="ar">الرسوم</span></span><span></span>
     <p><span class="en">No fixed price list. The fee depends on how many students and how many sessions, so every plan gets its own quote.</span><span class="ar">لا توجد قائمة أسعار ثابتة؛ تعتمد الرسوم على عدد الطلاب وعدد الحصص، لذلك تحصل كل خطة على عرض سعر خاص.</span></p></div>
+</div></section>
+
+<section class="blk pad" id="lab" aria-labelledby="labh"><div class="g4">
+  <p class="intro s" data-r="up"><span class="en">New at Axiom · Capstone Lab</span><span class="ar">جديد في أكسيوم · معمل الكابستون</span></p>
+  <h2 class="d h2" id="labh" data-r="up"><span class="en">Your graduation project, built in our workshop.</span><span class="ar">مشروع تخرجك، يُصنع في ورشتنا.</span></h2>
+  <figure class="cph" data-r="zm"><img src="img/capstone-cnc.webp" srcset="img/capstone-cnc-720.webp 720w, img/capstone-cnc.webp 1188w" sizes="100vw" width="1188" height="792" loading="lazy" decoding="async" alt="A CNC machine cutting a metal gear in the Axiom workshop" style="object-position:46% 58%"></figure>
+  <div class="lb s" data-r="up">
+    <p><span class="en">You design it, we make it real. Our engineers and CNC lead review your files, fabricate the parts and guide you until the defense. We fix mistakes with you and advise you; the project stays yours.</span><span class="ar">أنت تصمّم، ونحن نحوّله إلى واقع. يراجع مهندسونا ورئيس قسم CNC ملفاتك، ثم نصنّع القطع ونرشدك حتى يوم المناقشة. نصحّح الأخطاء معك وننصحك، ويبقى المشروع مشروعك.</span></p>
+    <ol><li><b>01</b><span class="en">PCB fabrication</span><span class="ar">تصنيع الكروت PCB</span></li><li><b>02</b><span class="en">Mechanical and CNC</span><span class="ar">الميكانيكا وCNC</span></li><li><b>03</b><span class="en">Software and embedded</span><span class="ar">البرمجيات والأنظمة المدمجة</span></li><li><b>04</b><span class="en">Expert design review</span><span class="ar">مراجعة التصميم مع خبير</span></li></ol>
+  </div>
+  <div class="go" data-r="up"><a class="cta" href="/capstone"><span class="en">Explore Capstone Lab</span><span class="ar">اكتشف معمل الكابستون</span></a></div>
 </div></section>
 
 <section class="blk pad" id="faq"><div class="g4" id="fq">
