@@ -278,12 +278,17 @@ html[lang=ar] .cm b{font-family:'Reem Kufi'}
 #lab .intro{grid-column:1/-1;margin:0 0 2vh;color:var(--lime);font-size:14px;text-transform:uppercase;letter-spacing:.14em}
 #lab .lb{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:10px;border-top:1px solid var(--rule);padding-top:16px}
 #lab .lb p{grid-column:1/3;font-size:18px;color:#d6d6cf;max-width:46ch;margin:0}
-#lab .lb ol{grid-column:3/5;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
-#lab .lb li{display:flex;gap:12px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--rule);color:var(--paper)}
-#lab .lb li b{color:var(--lime);font:500 12px Tomorrow,sans-serif;letter-spacing:.08em}
-#lab .go{grid-column:1/-1;margin-top:6vh}
-@media(max-width:900px){#lab .lb{grid-template-columns:minmax(0,1fr);row-gap:22px}#lab .lb p,#lab .lb ol{grid-column:auto}}
-@media(max-width:560px){#lab .lb ol{grid-template-columns:minmax(0,1fr)}}
+#lab .lb .go{grid-column:3/5;justify-self:end;align-self:end}
+#lab .lt{grid-column:1/-1;list-style:none;margin:9vh 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:10px;row-gap:32px}
+#lab .lt li:nth-child(even){margin-top:9vh}
+#lab .lt a{display:block;color:var(--paper)}
+#lab .lt figure{margin:0;aspect-ratio:4/5;overflow:hidden;background:#262625}
+#lab .lt img{width:100%;height:100%;object-fit:cover;display:block;filter:grayscale(1) contrast(1.1) brightness(.88);transition:filter .6s cubic-bezier(.16,1,.3,1),transform 1.2s cubic-bezier(.16,1,.3,1)}
+#lab .lt a:hover img,#lab .lt a:focus-visible img{filter:grayscale(0) contrast(1.05) brightness(.95);transform:scale(1.04)}
+#lab .lt a>span{display:flex;gap:12px;align-items:baseline;margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)}
+#lab .lt b{color:var(--lime);font:500 12px Tomorrow,sans-serif;letter-spacing:.08em}
+@media(max-width:900px){#lab .lb{grid-template-columns:minmax(0,1fr);row-gap:26px}#lab .lb p,#lab .lb .go{grid-column:auto;justify-self:stretch}#lab .lt{grid-template-columns:repeat(2,minmax(0,1fr))}#lab .lt li:nth-child(even){margin-top:6vh}}
+@media(prefers-reduced-motion:reduce){#lab .lt img{transition:none}}
 </style>
 <!-- Meta Pixel (Axiom dataset 2043131853311080) -->
 <script>
@@ -370,9 +375,9 @@ document.addEventListener('click',function(e){var a=e.target.closest&&e.target.c
   <figure class="cph" data-r="zm"><img src="img/capstone-cnc.webp" srcset="img/capstone-cnc-720.webp 720w, img/capstone-cnc.webp 1188w" sizes="100vw" width="1188" height="792" loading="lazy" decoding="async" alt="A CNC machine cutting a metal gear in the Axiom workshop" style="object-position:46% 58%"></figure>
   <div class="lb s" data-r="up">
     <p><span class="en">You design it, we make it real. Our engineers and CNC lead review your files, fabricate the parts and guide you until the defense. We fix mistakes with you and advise you; the project stays yours.</span><span class="ar">أنت تصمّم، ونحن نحوّله إلى واقع. يراجع مهندسونا ورئيس قسم CNC ملفاتك، ثم نصنّع القطع ونرشدك حتى يوم المناقشة. نصحّح الأخطاء معك وننصحك، ويبقى المشروع مشروعك.</span></p>
-    <ol><li><b>01</b><span class="en">PCB fabrication</span><span class="ar">تصنيع الكروت PCB</span></li><li><b>02</b><span class="en">Mechanical and CNC</span><span class="ar">الميكانيكا وCNC</span></li><li><b>03</b><span class="en">Software and embedded</span><span class="ar">البرمجيات والأنظمة المدمجة</span></li><li><b>04</b><span class="en">Expert design review</span><span class="ar">مراجعة التصميم مع خبير</span></li></ol>
+    <div class="go"><a class="cta" href="/capstone"><span class="en">Explore Capstone Lab</span><span class="ar">اكتشف معمل الكابستون</span></a></div>
   </div>
-  <div class="go" data-r="up"><a class="cta" href="/capstone"><span class="en">Explore Capstone Lab</span><span class="ar">اكتشف معمل الكابستون</span></a></div>
+  <ol class="lt s" data-r="up"><li><a href="/capstone"><figure><img src="img/cap-pcb.webp" width="1000" height="667" loading="lazy" decoding="async" alt="A hand holding an assembled circuit board" style="object-position:55% 55%"></figure><span><b>01</b><span class="en">PCB fabrication</span><span class="ar">تصنيع الكروت PCB</span></span></a></li><li><a href="/capstone"><figure><img src="img/cap-mech.webp" width="1000" height="667" loading="lazy" decoding="async" alt="A 3D-printed gear mechanism next to pliers" style="object-position:30% 50%"></figure><span><b>02</b><span class="en">Mechanical and CNC</span><span class="ar">الميكانيكا وCNC</span></span></a></li><li><a href="/capstone"><figure><img src="img/cap-soft.webp" width="1000" height="667" loading="lazy" decoding="async" alt="A student in safety glasses checking a machine" style="object-position:35% 45%"></figure><span><b>03</b><span class="en">Software and embedded</span><span class="ar">البرمجيات والأنظمة المدمجة</span></span></a></li><li><a href="/capstone"><figure><img src="img/cap-review.webp" width="1000" height="667" loading="lazy" decoding="async" alt="Engineers talking next to a CNC router" style="object-position:62% 50%"></figure><span><b>04</b><span class="en">Expert design review</span><span class="ar">مراجعة التصميم مع خبير</span></span></a></li></ol>
 </div></section>
 
 <section class="blk pad" id="faq"><div class="g4" id="fq">
