@@ -7,15 +7,35 @@ import Roadmap from './Roadmap'
 import GroupPanel from './GroupPanel'
 import { WatchRecording } from '../student/RecordingPlayer'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Download, FileText, FlaskConical, List, MessageCircle, Plus, RefreshCw, Send, Video } from 'lucide-react'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Download, FileText, FlaskConical, List, MessageCircle, Plus, RefreshCw, Send, Video, X } from 'lucide-react'
 import { supabase, filesOfSession, downloadMaterial } from '../../lib/supabase'
 import type { Session, SessionStatus } from '../../lib/database.types'
 import { DAY, toLocalInput, useCrm, useS } from './data'
 import { deviceTimeZone, fmtIn, zoneCity } from '../../lib/time'
 import { studentMessage, waLink } from '../../lib/whatsapp'
-import { Drawer, Empty, Field, PageHeader, Pill } from './ui'
+import { Drawer, Empty, Field, Kpi, PageHeader, Pill } from './ui'
 
 const STATUSES: SessionStatus[] = ['requested', 'scheduled', 'completed', 'needs_review', 'cancelled', 'no_show']
+
+// Numbers on top: each one switches to the list and shows only those classes (click again for the normal list).
+// Test classes are left out. Times use the time being agreed, like the calendar.
+const SEGS = ['today', 'week', 'noTutor', 'unpaid', 'review', 'done', 'cancelled'] as const
+type Seg = (typeof SEGS)[number]
+const UNPAID = ['awaiting_price', 'link_sent', 'proof_submitted', 'rejected', 'pay_later']
+const TT = {
+  en: {
+    hint: 'Click any number to list those classes', showing: 'Showing', showAll: 'Back to the normal list', pay: 'Payment',
+    label: { today: 'Today', week: 'Next 7 days', noTutor: 'Waiting for a tutor', unpaid: 'Not paid yet', review: 'Needs review', done: 'Held', cancelled: 'Cancelled / no-show' } as Record<Seg, string>,
+    hintOf: { today: 'classes today', week: 'booked classes', noTutor: 'no tutor assigned', unpaid: 'price, link, proof or pay later', review: 'waiting for your check', done: 'last 30 days', cancelled: 'last 30 days' } as Record<Seg, string>,
+    payState: { none: '—', awaiting_price: 'Price not set', link_sent: 'Payment link sent', proof_submitted: 'Proof to check', rejected: 'Proof rejected', paid: 'Paid', pay_later: 'Pay later', free: 'Free', trial: 'Trial' } as Record<string, string>,
+  },
+  ar: {
+    hint: 'دوس على أي رقم يعرضلك الحصص دي بس', showing: 'معروض', showAll: 'ارجع للقايمة العادية', pay: 'الدفع',
+    label: { today: 'النهارده', week: 'الـ7 أيام الجاية', noTutor: 'مستنية مدرّس', unpaid: 'لسه ما اتدفعتش', review: 'محتاجة مراجعة', done: 'اتعملت', cancelled: 'اتلغت / ما حضرش' } as Record<Seg, string>,
+    hintOf: { today: 'حصص النهارده', week: 'حصص محجوزة', noTutor: 'لسه مفيش مدرّس', unpaid: 'سعر، لينك، إثبات دفع أو هيدفع بعدين', review: 'مستنية تراجعها', done: 'آخر 30 يوم', cancelled: 'آخر 30 يوم' } as Record<Seg, string>,
+    payState: { none: '—', awaiting_price: 'لسه السعر ما اتحددش', link_sent: 'اتبعت لينك الدفع', proof_submitted: 'إثبات دفع محتاج مراجعة', rejected: 'إثبات الدفع اترفض', paid: 'اتدفعت', pay_later: 'هيدفع بعدين', free: 'مجانية', trial: 'تجربة' } as Record<string, string>,
+  },
+}
 
 function startOfWeek(t: number) {
   const d = new Date(t)
@@ -47,6 +67,9 @@ export default function Sessions() {
   const [view, setView] = useState<'week' | 'list'>('week')
   const [openId, setOpenId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('open'))  // deep link from the alert email
   const [booking, setBooking] = useState<string | null>(null) // prefilled datetime-local
+  const T = TT[lang === 'ar' ? 'ar' : 'en']
+  const [seg, setSeg] = useState<Seg | null>(null)
+  const pickSeg = (k: Seg) => { const next = seg === k ? null : k; setSeg(next); if (next) setView('list') }
 
   const days = Array.from({ length: 7 }, (_, i) => weekStart + i * DAY)
   // A request sits at the time being agreed, not the one first asked for.
@@ -55,7 +78,21 @@ export default function Sessions() {
     () => slots.filter((x) => { const t = new Date(x.starts_at).getTime(); return t >= weekStart && t < weekStart + 7 * DAY }),
     [slots, weekStart],
   )
-  const upcoming = slots.filter((x) => new Date(x.starts_at).getTime() >= now - DAY)
+  const inSeg = (x: Session, k: Seg) => {
+    if (x.is_test) return false
+    const t = new Date(x.starts_at).getTime(), live = x.status !== 'cancelled' && x.status !== 'no_show'
+    if (k === 'today') return live && startOfDay(t) === startOfDay(now)
+    if (k === 'week') return x.status === 'scheduled' && t >= now && t <= now + 7 * DAY
+    if (k === 'noTutor') return !x.tutor_id && ['requested', 'scheduled', 'needs_review'].includes(x.status) && t >= now - 3600e3
+    if (k === 'unpaid') return live && UNPAID.includes(x.payment_state ?? 'none')
+    if (k === 'review') return x.status === 'needs_review'
+    if (k === 'done') return x.status === 'completed' && t >= now - 30 * DAY && t <= now
+    return !live && t >= now - 30 * DAY && t <= now
+  }
+  const segCount = (k: Seg) => slots.filter((x) => inSeg(x, k)).length
+  const upcoming = seg
+    ? slots.filter((x) => inSeg(x, seg)).sort((x, y) => (seg === 'done' || seg === 'cancelled' ? y.starts_at.localeCompare(x.starts_at) : 0))
+    : slots.filter((x) => new Date(x.starts_at).getTime() >= now - DAY)
   const subjectOf = (id: string | null) => data.subjects.find((x) => x.id === id)?.title ?? '—'
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   const today = startOfDay(now)
@@ -99,7 +136,14 @@ export default function Sessions() {
         </section>
       )}
 
+      <div className="kpis">
+        {SEGS.map((k) => <Kpi key={k} label={T.label[k]} value={<span className={(k === 'noTutor' || k === 'review' || k === 'unpaid') && segCount(k) ? 'red' : ''}>{segCount(k)}</span>} hint={T.hintOf[k]} onClick={() => pickSeg(k)} active={seg === k} />)}
+      </div>
+      <p className="ax-clickhint muted">{T.hint}</p>
+
       <div className="toolbar">
+        {seg && <span className="st-seg">{T.showing}: <b>{T.label[seg]}</b> <span dir="ltr">({upcoming.length})</span>
+          <button type="button" className="icon" onClick={() => setSeg(null)} aria-label={T.showAll} title={T.showAll}><X size={14} /></button></span>}
         {view === 'week' && (
           <div className="seg">
             <button onClick={() => setWeekStart(weekStart - 7 * DAY)} aria-label={s.prev}><ChevronLeft size={16} className="flip" /></button>
@@ -109,7 +153,7 @@ export default function Sessions() {
         )}
         <span className="grow" />
         <div className="seg">
-          <button className={view === 'week' ? 'on' : ''} onClick={() => setView('week')}><CalendarDays size={15} /> {s.week}</button>
+          <button className={view === 'week' ? 'on' : ''} onClick={() => { setView('week'); setSeg(null) }}><CalendarDays size={15} /> {s.week}</button>
           <button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}><List size={15} /> {s.list}</button>
         </div>
       </div>
@@ -141,14 +185,15 @@ export default function Sessions() {
         <div className="table-wrap">
           {upcoming.length === 0 ? <Empty>{s.nothing}</Empty> : (
             <table className="tbl">
-              <thead><tr><th>{s.when}</th><th>{s.student}</th><th className="hide-sm">{s.subject}</th><th className="hide-md">{s.tutor}</th><th>{s.status}</th></tr></thead>
+              <thead><tr><th>{s.when}</th><th>{s.student}</th><th className="hide-sm">{s.subject}</th><th className="hide-md">{s.tutor}</th><th className="hide-sm">{T.pay}</th><th>{s.status}</th></tr></thead>
               <tbody>
                 {upcoming.map((x) => (
                   <tr key={x.id} onClick={() => setOpenId(x.id)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setOpenId(x.id)}>
                     <td>{fmtDate(x.starts_at)}</td>
                     <td>{x.ref && <small className="muted">S-{x.ref} </small>}<bdi>{nameOf(x.student_id)}</bdi></td>
                     <td className="hide-sm"><bdi>{subjectOf(x.subject_id)}</bdi></td>
-                    <td className="hide-md"><bdi>{nameOf(x.tutor_id)}</bdi></td>
+                    <td className="hide-md">{x.tutor_id ? <bdi>{nameOf(x.tutor_id)}</bdi> : <span className="red">{T.label.noTutor}</span>}</td>
+                    <td className="hide-sm"><small className={x.payment_state === 'proof_submitted' ? 'red' : 'muted'}>{T.payState[x.payment_state ?? 'none'] ?? x.payment_state}</small></td>
                     <td><Pill value={x.status} /></td>
                   </tr>
                 ))}
