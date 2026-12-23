@@ -143,7 +143,7 @@ export async function uploadTutorFile(sessionId: string, file: File): Promise<{ 
   if (file.size <= 0 || file.size > TUTOR_MAX_BYTES) return { ok: false, error: 'too_large' }
   if (isExtId(sessionId)) {
     const mime = file.type || 'application/octet-stream'
-    const { data: start, error } = await call<{ upload_url: string; ticket: string }>({
+    const { data: start, error } = await call<{ upload_url: string; ticket: string; mime?: string }>({
       action: 'upload_start',
       session_id: sessionId,
       name: file.name,
@@ -151,9 +151,10 @@ export async function uploadTutorFile(sessionId: string, file: File): Promise<{ 
       size: file.size,
     })
     if (error || !start?.upload_url) return { ok: false, error: error ?? 'upload_failed' }
-    const put = await fetch(start.upload_url, { method: 'PUT', headers: { 'Content-Type': mime }, body: file }).catch(() => null)
-    if (!put?.ok) return { ok: false, error: 'upload_failed' }
-    const { error: finErr } = await call({ action: 'upload_finish', session_id: sessionId, ticket: start.ticket })
+    const put = await fetch(start.upload_url, { method: 'PUT', headers: { 'Content-Type': start.mime || mime }, body: file }).catch(() => null)
+    const uploaded = put?.ok ? await put.json().catch(() => null) as { id?: string } | null : null
+    if (!uploaded?.id) return { ok: false, error: 'upload_failed' }
+    const { error: finErr } = await call({ action: 'upload_finish', session_id: sessionId, ticket: start.ticket, drive_id: uploaded.id })
     if (finErr) return { ok: false, error: finErr }
     return { ok: true }
   }

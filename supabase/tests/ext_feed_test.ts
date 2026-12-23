@@ -187,3 +187,27 @@ Deno.test('confidentiality: ext-feed.ts never calls opsError, notifyAdmin, or DB
   assert(!/\bnotifyAdmin\s*\(/.test(src), 'ext-feed.ts must never call notifyAdmin')
   assert(!/\.(insert|update|upsert|delete)\s*\(/.test(src), 'ext-feed.ts must never write to any table')
 })
+
+Deno.test('upload proxy forwards origin and drive id, and returns the upload mime', async () => {
+  Deno.env.set('EXT_FEED_URL', 'https://feed.invalid/ext')
+  Deno.env.set('EXT_FEED_SECRET', 'test-secret-with-more-than-32-bytes-xxxxxxxx')
+  try {
+    const seen: Record<string, unknown>[] = []
+    const feed = async (_u: string | URL | Request, init?: RequestInit) => {
+      const parsed = JSON.parse(String(init?.body ?? '{}'))
+      seen.push(parsed)
+      return new Response(JSON.stringify(parsed.action === 'upload_start' ? { upload_url: 'https://upload.invalid/u', ticket: 't', mime: 'application/pdf' } : { ok: true }), { status: 200 })
+    }
+    const me = { role: 'tutor', phone: '201000000001' }
+    const cors = { 'Access-Control-Allow-Origin': '*' }
+    const start = await (await handleExtProxy('ext_upload_start', me, { key: 'k', session_id: 'x:1', name: 'a.pdf', mime: '', size: 10 }, cors, feed, 'https://portal.invalid')).json()
+    eq(start.mime, 'application/pdf', 'mime comes back to the browser')
+    eq(seen[0].origin, 'https://portal.invalid', 'origin is forwarded')
+    const fin = await (await handleExtProxy('ext_upload_finish', me, { key: 'k', session_id: 'x:1', ticket: 't', drive_id: 'drive-file-123' }, cors, feed)).json()
+    eq(fin.ok, true, 'finish succeeds')
+    eq(seen[1].drive_id, 'drive-file-123', 'drive id is forwarded')
+  } finally {
+    Deno.env.delete('EXT_FEED_URL')
+    Deno.env.delete('EXT_FEED_SECRET')
+  }
+})

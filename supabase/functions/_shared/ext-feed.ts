@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- signed JSON payloads from the external feed */
 // External requests feed client & HMAC helpers.
 // Confidentiality: never writes to any Axiom table, never calls opsError or notifyAdmin,
 // and logs at most one neutral warning on failure.
@@ -290,19 +291,19 @@ export async function handleExtProxy(
     })
   }
   if (action === 'ext_upload_start') {
-    const res = await extCall<{ upload_url?: string; ticket?: string }>(
+    const res = await extCall<{ upload_url?: string; ticket?: string; mime?: string }>(
       'upload_start',
       { phone, key, id: extId, name: body.name, mime: body.mime, size: body.size, origin },
       DEFAULT_TIMEOUT_MS,
       fetchFn,
     )
     if (!res?.upload_url) return json({ ok: false, error: 'unavailable' })
-    return json({ ok: true, upload_url: res.upload_url, ticket: res.ticket })
+    return json({ ok: true, upload_url: res.upload_url, ticket: res.ticket, mime: res.mime })
   }
   if (action === 'ext_upload_finish') {
     const res = await extCall<{ ok?: boolean; error?: string }>(
       'upload_finish',
-      { phone, key, id: extId, ticket: body.ticket },
+      { phone, key, id: extId, ticket: body.ticket, drive_id: typeof body.drive_id === 'string' ? body.drive_id : '' },
       DEFAULT_TIMEOUT_MS,
       fetchFn,
     )
