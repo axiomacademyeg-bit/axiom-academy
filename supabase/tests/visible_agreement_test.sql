@@ -49,5 +49,10 @@ begin
  update session_coordination set agreed_at=now() where session_id=sid3;
  perform coordinate_session(sid3,tutor,1,'propose',far+interval '6 days');
  if (select agreed_at from session_coordination where session_id=sid3) is not null then raise exception 'old agreement kept'; end if;
+ -- The admin sets the time by hand: the agreement is recorded and kept (the trigger must not clear it).
+ select revision into c.revision from session_coordination where session_id=sid3;
+ r:=coordinate_session(sid3,owner,c.revision,'set_time',far+interval '8 days');
+ select * into c from session_coordination where session_id=sid3;
+ if r->>'action'<>'agreed' or c.state<>'agreed' or c.agreed_at is null or c.proposed_at<>far+interval '8 days' then raise exception 'manual time not agreed: % %', r, c.agreed_at; end if;
 end $$;
 rollback;
