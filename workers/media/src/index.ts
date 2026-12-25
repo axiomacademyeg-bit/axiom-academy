@@ -1,13 +1,14 @@
 // Axiom media worker: Zoom cloud recordings → Google Drive (cron), and protected playback for students.
 // Inbox: WhatsApp voice notes and photos live in R2 (bucket axiom-inbox); /inbox/* is written by Supabase (INBOX_KEY) and read with signed links.
 // Video bytes pass through Cloudflare only; Supabase is used for small reads/writes (sessions, recording_transfers).
-import { issueCourseToken, streamCourse } from './course-video'
+import { desktopFiles, issueCourseToken, streamCourse } from './course-video'
 import { backup, copyFiles, opsCheck, opsRoute, type OpsEnv } from './ops'
 export interface Env {
   SUPABASE_URL: string; SITE_ORIGIN: string; SUPABASE_SERVICE_KEY: string; SIGNING_KEY: string
   ZOOM_ACCOUNT_ID: string; ZOOM_CLIENT_ID: string; ZOOM_CLIENT_SECRET: string
   GOOGLE_DRIVE_CLIENT_ID: string; GOOGLE_DRIVE_CLIENT_SECRET: string; GOOGLE_DRIVE_REFRESH_TOKEN: string
-  INBOX: R2Bucket; INBOX_KEY: string
+  INBOX: R2Bucket; INBOX_KEY: string; DESKTOP_INSTALLERS: Parameters<typeof desktopFiles>[1]['DESKTOP_INSTALLERS']
+  DESKTOP_RELEASE_KEY?: string
   BACKUPS: OpsEnv['BACKUPS']; WHATSAPP_TOKEN?: string; WHATSAPP_PHONE_ID?: string; RESEND_API_KEY?: string
   OPS_ALERT_NUMBERS?: string; OPS_ALERT_EMAILS?: string; OPS_KEY?: string
 }
@@ -287,6 +288,7 @@ export default {
     if (req.method === 'POST' && url.pathname === '/token') return issueToken(req, env)
     if (req.method === 'POST' && url.pathname === '/ops/run') return opsRoute(req, env, url)
     if (req.method === 'POST' && url.pathname === '/course-token') return issueCourseToken(req, env)
+    if (['GET', 'PUT', 'POST'].includes(req.method) && url.pathname.startsWith('/download/')) return desktopFiles(req, env, url.pathname.slice(10))
     if (req.method === 'GET' && url.pathname.startsWith('/course-v/')) return streamCourse(req, env, url.pathname.slice(10))
     if (url.pathname.startsWith('/inbox/') && (req.method === 'GET' || req.method === 'PUT')) return inbox(req, env, url.pathname.slice(7), url)
     if (req.method === 'GET' && url.pathname.startsWith('/v/')) return stream(req, env, url.pathname.slice(3))

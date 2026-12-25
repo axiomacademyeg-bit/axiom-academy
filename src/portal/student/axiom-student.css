@@ -125,7 +125,7 @@
 
 
 /* ── Onboarding + start tour (2026-12-17) ── */
-.ax-onboard { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; overflow-y: auto;
+.ax-onboard { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); overflow-y: auto;
   background: #141414; background-image: linear-gradient(rgba(198,244,50,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(198,244,50,.04) 1px, transparent 1px); background-size: 32px 32px; }
 .ax-onboard.ax-tour { background-color: rgba(20,20,20,.86); backdrop-filter: blur(6px); }
 .ax-ob-card { width: min(520px, 100%); background: #1C1C1C; border: 1px solid #333331; border-radius: 2px; animation: axIn .5s cubic-bezier(.16,1,.3,1) both; }
@@ -154,7 +154,7 @@
 
 /* ── Library bookshelf ── */
 .ax-shelf { margin: 8px 0 22px; }
-.ax-shelf-row { display: flex; align-items: flex-end; gap: 6px; padding: 18px 16px 0; overflow-x: auto; min-height: 250px; scrollbar-width: thin; }
+.ax-shelf-row { display: flex; align-items: flex-end; gap: 6px; padding: 18px 16px 0; overflow-x: auto; max-width: 100%; min-height: 250px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .ax-shelf-board { height: 14px; background: linear-gradient(#2A2A28, #1C1C1C); border-top: 1px solid #C6F432; box-shadow: 0 10px 24px -12px rgba(198,244,50,.25); }
 .ax-book { position: relative; flex: 0 0 58px; height: var(--h, 190px); border: 1px solid #333331; border-inline-start: 4px solid var(--spine); background: linear-gradient(90deg, #232321, #1C1C1C 60%, #262624);
   border-radius: 2px 2px 0 0; color: #F2F2EC; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 12px 0 10px;
@@ -217,11 +217,11 @@
 .ax-session-files .linkish { background: none; border: 0; color: inherit; padding: 0; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; text-decoration: underline; font: inherit; }
 
 /* Protected recording player */
-.ax-player { position: fixed; inset: 0; z-index: 60; background: rgba(8,9,8,.86); display: grid; place-items: center; padding: 16px; }
+.ax-player { position: fixed; inset: 0; z-index: 60; background: rgba(8,9,8,.86); display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 .ax-player-box { position: relative; width: min(1100px, 100%); aspect-ratio: 16 / 9; background: #0c0d0c; border-radius: 12px; overflow: hidden; user-select: none; -webkit-user-select: none; }
 .ax-player-box video { width: 100%; height: 100%; display: block; background: #0c0d0c; }
 .ax-player-mark { position: absolute; top: 14px; inset-inline-end: 16px; width: 34px; height: 34px; opacity: .45; pointer-events: none; }
-.ax-player-x { position: absolute; top: 10px; inset-inline-start: 10px; z-index: 2; background: rgba(0,0,0,.5); border: 0; color: #fff; border-radius: 8px; padding: 6px; cursor: pointer; }
+.ax-player-x { position: absolute; top: 10px; inset-inline-start: 10px; z-index: 2; min-width: 44px; min-height: 44px; display: grid; place-items: center; background: rgba(0,0,0,.6); border: 0; color: #fff; border-radius: 8px; padding: 6px; cursor: pointer; }
 .ax-player-msg { color: #cfd3c9; display: grid; place-items: center; height: 100%; margin: 0; }
 
 /* Traceable playback: the viewer's name drifts over the picture so a leaked recording points back to its owner. */
@@ -242,3 +242,52 @@
 .ax-tile-st { font-style: normal; padding: 1px 7px; border-radius: 99px; border: 1px solid currentColor; font-size: 11px; opacity: .85; }
 .ax-tile-st.completed { color: #C6F432; }
 .ax-tile-st.cancelled, .ax-tile-st.no_show { color: #8a8a84; }
+
+/* ── Tablet icon rail parity for Student Portal (loaded after crm.css) ── */
+@media (min-width: 700px) and (max-width: 1100px) {
+  .crm.student .sidebar nav a { padding: 6px 3px; }
+  .crm.student .side-cta {
+    width: 52px; height: 44px; margin: 4px auto 12px; padding: 0;
+    justify-content: center; gap: 0; font-size: 0; line-height: 0;
+  }
+  .crm.student .side-cta svg { width: 20px; height: 20px; flex-shrink: 0; }
+  /* icon only in the rail: beats the later bundle order of planner.css's font shorthand */
+  .crm.student .sidebar .side-cta { font-size: 0; letter-spacing: 0; overflow: hidden; white-space: nowrap; display: flex; align-items: center; justify-content: center; }
+  .crm.student .sidebar .side-cta svg { width: 20px; height: 20px; min-width: 20px; color: #1C1C1C; stroke: currentColor; display: block; }
+}
+@media (min-width: 700px) and (max-width: 1100px) and (max-height: 820px) {
+  .crm.student .side-cta { height: 40px; margin: 0 auto 4px; }
+  .crm.student .sidebar nav a { padding: 4px 3px; }
+}
+html:not(.native) .crm.student .content {
+  padding-left: max(clamp(16px, 3vw, 36px), env(safe-area-inset-left));
+  padding-right: max(clamp(16px, 3vw, 36px), env(safe-area-inset-right));
+  padding-bottom: calc(64px + env(safe-area-inset-bottom));
+}
+
+/* 2-column onboarding profile setup on tablets (>= 700px) */
+@media (min-width: 700px) {
+  .ax-onboard:not(.ax-tour) .ax-ob-card { width: min(640px, 100%); }
+  .ax-onboard:not(.ax-tour) .ax-ob-body { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+  .ax-onboard:not(.ax-tour) .ax-ob-body > :is(p, h1, .ax-ob-progress, button),
+  .ax-onboard:not(.ax-tour) .ax-ob-body > label.f:first-of-type { grid-column: 1 / -1; }
+}
+
+/* Self-assessment scale wraps to 5x2 on narrow Split View so buttons keep >= 44px touch targets */
+@media (max-width: 639px) {
+  .ax-scale > div { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+}
+@media (pointer: coarse), (hover: none) {
+  .ax-choice button, .ax-scale button, .ax-tabs button, .ax-session-files .linkish { min-height: 44px; }
+  .ax-tabs button { display: inline-flex; align-items: center; }
+  .ax-tile { min-height: 88px; }
+}
+@media (hover: none) {
+  .ax-book:hover { transform: none; }
+  .ax-book.on { transform: translateY(-10px); }
+  .crm.student .side-cta:hover, .crm.student .btn.primary:hover { transform: none; background: var(--lime) !important; border-color: var(--lime) !important; }
+  .crm.student .side-cta:active, .crm.student .btn.primary:active { transform: scale(.98); background: #F2F2EC !important; }
+  .ink-btn:hover { border-color: #333331 !important; color: inherit; }
+  .ink-btn:active { border-color: #C6F432 !important; color: #C6F432; }
+  .ink-btn.solid:hover { background: #C6F432 !important; border-color: #C6F432 !important; color: #1C1C1C !important; }
+}

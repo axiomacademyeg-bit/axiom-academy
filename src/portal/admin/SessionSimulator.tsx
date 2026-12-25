@@ -117,7 +117,7 @@ export default function SessionSimulator({ session, onChanged }: { session: Sess
       )}
 
       {/* 3-Column Simulator Layout */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, alignItems: 'start' }}>
+      <div className="sim-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, alignItems: 'start' }}>
         {/* Column 1: Student WhatsApp Preview */}
         <div style={{ background: '#232322', border: '1px solid #E2E8F0', borderRadius: 10, padding: 10 }}>
           <header style={{ borderBottom: '1px solid #232322', paddingBottom: 6, marginBottom: 8 }}>

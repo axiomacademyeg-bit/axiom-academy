@@ -4,6 +4,7 @@ import { supabase, supabaseConfigured } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { homeFor, Link, navigate, safeNext } from '../lib/router'
 import { authRedirect, isNative, openExternal } from '../lib/native'
+import { isDesktopApp } from '../lib/courseGuard'
 import { captureReferralFromUrl, consumePendingReferralCode, requestTrackingAfterAuth, trackGrowthEvent } from '../lib/analytics'
 import Shell, { CenterMessage, LogoMark } from './Shell'
 import { useI18n } from './i18n'
@@ -13,6 +14,7 @@ type State = { kind: 'idle' } | { kind: 'busy'; what: string } | { kind: 'sent';
 
 const FACEBOOK_ON = import.meta.env.VITE_AUTH_FACEBOOK === '1'
 const IOS_APP = isNative && Capacitor.getPlatform() === 'ios'
+const DESKTOP_APP = isDesktopApp()
 
 function AppleIcon() {
   return (
@@ -150,10 +152,10 @@ export default function Login() {
                     <AppleIcon /> {state.kind === 'busy' && state.what === 'apple' ? t.opening : t.apple}
                   </button>
                 )}
-                <button type="button" className="portal-btn ghost provider" disabled={busy} onClick={() => oauth('google')}>
+                {!DESKTOP_APP && <button type="button" className="portal-btn ghost provider" disabled={busy} onClick={() => oauth('google')}>
                   <GoogleIcon /> {state.kind === 'busy' && state.what === 'google' ? t.opening : t.google}
-                </button>
-                {FACEBOOK_ON && (
+                </button>}
+                {!DESKTOP_APP && FACEBOOK_ON && (
                   <button type="button" className="portal-btn ghost provider" disabled={busy} onClick={() => oauth('facebook')}>
                     <FacebookIcon /> {state.kind === 'busy' && state.what === 'facebook' ? t.opening : t.facebook}
                   </button>

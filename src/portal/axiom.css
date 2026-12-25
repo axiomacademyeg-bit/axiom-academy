@@ -25,7 +25,8 @@
   color: var(--ax-paper) !important; box-shadow: none !important; font-family: inherit; min-height: 52px;
 }
 .portal .neon-input::placeholder { color: var(--ax-dim) !important; }
-.portal .neon-input:focus { border-color: var(--ax-lime) !important; outline: none; box-shadow: 0 0 0 1px var(--ax-lime) !important; }
+.portal .neon-input:focus { border-color: var(--ax-lime) !important; outline: none; box-shadow: 0 0 0 1px var(--ax-lime); }
+.portal .neon-input:focus-visible { outline: 2px solid var(--focus-ring, var(--ax-lime)); outline-offset: 2px; box-shadow: 0 0 0 4px var(--focus-ring-halo, rgba(198,244,50,.2)); }
 .portal .neon-input option { background: var(--ax-panel); }
 .portal-btn {
   border-radius: 2px !important; background: transparent !important; border: 1px solid var(--ax-rule) !important;
@@ -85,6 +86,8 @@
 .crm .assistant-tab { color: var(--ax-bg) !important; background: var(--ax-lime) !important; border-radius: 2px !important; font-family: var(--ax-mono) !important; }
 .crm input, .crm select, .crm textarea { background: var(--bg) !important; color: var(--ink) !important; border-color: var(--line) !important; border-radius: 2px !important; }
 .crm input:focus, .crm select:focus, .crm textarea:focus { border-color: var(--ax-lime) !important; outline: none; }
+.crm :where(input, select, textarea):focus-visible { outline: 2px solid var(--focus-ring, var(--ax-lime)); outline-offset: 1px; }
+.crm .mobile-bar { background: rgba(22, 22, 22, 0.94) !important; border-block-end: 1px solid var(--line); color: var(--ink); }
 .crm .eyebrow, .crm .num, .crm code { font-family: var(--ax-mono); }
 .side-cta { background: var(--ax-lime) !important; color: var(--ax-bg) !important; box-shadow: none !important; border-radius: 2px !important; font-family: var(--ax-mono); text-transform: uppercase; letter-spacing: .06em; }
 .hero-card { background: var(--ax-panel) !important; border: 1px solid var(--ax-rule); border-radius: 4px !important; box-shadow: none !important; }
@@ -166,3 +169,27 @@
 /* Time proposal card: long button labels wrap instead of running off a phone screen. */
 .crm.student .coord .btn, .crm .coord .btn { max-width: 100%; height: auto; min-height: 44px; white-space: normal; line-height: 1.5; padding-block: 8px; text-align: center; margin-block: 8px 0; margin-inline-end: 8px; }
 .coord input[type='datetime-local'] { display: block; width: 100%; margin-top: 6px; }
+
+/* ── Shared keyboard focus-visible baseline & touch hover fallbacks (portal + CRM HUD) ── */
+.crm :where(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring, var(--ax-lime));
+  outline-offset: 2px;
+}
+.crm :is(.chips, .seg, .sidebar nav, .tbl, .tabs) :where(a, button, tr):focus-visible {
+  outline-offset: -2px;
+}
+@media (hover: none) {
+  .portal-btn:hover { border-color: var(--ax-rule) !important; color: var(--ax-paper) !important; }
+  .portal-btn:active { border-color: var(--ax-lime) !important; color: var(--ax-lime) !important; }
+  .portal-btn.solid:hover { background: var(--ax-lime) !important; border-color: var(--ax-lime) !important; color: var(--ax-bg) !important; }
+  .portal-btn.solid:active { background: var(--ax-paper) !important; border-color: var(--ax-paper) !important; color: var(--ax-bg) !important; }
+  .crm .kpi:hover { transform: none; border-color: var(--line); }
+  .crm .kpi.kpi-btn:active { transform: scale(.985); border-color: var(--ax-lime); }
+  .crm .btn:hover { background: var(--panel) !important; border-color: var(--line) !important; }
+  .crm .btn:active { background: var(--line-2) !important; border-color: var(--ax-lime) !important; }
+  .crm .btn.primary:hover { background: var(--ax-lime) !important; border-color: var(--ax-lime) !important; }
+  .crm .btn.primary:active { background: var(--ax-paper) !important; border-color: var(--ax-paper) !important; }
+}
+@media (min-width: 700px) and (max-width: 1100px) {
+  .portal > main > div > .ax-frame { width: min(100%, 460px) !important; }
+}

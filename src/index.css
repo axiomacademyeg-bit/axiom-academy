@@ -26,6 +26,8 @@ html { scroll-behavior: smooth; }
 :root {
   --fs-xs: 12px; --fs-sm: 13px; --fs-base: 15px; --fs-md: 17px; --fs-lg: 20px; --fs-xl: 24px;
   --fs-2xl: clamp(30px, 6vw, 36px); --fs-display: clamp(28px, 6vw, 44px); --fs-numeral: clamp(36px, 9vw, 56px);
+  --focus-ring: #C6F432;
+  --focus-ring-halo: rgba(198, 244, 50, 0.2);
 }
 
 body {
@@ -36,8 +38,11 @@ body {
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
 }
+@supports (overflow: clip) {
+  html, body { overflow-x: clip; }
+}
 
-:focus-visible { outline: 2px solid #C6F432; outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* ── Ruled paper surface ───────────────────────────────────── */
 .ruled {
@@ -262,7 +267,49 @@ html.native body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 
 html.native .crm .sidebar { padding-top: calc(18px + env(safe-area-inset-top)); }
 /* No sideways scrolling in the app; 16px inputs stop iOS from zooming on focus. */
 html.native, html.native body { overflow-x: hidden; max-width: 100%; overscroll-behavior-x: none; }
+@supports (overflow: clip) {
+  html.native, html.native body { overflow-x: clip; }
+}
 html.native input, html.native select, html.native textarea { font-size: 16px !important; }
+
+/* Tablet / touch / iPad keyboard ergonomics for shared portal chrome (/login, /app, /privacy, /delete-account). */
+.portal { min-width: 0; }
+.portal > header, .portal > main { max-width: 100%; }
+html:not(.native) .portal > header {
+  padding-top: max(14px, env(safe-area-inset-top)) !important;
+  padding-left: max(16px, env(safe-area-inset-left)) !important;
+  padding-right: max(16px, env(safe-area-inset-right)) !important;
+}
+html:not(.native) .portal > main {
+  padding-left: max(16px, env(safe-area-inset-left)) !important;
+  padding-right: max(16px, env(safe-area-inset-right)) !important;
+  padding-bottom: calc(64px + env(safe-area-inset-bottom)) !important;
+}
+.portal-btn { justify-content: center; }
+.portal :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.portal .tabs button:focus-visible { outline-offset: -2px; }
+@media (pointer: coarse), (hover: none) {
+  .portal-btn { min-height: 44px; }
+  .portal-btn.sm { min-height: 44px; padding: 8px 14px; }
+  .icon-btn { min-width: 44px; min-height: 44px; }
+  .text-btn { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 6px; }
+  .portal .tabs button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+}
+@media (max-width: 480px) {
+  .portal > header .glass-pill { gap: 8px !important; padding: 6px 8px 6px 10px !important; }
+  .portal > header .glass-pill > a span { font-size: var(--fs-sm) !important; letter-spacing: .1em !important; }
+  .portal > header .portal-btn { padding: 8px 12px; font-size: 13px; }
+}
+@media (hover: none) {
+  .glass-card::after { display: none; }
+  .glass-card:hover { border-color: rgba(255, 255, 255, 0.16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.06), inset 0 0 24px rgba(255, 255, 255, 0.04), 0 18px 50px rgba(20, 4, 10, 0.45); }
+  .portal-btn:hover { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.2); }
+  .portal-btn:active { background: rgba(255, 255, 255, 0.14); border-color: #C6F432; }
+  .text-btn { text-decoration: underline; }
+}
 
 /* /app install page */
 .install-block { display: grid; gap: 12px; padding-top: 20px; margin-top: 20px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
@@ -271,6 +318,16 @@ html.native input, html.native select, html.native textarea { font-size: 16px !i
 .install-steps li::marker { font-weight: 800; color: var(--color-pen-light); }
 .install-chip { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-inline-start: 4px; vertical-align: middle; border-radius: 8px; background: rgba(255, 255, 255, 0.14); }
 .install-warn { padding: 10px 12px; border-radius: 12px; background: rgba(243, 166, 181, 0.16); color: #FFD2DB; font-size: 13.5px; }
+@media (min-width: 700px) {
+  .portal .install:has(.install-block + .install-block) {
+    width: min(100%, 760px) !important;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 0 28px;
+    align-items: start;
+  }
+  .portal .install:has(.install-block + .install-block) > :first-child { grid-column: 1 / -1; }
+}
 
 /* Session journey: agreed → payment link → paid → confirmed */
 .journey-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }

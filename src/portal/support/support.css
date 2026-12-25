@@ -1,5 +1,9 @@
-/* Academic support chat: shared by the student app, the tutor dashboard and the CRM, on the charcoal/lime HUD. */
-.sup { display: grid; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); border: 1px solid #333331; background: #232322; height: min(720px, calc(100dvh - 210px)); min-height: 440px; color: #F2F2EC; }
+/* Academic support chat: shared by the student app, the tutor dashboard and the CRM, on the charcoal/lime HUD.
+   Two-pane list+detail >= 900px, single-pane inside card 700–899px (keeping tablet rail visible), full-screen chat <= 699px. */
+.sup { display: grid; grid-template-columns: minmax(240px, 310px) minmax(0, 1fr); border: 1px solid #333331; background: #232322; height: clamp(400px, calc(100dvh - 190px - env(safe-area-inset-bottom)), 760px); min-height: 400px; color: #F2F2EC; max-width: 100%; }
+@media (min-width: 900px) and (max-width: 1100px) {
+  .sup { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); }
+}
 .sup-list { border-inline-end: 1px solid #333331; overflow-y: auto; min-width: 0; }
 .sup-list li { border-bottom: 1px solid #333331; }
 .sup-list li button { display: grid; gap: 4px; width: 100%; padding: 14px; text-align: start; color: inherit; background: transparent; border: 0; cursor: pointer; transition: background .15s; }
@@ -45,6 +49,7 @@
 @keyframes sup-pulse { 50% { opacity: .25; } }
 .sup-compose textarea { flex: 1; min-width: 0; field-sizing: content; min-height: 44px; max-height: 150px; resize: none; padding: 10px 12px; background: #1C1C1C; color: #F2F2EC; border: 1px solid #3B3B38; font: inherit; font-size: 16px; line-height: 1.45; }
 .sup-compose textarea:focus { outline: none; border-color: #C6F432; }
+.sup-compose textarea:focus-visible { outline: 2px solid #C6F432; outline-offset: 1px; box-shadow: 0 0 0 4px rgba(198, 244, 50, .18); }
 .sup-compose .btn, .sup-compose .icon, .sup-rec .icon, .sup-rec .btn { min-height: 44px; min-width: 44px; justify-content: center; }
 .sup-file { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .sup-file img { height: 72px; max-width: 160px; object-fit: cover; }
@@ -54,25 +59,42 @@
 .sup-panel, .sup-review { display: grid; gap: 10px; padding: 12px 14px; background: #2A2A28; border-bottom: 1px solid #333331; }
 .sup-panel > div, .sup-review > div { display: flex; gap: 8px; flex-wrap: wrap; }
 .sup-review { width: min(420px, 100%); border: 1px solid #F0C062; }
-.sup-check { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.sup-check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .sup-error, .sup-ok { padding: 8px 14px; color: #F0C062; line-height: 1.6; }
 .sup-ok { color: #C6F432; }
 .sup-speed { margin-bottom: 14px; border: 1px solid #333331; padding: 12px 14px; color: #D6D6CF; }
-.sup-speed summary { cursor: pointer; }
+.sup-speed summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .sup-speed ul { margin-top: 10px; display: grid; gap: 6px; }
 .sup-speed li { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
-@media (max-width: 760px) {
-  .sup { grid-template-columns: minmax(0, 1fr); height: calc(100dvh - 200px); }
-  /* An open chat takes the whole phone screen, so the writing box is always in reach. */
-  .sup.has-sel { position: fixed; inset: 0 0 auto; z-index: 60; height: 100dvh; min-height: 0; border: 0; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+/* Tablet portrait (700px–899px): single-pane inside card while keeping the tablet navigation rail visible. */
+@media (max-width: 899px) {
+  .sup { grid-template-columns: minmax(0, 1fr); height: clamp(440px, calc(100dvh - 190px - env(safe-area-inset-bottom)), 820px); }
   .sup-list { border-inline-end: 0; }
   .sup.has-sel .sup-list, .sup:not(.has-sel) .sup-chat { display: none; }
-  .sup .sup-head .sup-back { display: inline-grid; place-items: center; }
+  .sup .sup-head .sup-back { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; }
+  .sup-msg { max-width: 86%; }
+}
+/* Phones & narrow Split View (<= 699px): an open chat takes the whole screen so the composer stays in reach. */
+@media (max-width: 699px) {
+  .sup { height: calc(100dvh - 200px); }
+  .sup.has-sel { position: fixed; inset: 0 0 auto; z-index: 60; height: 100dvh; min-height: 0; border: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   .sup-page:has(.sup.has-sel) .page-head, .sup-page:has(.sup.has-sel) .sup-speed { display: none; }
   .sup-msg { max-width: 90%; }
 }
 @media (prefers-reduced-motion: reduce) { .sup-rec i { animation: none; } }
 /* Admin: who this chat is between, each opening their record */
 .sup-people { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 12px; }
-.sup-people a { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.sup-people a { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; display: inline-flex; align-items: center; min-height: 36px; }
 .sup-people a:hover { color: #C6F432; }
+@media (pointer: coarse), (hover: none) {
+  .sup-list li button { min-height: 60px; }
+  .sup-people a { min-height: 44px; }
+}
+@media (hover: none) {
+  .sup-list li button:hover { background: transparent; }
+  .sup-list li button:active { background: #2A2A28; }
+}
+.sup :is(.sup-list li button, .sup-filter button, .sup-doc, .sup-people a, .sup-back, .sup-speed summary):focus-visible {
+  outline: 2px solid var(--focus-ring, #C6F432);
+  outline-offset: -2px;
+}

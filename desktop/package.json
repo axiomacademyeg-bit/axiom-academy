@@ -1,0 +1,37 @@
+{
+  "name": "axiom-academy-desktop",
+  "productName": "Axiom Academy",
+  "version": "1.0.0",
+  "description": "Axiom Academy for Windows and Mac.",
+  "main": "main.cjs",
+  "private": true,
+  "author": "Axiom Academy",
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac --universal",
+    "dist:win": "electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.axiomacademyeg.desktop",
+    "productName": "Axiom Academy",
+    "artifactName": "AxiomAcademy-${version}-${os}.${ext}",
+    "files": ["main.cjs", "preload.cjs", "package.json"],
+    "directories": { "output": "release", "buildResources": "build" },
+    "mac": { "category": "public.app-category.education", "target": ["dmg"], "hardenedRuntime": true, "gatekeeperAssess": false, "identity": "-", "extendInfo": { "NSMicrophoneUsageDescription": "Axiom Academy uses the microphone for voice notes in support chats." } },
+    "win": { "target": ["nsis"] },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "resetAdHocDarwinSignature": true
+    }
+  }
+}

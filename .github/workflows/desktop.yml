@@ -1,0 +1,76 @@
+# Builds the Axiom Academy desktop app and publishes installers to the media worker's R2 bucket.
+# Run manually after changing desktop/: gh workflow run desktop.yml
+name: Desktop app
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            script: dist:mac
+            file: mac.dmg
+          - os: windows-latest
+            script: dist:win
+            file: win.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: desktop
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run ${{ matrix.script }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Start the built app
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then app=$(ls -d release/mac*/"Axiom Academy.app" | head -1)/Contents/MacOS/"Axiom Academy"; else app="release/win-unpacked/Axiom Academy.exe"; fi
+          out="$RUNNER_TEMP/selftest.json"
+          DESKTOP_SELFTEST_OUT="$out" "$app" --selftest &
+          pid=$!
+          for i in $(seq 90); do [ -s "$out" ] && break; sleep 1; done
+          kill $pid 2>/dev/null || true
+          cat "$out"
+          jq -e '.selftest == true' "$out"
+      - name: Upload installer
+        env:
+          DESKTOP_KEY: ${{ secrets.DESKTOP_RELEASE_KEY }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          f="release/AxiomAcademy-${version}-${{ matrix.file }}"
+          test -f "$f"
+          url="https://media.axiomacademyeg.com/download/$(basename "$f")"
+          id=$(curl -fsS -X POST -H "x-ops-key: $DESKTOP_KEY" "$url?start=1" | jq -r .uploadId)
+          split -b 50m "$f" part_
+          parts='[]'; n=0
+          for p in part_*; do
+            n=$((n + 1))
+            r=$(curl -fsS --retry 3 -X PUT -H "x-ops-key: $DESKTOP_KEY" --data-binary "@$p" "$url?uploadId=$id&part=$n")
+            parts=$(jq -c --argjson r "$r" '. + [$r]' <<<"$parts")
+          done
+          curl -fsS -X POST -H "x-ops-key: $DESKTOP_KEY" -H 'Content-Type: application/json' -d "{\"parts\":$parts}" "$url?uploadId=$id"
+          rm -f part_*
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: desktop
+      - env:
+          DESKTOP_KEY: ${{ secrets.DESKTOP_RELEASE_KEY }}
+        run: |
+          v=$(node -p "require('./desktop/package.json').version")
+          printf '{"version":"%s","win":"AxiomAcademy-%s-win.exe","mac":"AxiomAcademy-%s-mac.dmg"}' "$v" "$v" "$v" > latest.json
+          curl -fsS -X PUT -H "x-ops-key: $DESKTOP_KEY" --data-binary @latest.json https://media.axiomacademyeg.com/download/latest.json

@@ -1,7 +1,7 @@
 /* Student portal — layered on crm.css (same tokens), warmer and more visual. */
 .crm.student .sidebar { background-image: radial-gradient(120% 60% at 0% 0%, rgba(147, 181, 30, 0.32), transparent 60%), radial-gradient(90% 40% at 100% 100%, rgba(198,244,50, 0.25), transparent 60%); }
 .side-cta {
-  display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 4px 12px; height: 42px; border-radius: 12px;
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 4px 12px; height: 42px; border-radius: 12px;
   background: linear-gradient(135deg, #3A3A38, #239AAD); color: #fff; font-weight: 700; text-decoration: none;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 8px 20px rgba(147, 181, 30, 0.35); transition: transform 0.15s, filter 0.15s;
 }
@@ -21,7 +21,7 @@
   content: ''; position: absolute; inset-inline-end: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%;
   border: 30px solid rgba(255, 255, 255, 0.05); pointer-events: none;
 }
-.hero-main { min-width: 0; flex: 1 1 280px; }
+.hero-main { min-width: 0; flex: 1 1 min(100%, 280px); }
 .hero-main .eyebrow { font: 600 var(--fs-xs) 'Chakra Petch', monospace; letter-spacing: 0.2em; text-transform: uppercase; color: #C6F432; }
 .hero-main h2 { font-size: var(--fs-xl); font-weight: 800; margin: 6px 0 4px; }
 .hero-main p { color: rgba(246, 244, 245, 0.78); }
@@ -137,7 +137,7 @@
 .session-note { font-size: var(--fs-sm); padding: 10px 12px; border-radius: 10px; background: #232322; border: 1px solid var(--line-2); color: var(--ink-2); white-space: pre-line; }
 .session-note.tutor { background: rgba(47,163,107,.1); border-color: rgba(47,163,107,.4); }
 .chip-files { list-style: none; display: flex; gap: 6px; flex-wrap: wrap; }
-.chip-files button { all: unset; display: inline-flex; align-items: center; gap: 6px; max-width: 260px; padding: 5px 10px; border-radius: 8px; background: var(--teal-soft); color: #C6F432; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.chip-files button { all: unset; display: inline-flex; align-items: center; gap: 6px; max-width: min(260px, 100%); min-height: 36px; padding: 5px 10px; border-radius: 8px; background: var(--teal-soft); color: #C6F432; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 .chip-files button:hover { filter: brightness(0.96); }
 .chip-files small { color: #3F8D99; font-weight: 500; }
 .session-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -161,7 +161,7 @@
 .choice-wrap:hover .choice-del, .choice-del:focus-visible { opacity: 1; }
 .choice-del:hover { background: rgba(240,192,98,.14); color: #F0C062; }
 @media (hover: none) { .choice-del { opacity: 1; } }
-.choice-confirm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; padding: 8px; border-radius: 12px; background: rgba(255,255,255,.96); border: 1.5px solid rgba(240,192,98,.4); font-size: var(--fs-sm); font-weight: 600; text-align: center; }
+.choice-confirm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; padding: 8px; border-radius: 12px; background: rgba(28,28,28,.96); color: #F2F2EC; border: 1.5px solid rgba(240,192,98,.45); font-size: var(--fs-sm); font-weight: 600; text-align: center; }
 .confirm-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 10px; border-radius: 10px; background: rgba(240,192,98,.12); border: 1px solid rgba(240,192,98,.4); font-size: var(--fs-sm); font-weight: 600; }
 .confirm-bar span { flex: 1; min-width: 160px; }
 
@@ -198,7 +198,8 @@
 @media (max-width: 900px) { .crm.student .main::before { display: none; } }
 
 /* ── Booking slip (after a request) ── */
-.slip-stage { display: grid; justify-items: center; gap: 22px; padding: 4vh 0 2vh; }
+.slip-stage { display: grid; justify-items: center; gap: 22px; padding: 4vh 0 2vh; overflow-x: hidden; }
+@supports (overflow: clip) { .slip-stage { overflow-x: clip; } }
 .slip {
   position: relative; width: min(100%, 460px); border-radius: 18px; overflow: hidden; background: #232322;
   box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 30px 60px -20px rgba(28, 28, 28, 0.35), 0 8px 18px rgba(28, 28, 28, 0.08);
@@ -290,7 +291,11 @@
 .lib-empty { padding: 26px 12px; text-align: center; color: var(--muted); border: 1.5px dashed var(--line); border-radius: 10px; cursor: pointer; margin: 6px 0 0; }
 .lib-empty:hover { border-color: var(--teal); color: var(--teal); }
 .lib-hint { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
-@media (max-width: 760px) { .lib { grid-template-columns: 1fr; } .lib-tree { display: none; } .lib-hint { display: none; } }
+/* Keep library folder tree visible across every tablet width (700px–1366px); collapse only on phones/narrow Split View. */
+@media (min-width: 768px) and (max-width: 1023px) { .lib { grid-template-columns: 196px minmax(0, 1fr); gap: 12px; } }
+@media (min-width: 700px) and (max-width: 767px) { .lib { grid-template-columns: 172px minmax(0, 1fr); gap: 10px; } }
+@media (max-width: 699px) { .lib { grid-template-columns: minmax(0, 1fr); } .lib-tree { display: none; } .lib-hint { display: none; } }
+@media (hover: none) { .lib-hint { display: none; } .lib-row.folder, .lib-row.file { cursor: pointer; } }
 .lib-row.up { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .lib-row.add { border: 1.5px dashed var(--line); margin-top: 6px; color: var(--teal); }
 .lib-row.add:hover { border-color: var(--teal); }
@@ -422,3 +427,27 @@
 .fr-home-banner b { color: var(--teal); }
 .menu-btn { position: relative; }
 .menu-dot { position: absolute; top: 6px; inset-inline-end: 6px; width: 9px; height: 9px; border-radius: 50%; background: #C6F432; box-shadow: 0 0 0 2px #1C1C1C; }
+
+/* Student portal touch targets >= 44px (touch devices only) and keyboard focus-visible */
+@media (pointer: coarse), (hover: none) {
+  .stepper button { min-height: 44px; }
+  .choice { min-height: 52px; padding-inline-end: 46px; }
+  .choice-del { width: 44px; height: 44px; bottom: 4px; inset-inline-end: 4px; }
+  .day-pill { min-width: 68px; min-height: 64px; }
+  .time { min-height: 44px; }
+  .chip-files button { min-height: 44px; }
+  .lib-node { min-height: 44px; }
+  .lib-twist { width: 32px; height: 44px; }
+  .lib-node-main { min-height: 44px; }
+  .lib-crumb { min-height: 44px; display: inline-flex; align-items: center; }
+  .lib-row { min-height: 48px; }
+  .lib-row-main { min-height: 44px; }
+  .crm .fr-tap, .crm .icon.fr-tap { min-height: 44px; min-width: 44px; width: auto; }
+  .crm .icon.fr-tap { width: 44px; height: 44px; }
+  .fr-tab, .fr-menu-item, .friend-pick, .fr-badge { min-height: 44px; }
+  .fr-switch { min-height: 44px; }
+}
+.lib-twist:focus-visible, .lib-node-main:focus-visible, .lib-crumb:focus-visible, .lib-row-main:focus-visible,
+.attendance-choice:focus-visible, .friend-pick:focus-visible, .quick-btn:focus-visible, .stepper button:focus-visible {
+  outline: 2px solid #C6F432; outline-offset: 2px;
+}

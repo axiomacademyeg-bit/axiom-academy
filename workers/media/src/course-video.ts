@@ -8,6 +8,15 @@ export interface CourseVideoEnv {
   GOOGLE_DRIVE_CLIENT_ID: string
   GOOGLE_DRIVE_CLIENT_SECRET: string
   GOOGLE_DRIVE_REFRESH_TOKEN: string
+  DESKTOP_RELEASE_KEY?: string
+  DESKTOP_INSTALLERS?: R2Like
+}
+
+export interface R2Like {
+  get(key: string): Promise<{ body: ReadableStream; size: number } | null>
+  put(key: string, value: ReadableStream | ArrayBuffer | Uint8Array | string, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>
+  createMultipartUpload?(key: string, options?: { httpMetadata?: { contentType?: string } }): Promise<{ uploadId: string }>
+  resumeMultipartUpload?(key: string, uploadId: string): { uploadPart(n: number, body: ReadableStream | ArrayBuffer): Promise<{ partNumber: number; etag: string }>; complete(parts: { partNumber: number; etag: string }[]): Promise<unknown> }
 }
 
 export interface CourseVideoDeps {
@@ -41,6 +50,46 @@ function corsHeaders(env: Pick<CourseVideoEnv, 'SITE_ORIGIN'>, extra: Record<str
     Vary: 'Origin',
     ...extra,
   }
+}
+
+async function secretMatches(provided: string | null, expected: string | undefined) {
+  if (!provided || !expected) return false
+  const a = new TextEncoder().encode(provided), b = new TextEncoder().encode(expected)
+  let diff = a.length ^ b.length
+  for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a[i % (a.length || 1)] ?? 0) ^ (b[i % (b.length || 1)] ?? 0)
+  return diff === 0
+}
+
+export const DESKTOP_FILE = /^(AxiomAcademy-[0-9]+\.[0-9]+\.[0-9]+-(mac|win)\.(dmg|exe)|latest\.json)$/
+
+/** Public installer downloads; uploads are restricted to the release secret and fixed filenames. */
+export async function desktopFiles(req: Request, env: CourseVideoEnv, name: string): Promise<Response> {
+  const bucket = env.DESKTOP_INSTALLERS
+  if (!bucket || !DESKTOP_FILE.test(name)) return new Response('not found', { status: 404 })
+  const url = new URL(req.url), key = `desktop/${name}`, q = url.searchParams
+  if (req.method === 'POST' || (req.method === 'PUT' && q.has('uploadId'))) {
+    if (!await secretMatches(req.headers.get('x-ops-key'), env.DESKTOP_RELEASE_KEY) || !bucket.createMultipartUpload || !bucket.resumeMultipartUpload) return new Response('forbidden', { status: 403 })
+    if (req.method === 'POST' && q.has('start')) return Response.json(await bucket.createMultipartUpload(key, { httpMetadata: { contentType: 'application/octet-stream' } }))
+    const upload = bucket.resumeMultipartUpload(key, String(q.get('uploadId')))
+    if (req.method === 'PUT') {
+      const part = Number(q.get('part'))
+      if (!Number.isInteger(part) || part < 1 || part > 100 || !req.body) return new Response('bad part', { status: 400 })
+      return Response.json(await upload.uploadPart(part, req.body))
+    }
+    const body = await req.json() as { parts?: { partNumber: number; etag: string }[] }
+    if (!Array.isArray(body.parts)) return new Response('bad parts', { status: 400 })
+    await upload.complete(body.parts)
+    return Response.json({ ok: true })
+  }
+  if (req.method === 'PUT') {
+    if (!await secretMatches(req.headers.get('x-ops-key'), env.DESKTOP_RELEASE_KEY) || !req.body) return new Response('forbidden', { status: 403 })
+    await bucket.put(key, req.body, { httpMetadata: { contentType: name.endsWith('.json') ? 'application/json' : 'application/octet-stream' } })
+    return Response.json({ ok: true })
+  }
+  if (req.method !== 'GET') return new Response('method not allowed', { status: 405 })
+  const object = await bucket.get(key)
+  if (!object) return new Response('not found', { status: 404 })
+  return new Response(object.body, { headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': name.endsWith('.json') ? 'application/json' : 'application/octet-stream', 'Content-Length': String(object.size), ...(name.endsWith('.json') ? { 'Cache-Control': 'no-cache' } : { 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'public, max-age=86400' }) } })
 }
 
 async function defaultDriveToken(env: CourseVideoEnv, fetchFn: typeof fetch): Promise<string> {

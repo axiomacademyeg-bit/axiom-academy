@@ -6,7 +6,7 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'dist-ssr', 'brand', 'android', 'ios', '.supabase'])
+const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'dist-ssr', 'brand', 'android', 'ios', '.supabase', 'release'])
 const SKIP_FILES = new Set(['scripts/brand-guard.mjs', 'package-lock.json', 'supabase/migrations/20261108000073_growth_features_exams_referrals_analytics.sql'])
 const TEXT = /\.(ts|tsx|js|mjs|cjs|json|jsonc|html|css|sql|md|txt|xml|webmanifest|svg|toml|yml|yaml)$/i
 

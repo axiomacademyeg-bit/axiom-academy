@@ -132,7 +132,7 @@ function BrainTrainer({ onRuleSaved }: { onRuleSaved: () => void }) {
   }
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
+    <div className="chats-trainer" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
       <div>
         <label className="field" style={{ display: 'block', marginBottom: 12 }}>
           <span>{s.brainPickContact}</span>

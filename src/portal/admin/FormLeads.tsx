@@ -175,7 +175,7 @@ export function FormLeadAlerts() {
   }, [])
   if (!toasts.length) return null
   return (
-    <div style={{ position: 'fixed', insetInlineEnd: 16, bottom: 16, zIndex: 1000, display: 'grid', gap: 8, maxWidth: 'calc(100vw - 32px)' }} role="status" aria-live="polite">
+    <div className="form-lead-toast" style={{ position: 'fixed', insetInlineEnd: 16, bottom: 16, zIndex: 1000, display: 'grid', gap: 8, maxWidth: 'calc(100vw - 32px)' }} role="status" aria-live="polite">
       {toasts.map((l) => (
         <div key={l.id} style={{ background: 'var(--surface, #232322)', color: 'inherit', border: '1px solid var(--line, #333331)', borderRadius: 12, padding: '12px 14px', boxShadow: '0 8px 24px rgba(0,0,0,.15)', width: 320, maxWidth: '100%' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>

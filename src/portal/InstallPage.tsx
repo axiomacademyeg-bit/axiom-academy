@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Download, Smartphone } from 'lucide-react'
+import { Download, Laptop, Smartphone } from 'lucide-react'
 import { captureReferralFromUrl } from '../lib/analytics'
 import Shell, { LogoMark } from './Shell'
 import { useI18n } from './i18n'
 
 const APK_URL = ''
 const APP_STORE_URL = ''
+const DESKTOP_BASE = 'https://media.axiomacademyeg.com/download/'
 
 const T = {
   en: {
@@ -14,6 +15,7 @@ const T = {
     iBtn: 'Download on the App Store', iHint: 'Free on the App Store for iPhone and iPad.',
     aBtn: 'Download the app', aHint: 'If Android asks, allow “Install unknown apps” for your browser, then tap Install.',
     aWeb: 'Or install from Chrome: menu ⋮ → “Add to Home screen”.', installNow: 'Install now', installed: 'Already installed? Open it from your home screen.',
+    computer: 'On your computer', win: 'Download for Windows', mac: 'Download for Mac', dHint: 'The desktop app opens the right Axiom portal for your signed-in role. Recorded courses can use its protected device bridge later.',
   },
   ar: {
     title: 'حمّل تطبيق أكسيوم أكاديمي', sub: 'احجز جلساتك وشارك ملفاتك وتابع مدفوعاتك من هاتفك.',
@@ -21,6 +23,7 @@ const T = {
     iBtn: 'حمّله من App Store', iHint: 'مجاني على App Store للآيفون والآيباد.',
     aBtn: 'تحميل التطبيق', aHint: 'إذا طلب Android ذلك، اسمح «بتثبيت التطبيقات غير المعروفة» لمتصفحك ثم اضغط تثبيت.',
     aWeb: 'أو ثبّته من Chrome: القائمة ⋮ ← «إضافة إلى الشاشة الرئيسية».', installNow: 'ثبّت الآن', installed: 'مثبّت بالفعل؟ افتحه من شاشتك الرئيسية.',
+    computer: 'على الكمبيوتر', win: 'تحميل لـ Windows', mac: 'تحميل لـ Mac', dHint: 'تطبيق الكمبيوتر يفتح بوابة أكسيوم الصحيحة حسب دورك. ويمكن للكورسات المسجلة استخدام جسر الجهاز المحمي لاحقًا.',
   },
 }
 
@@ -37,6 +40,9 @@ export default function InstallPage() {
 
   // Chrome on Android offers a one-tap install for the web app; keep the event so our button can trigger it.
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null)
+  const [desktop, setDesktop] = useState<{ win?: string; mac?: string } | null>(null)
+  const onComputer = !isIOS && !isAndroid
+  useEffect(() => { if (onComputer) void fetch(`${DESKTOP_BASE}latest.json`).then((r) => r.ok ? r.json() : null).then(setDesktop).catch(() => {}) }, [onComputer])
   useEffect(() => {
     captureReferralFromUrl()
     // iPhone/iPad: open the App Store listing right away (the button below stays as a fallback).
@@ -66,6 +72,15 @@ export default function InstallPage() {
               <h2><Smartphone size={18} aria-hidden /> {t.iphone}</h2>
               <a className="portal-btn solid" href={APP_STORE_URL} style={{ justifyContent: 'center' }}><Download size={17} aria-hidden /> {t.iBtn}</a>
               <p className="muted">{t.iHint}</p>
+            </section>
+          )}
+
+          {!standalone && onComputer && desktop && (desktop.win || desktop.mac) && (
+            <section className="install-block">
+              <h2><Laptop size={18} aria-hidden /> {t.computer}</h2>
+              {desktop.win && <a className="portal-btn solid" href={DESKTOP_BASE + desktop.win} style={{ justifyContent: 'center' }}><Download size={17} aria-hidden /> {t.win}</a>}
+              {desktop.mac && <a className="portal-btn ghost" href={DESKTOP_BASE + desktop.mac} style={{ justifyContent: 'center' }}><Download size={17} aria-hidden /> {t.mac}</a>}
+              <p className="muted">{t.dHint}</p>
             </section>
           )}
 

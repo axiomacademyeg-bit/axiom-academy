@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1'
-import { issueCourseToken, streamCourse, type CourseVideoEnv } from '../../workers/media/src/course-video.ts'
+import { desktopFiles, issueCourseToken, streamCourse, type CourseVideoEnv } from '../../workers/media/src/course-video.ts'
 import type { CourseVideoProvider } from '../../workers/media/src/course-provider.ts'
 
 const ENV: CourseVideoEnv = {
@@ -18,6 +18,41 @@ const PRIVATE_ID = '44444444-4444-4444-4444-444444444444'
 const STUDENT_ID = '55555555-5555-5555-5555-555555555555'
 const OTHER_STUDENT_ID = '66666666-6666-6666-6666-666666666666'
 const TUTOR_ID = '77777777-7777-7777-7777-777777777777'
+
+function installerBucket() {
+  const objects = new Map<string, { body: ReadableStream; size: number }>()
+  return {
+    objects,
+    async get(key: string) { return objects.get(key) ?? null },
+    async put(key: string, value: ReadableStream | ArrayBuffer | Uint8Array | string) {
+      const body = typeof value === 'string' || value instanceof ArrayBuffer || value instanceof Uint8Array
+        ? new Response(value as never).body!
+        : value
+      objects.set(key, { body, size: Number(new TextEncoder().encode(typeof value === 'string' ? value : '').byteLength) })
+    },
+    async createMultipartUpload(key: string) { return { uploadId: `upload:${key}` } },
+    resumeMultipartUpload(key: string, _uploadId: string) {
+      return {
+        async uploadPart(partNumber: number, body: ReadableStream) { objects.set(`${key}:${partNumber}`, { body, size: 0 }); return { partNumber, etag: `etag-${partNumber}` } },
+        async complete() { objects.set(key, { body: new Response('installer').body!, size: 9 }) },
+      }
+    },
+  }
+}
+
+Deno.test('desktop installers are public GETs, fixed-name only, and key-protected for uploads', async () => {
+  const bucket = installerBucket()
+  const env = { ...ENV, DESKTOP_RELEASE_KEY: 'release-secret', DESKTOP_INSTALLERS: bucket }
+  await bucket.put('desktop/latest.json', '{"version":"1.0.0"}')
+  const publicGet = await desktopFiles(new Request('https://media.axiomacademyeg.com/download/latest.json'), env, 'latest.json')
+  assertEquals(publicGet.status, 200)
+  const badName = await desktopFiles(new Request('https://media.axiomacademyeg.com/download/anything.exe'), env, 'anything.exe')
+  assertEquals(badName.status, 404)
+  const denied = await desktopFiles(new Request('https://media.axiomacademyeg.com/download/AxiomAcademy-1.0.0-win.exe?start=1', { method: 'POST' }), env, 'AxiomAcademy-1.0.0-win.exe')
+  assertEquals(denied.status, 403)
+  const start = await desktopFiles(new Request('https://media.axiomacademyeg.com/download/AxiomAcademy-1.0.0-win.exe?start=1', { method: 'POST', headers: { 'x-ops-key': 'release-secret' } }), env, 'AxiomAcademy-1.0.0-win.exe')
+  assertEquals(start.status, 200)
+})
 
 function makeFakeFetch(opts: {
   courseStatus?: string

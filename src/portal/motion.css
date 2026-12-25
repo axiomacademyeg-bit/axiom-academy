@@ -45,6 +45,17 @@
 [dir='rtl'].crm .sidebar nav a:hover svg, [dir='rtl'].crm .tutor-nav a:hover svg { transform: translateX(-2px); }
 .crm.crm .tutor-bottom .ax-nav-marker { inset: 0 28% auto; height: 2px; background: #C6F432; }
 .crm.crm .tutor-bottom .ax-nav-marker::before { display: none; }
+/* Tablet icon rail (700px–1100px): vertical lime edge indicator instead of center-left dot; no hover shift. */
+@media (min-width: 700px) and (max-width: 1100px) {
+  .crm.crm .sidebar .ax-nav-marker::before,
+  .crm.crm .tutor-side .ax-nav-marker::before {
+    inset-inline-start: 0; top: 8px; bottom: 8px; height: auto; width: 3px; margin-top: 0;
+  }
+  .crm.crm .sidebar nav a:hover svg,
+  .crm.crm .tutor-nav a:hover svg,
+  [dir='rtl'].crm .sidebar nav a:hover svg,
+  [dir='rtl'].crm .tutor-nav a:hover svg { transform: none; }
+}
 
 /* ── 3. Section index numerals: 01 / 02 / 03 ─────────────── */
 .crm.crm .content, .crm.crm .tutor-main { counter-reset: ax-sec; }
@@ -92,7 +103,7 @@
 .crm.crm .btn.primary:not(:disabled):hover { background: #C6F432 !important; border-color: #F2F2EC !important; }
 .crm.crm :is(.btn, .sh-cta, .side-cta, .tutor-kpi, .quick-btn) { transition: transform .14s var(--ax-expo), background-color .2s, border-color .2s, color .2s; }
 .crm.crm :is(.btn, .sh-cta, .side-cta, .tutor-kpi, .quick-btn):active:not(:disabled) { transform: translateY(1px) scale(.98); }
-.crm.crm :focus-visible { outline: 2px solid #C6F432; outline-offset: 2px; }
+:where(.crm) :focus-visible { outline: 2px solid var(--focus-ring, #C6F432); outline-offset: 2px; }
 
 /* ── 9. Countdown track under the next class ──────────────── */
 .ax-track { position: relative; height: 16px; margin-top: 6px; }
@@ -138,7 +149,20 @@
 .ax-pulse i { width: 7px; height: 7px; background: currentColor; }
 .ax-pulse .ok i { color: #C6F432; animation: ax-breathe 2s ease-in-out infinite; }
 .ax-pulse .bad i { color: #FF8A7A; }
-@media (max-width: 640px) { .ax-pulse > span { flex: 1 1 50%; } .ax-pulse > span:last-child { margin-inline-start: 0; } }
+@media (max-width: 899px) { .ax-pulse > span { border-block-end: 1px solid #2A2A28; } .ax-pulse > span:last-child { margin-inline-start: 0; } }
+@media (max-width: 640px) { .ax-pulse > span { flex: 1 1 50%; } }
+
+@media (hover: none) {
+  .crm.crm .panel, .crm.crm .kpi { background: linear-gradient(180deg, #252524, #212120) !important; }
+  .crm.crm .tutor-kpi, .crm.crm .tutor-hero, .crm.crm .tutor-card { background: rgba(242, 242, 236, .022); }
+  .crm.crm .kpi:hover::before, .crm.crm .kpi:hover::after { transform: none; opacity: .5; }
+  .crm.crm .kpi:hover::before { opacity: 1; }
+  .crm.crm :is(.btn.primary, .sh-cta, .side-cta):not(:disabled):hover::before { transform: translateX(-101%); }
+  [dir='rtl'].crm :is(.btn.primary, .sh-cta, .side-cta):not(:disabled):hover::before { transform: translateX(101%); }
+  .crm.crm .sidebar nav a:hover svg, .crm.crm .tutor-nav a:hover svg,
+  [dir='rtl'].crm .sidebar nav a:hover svg, [dir='rtl'].crm .tutor-nav a:hover svg { transform: none; }
+  .crm.crm .sh-log li:hover time b { transform: none; color: inherit; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .crm.crm *, .crm.crm *::before, .crm.crm *::after, .ax-track *, .ax-pulse * { animation: none !important; transition: none !important; }
@@ -170,3 +194,4 @@
 .ax-zadd { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: 10px; align-items: end; }
 .ax-zadd .field { margin: 0; }
 @media (max-width: 640px) { .ax-zadd { grid-template-columns: 1fr; } .ax-zweek { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 519px) { .ax-zweek { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); } }
