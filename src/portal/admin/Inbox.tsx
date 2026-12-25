@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, Bot, Check, Clock, Inbox as InboxAll, Mic, Paperclip, Send, Square, Trash2, UserRound } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { ExternalLink } from '../../lib/native'
 import { navigate } from '../../lib/router'
 import { matches, phoneKey, useCrm, useS } from './data'
 import { Avatar, Kpi, PageHeader, SearchBox } from './ui'
@@ -92,9 +93,9 @@ function Media({ m, channel, number, label }: { m: Msg; channel: Channel; number
   if (failed) return <span className="ib-media-off"><Paperclip size={13} /> {kind === 'audio' ? label.voiceNote : label.attachment}</span>
   if (!url) return <span className="ib-media-off">{label.loading}</span>
   if (kind === 'audio') return <audio className="ib-audio" controls preload="metadata" src={url} />
-  if (/image|sticker/.test(kind)) return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="" referrerPolicy="no-referrer" /></a>
+  if (/image|sticker/.test(kind)) return <ExternalLink href={url}><img src={url} alt="" referrerPolicy="no-referrer" /></ExternalLink>
   if (kind === 'video') return <video className="ib-video" controls preload="metadata" src={url} />
-  return <a href={url} target="_blank" rel="noreferrer"><Paperclip size={13} /> {label.attachment}</a>
+  return <ExternalLink href={url}><Paperclip size={13} /> {label.attachment}</ExternalLink>
 }
 
 function Face({ t }: { t: Pick<Thread, 'name' | 'id' | 'avatar_url' | 'channel'> }) {
@@ -358,7 +359,7 @@ export default function Inbox() {
                   ) })()}
                 </div>
                 {current.channel !== 'whatsapp' && (
-                  <a className="ib-meta-link" href={`https://business.facebook.com/latest/inbox/${current.channel === 'instagram' ? 'instagram_direct' : 'messenger'}?asset_id=1475712722295847`} target="_blank" rel="noreferrer">{tx.openMeta}</a>
+                  <ExternalLink className="ib-meta-link" href={`https://business.facebook.com/latest/inbox/${current.channel === 'instagram' ? 'instagram_direct' : 'messenger'}?asset_id=1475712722295847`}>{tx.openMeta}</ExternalLink>
                 )}
               </header>
               <div className="ib-desk">

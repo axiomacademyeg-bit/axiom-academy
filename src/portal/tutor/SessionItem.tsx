@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CalendarClock, Check, Clock, Paperclip, Users, Video } from 'lucide-react'
 import { downloadTutorFile } from '../../lib/supabase'
+import { ExternalLink } from '../../lib/native'
 import { Link } from '../../lib/router'
 import LateNote from '../LateNote'
 import { call, localDay, pad, useT, type Item, type Notice } from './api'
@@ -145,7 +146,7 @@ export default function SessionItem({ item: x, standalone = false, materialsActi
         )}
         {x.state === 'confirmed' && mode === 'idle' && (
           <div className="tutor-actions">
-            {x.join_url ? <a className="btn primary" href={x.join_url} target="_blank" rel="noreferrer"><Video size={16} aria-hidden /> {s.join}</a> : <span className="hint">{s.joinSoon}</span>}
+            {x.join_url ? <ExternalLink className="btn primary" href={x.join_url}><Video size={16} aria-hidden /> {s.join}</ExternalLink> : <span className="hint">{s.joinSoon}</span>}
             <button className="ink-link" onClick={() => setMode('change')}>{s.changeConfirmed}</button>
             {x.replacing ? <span className="hint">{s.replacingNote}</span> : !x.id.startsWith('x:') && start.getTime() > now && <button className="ink-link" onClick={() => setMode('cancel')}>{s.cantAttend}</button>}
             {!standalone && <Link className="ink-link" href={`/tutor/sessions/${x.id}`}>{s.openSession}</Link>}

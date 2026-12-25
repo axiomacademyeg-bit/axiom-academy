@@ -4,6 +4,7 @@ import { WatchRecording } from './RecordingPlayer'
 import { CalendarDays, Download, FileText, FolderOpen, Paperclip, PlayCircle, Plus, Trash2, Upload } from 'lucide-react'
 import { supabase, downloadMaterial, removeMaterials, filesOfSession, ALLOWED_TYPES } from '../../lib/supabase'
 import { Link } from '../../lib/router'
+import { ExternalLink } from '../../lib/native'
 import { trackGrowthEvent } from '../../lib/analytics'
 import type { ExamKind, FileRow, Session, Subject } from '../../lib/database.types'
 
@@ -313,7 +314,7 @@ function SessionEntry({ x, fmtDate }: { x: Session; fmtDate: (iso: string) => st
   return (
     <li className="ax-session">
       <header><b>{fmtDate(x.starts_at)}</b><small className="muted">{x.duration}′ · {STATUS[lang][x.status] ?? x.status}</small>
-        {x.recording_drive_id ? <WatchRecording sessionId={x.id} label={s.recording} /> : x.recording_url && <a className="btn sm" href={x.recording_url} target="_blank" rel="noreferrer"><PlayCircle size={14} /> {s.recording}</a>}
+        {x.recording_drive_id ? <WatchRecording sessionId={x.id} label={s.recording} /> : x.recording_url && <ExternalLink className="btn sm" href={x.recording_url}><PlayCircle size={14} /> {s.recording}</ExternalLink>}
       </header>
       {showNotes(x.notes) && <p className="entry-note tutor" dir="auto"><b>{w.tutorNotes}</b> {showNotes(x.notes)}</p>}
       <label className="f ax-mynotes"><span>{w.myNotes}{saved && <em> · {w.saved}</em>}</span>

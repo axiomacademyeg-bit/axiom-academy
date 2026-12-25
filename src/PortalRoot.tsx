@@ -23,8 +23,8 @@ function PortalRoutes({ path }: { path: string }) {
   const rate = path.match(/^\/rate\/([0-9a-f-]{36})$/)
   if (rate) return <Suspense fallback={null}><RatePage token={rate[1]} /></Suspense>
   const verify = path.match(/^\/verify\/([A-Za-z0-9-]+)$/)
-  if (COURSES_ENABLED && verify) return <Suspense fallback={null}><VerifyCertificate code={verify[1]} /></Suspense>
-  if (COURSES_ENABLED && /^\/courses\/[a-z0-9-]+$/.test(path)) return <Suspense fallback={null}><CoursesApp /></Suspense>
+  if (COURSES_ENABLED && !isNative && verify) return <Suspense fallback={null}><VerifyCertificate code={verify[1]} /></Suspense>
+  if (COURSES_ENABLED && !isNative && /^\/courses\/[a-z0-9-]+$/.test(path)) return <Suspense fallback={null}><CoursesApp /></Suspense>
   const page = path === '/app' && !isNative ? <InstallPage /> : path === '/privacy' ? <LegalPage kind="privacy" /> : path === '/delete-account' ? <LegalPage kind="deletion" /> : path === '/login' ? <Login /> : path === '/dashboard' || path.startsWith('/dashboard/') ? <Dashboard /> : path === '/admin' || path.startsWith('/admin/') ? <Admin /> : path === '/tutor' || path.startsWith('/tutor/') ? <Tutor /> : null
   if (page) return <Suspense fallback={null}>{page}</Suspense>
   if (isNative) return <Suspense fallback={null}><Login /></Suspense>

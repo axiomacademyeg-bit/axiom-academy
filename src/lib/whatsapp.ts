@@ -1,4 +1,5 @@
 import { fmtIn, zoneCity } from './time'
+import { isNative, openExternal } from './native'
 
 const SITE = 'https://axiomacademyeg.com'
 const ACADEMY_TZ = 'Africa/Cairo'
@@ -13,6 +14,7 @@ export function waLink(phone: string, text: string) {
  * the tab is opened synchronously inside the click, then pointed at the link once it's ready.
  */
 export function openLater() {
+  if (isNative) return { go: (url: string) => { void openExternal(url) }, close: () => {} }
   const w = window.open('about:blank', '_blank')
   return {
     go: (url: string) => { if (w) w.location.href = url; else window.location.href = url },

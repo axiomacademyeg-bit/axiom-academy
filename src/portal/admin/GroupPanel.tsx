@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { ExternalLink, openExternal } from '../../lib/native'
 import type { Session } from '../../lib/database.types'
 import { useCrm, useS } from './data'
 
@@ -94,7 +95,7 @@ export default function GroupPanel({ session }: { session: Session }) {
     setTick((n) => n + 1)
     return res as { url?: string }
   }
-  const viewReceipt = async (id: string) => { const res = await act({ action: 'receipt_url', student_id: id }); if (res?.url) window.open(res.url, '_blank', 'noopener') }
+  const viewReceipt = async (id: string) => { const res = await act({ action: 'receipt_url', student_id: id }); if (res?.url) void openExternal(res.url) }
 
   const save = async (patch: { is_group: boolean; group_size: number | null }) => {
     setBusy(true); setErr(null)
@@ -125,7 +126,7 @@ export default function GroupPanel({ session }: { session: Session }) {
       <input readOnly dir="ltr" value={link} onFocus={(e) => e.currentTarget.select()} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="btn sm" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true) }}>{copied ? t.copied : t.copy}</button>
-        <a className="btn sm primary" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(msg)}`}>{t.wa}</a>
+        <ExternalLink className="btn sm primary" href={`https://wa.me/?text=${encodeURIComponent(msg)}`}>{t.wa}</ExternalLink>
         <select value={size} onChange={(e) => setSize(Number(e.target.value))} aria-label={t.seatsLabel}>{[2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}</select>
         {size !== session.group_size && <button type="button" className="btn sm" disabled={busy} onClick={() => save({ is_group: true, group_size: size })}>{t.save}</button>}
       </div>

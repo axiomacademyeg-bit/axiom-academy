@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ExternalLink, RefreshCw } from 'lucide-react'
+import { ExternalLink as ExternalLinkIcon, RefreshCw } from 'lucide-react'
+import { ExternalLink } from '../../lib/native'
 import { supabase } from '../../lib/supabase'
 import { useS } from './data'
 import { Chips, Empty, PageHeader, Panel } from './ui'
@@ -151,7 +152,7 @@ export default function Posting() {
                       <small>{names[p.platform]} · {t.kinds[p.kind] ?? p.kind} · {new Date(p.posted_at).toLocaleTimeString(locale, { timeZone: TZ, hour: '2-digit', minute: '2-digit' })}</small>
                       <small>{t.likes} {p.likes ?? '—'} · {t.comments} {p.comments ?? '—'}</small>
                     </div>
-                    {p.permalink && <a className="btn sm" href={p.permalink} target="_blank" rel="noreferrer" aria-label={t.open} title={t.open}><ExternalLink size={14} aria-hidden /></a>}
+                    {p.permalink && <ExternalLink className="btn sm" href={p.permalink} aria-label={t.open} title={t.open}><ExternalLinkIcon size={14} aria-hidden /></ExternalLink>}
                   </li>
                 ))}
               </ul>

@@ -3,6 +3,7 @@ import { Globe } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import { navigate } from '../../lib/router'
+import { ExternalLink } from '../../lib/native'
 import { LogoMark } from '../Shell'
 import { call, setExtKey, useT } from './api'
 
@@ -39,7 +40,7 @@ export default function Enter() {
       {status === 'bad' ? (
         <>
           <h1>{s.badTitle}</h1><p>{s.badBody}</p>
-          <a className="btn primary lg" href="https://wa.me/201100359496?text=dashboard" target="_blank" rel="noreferrer">{s.badBtn}</a>
+          <ExternalLink className="btn primary lg" href="https://wa.me/201100359496?text=dashboard">{s.badBtn}</ExternalLink>
         </>
       ) : (
         <>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download, FileText, Mail, MessageCircle, Upload, X } from 'lucide-react'
 import { supabase, downloadMaterial, uploadMaterial, ALLOWED_TYPES } from '../../lib/supabase'
+import { ExternalLink } from '../../lib/native'
 import type { Profile } from '../../lib/database.types'
 import { DAY, matches, useCrm, useS } from './data'
 import { Avatar, Drawer, Empty, Field, Kpi, PageHeader, Pill, SearchBox } from './ui'
@@ -167,7 +168,7 @@ function StudentDrawer({ student, onClose }: { student: Profile; onClose: () => 
   return (
     <Drawer open title={student.full_name || student.email || '—'} subtitle={[student.university, student.major, student.country].filter(Boolean).join(' · ')} onClose={onClose}>
       <div className="contact-row" style={{ flexWrap: 'wrap' }}>
-        {wa && <a className="btn" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer"><MessageCircle size={15} /> WhatsApp</a>}
+        {wa && <ExternalLink className="btn" href={`https://wa.me/${wa}`}><MessageCircle size={15} /> WhatsApp</ExternalLink>}
         {student.email && <a className="btn" href={`mailto:${student.email}`}><Mail size={15} /> <span dir="ltr">{student.email}</span></a>}
         <Pill value={sessions.filter((x) => !x.is_test && x.payment_state === 'paid').length >= 1 ? 'paid' : 'new'} label={sessions.filter((x) => !x.is_test && x.payment_state === 'paid').length >= 3 ? s.tierLoyal : sessions.filter((x) => !x.is_test && x.payment_state === 'paid').length >= 1 ? s.tierActive : s.tierNew} />
         {(student.free_session_credits ?? 0) > 0 && <Pill value="scheduled" label={`🎁 ${s.freeCreditsCol}: ${student.free_session_credits}`} />}
@@ -230,7 +231,7 @@ const CHAT_LIMIT = 1000
 /** Links in logged messages (Drive files, payment links) stay clickable. Everything else is plain text. */
 function ChatText({ text }: { text: string }) {
   return <>{text.split(/(https:\/\/\S+)/g).map((part, i) => part.startsWith('https://')
-    ? <a key={i} href={part} target="_blank" rel="noreferrer noopener" dir="ltr">{part}</a>
+    ? <ExternalLink key={i} href={part} dir="ltr">{part}</ExternalLink>
     : <span key={i}>{part}</span>)}</>
 }
 

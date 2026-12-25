@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core'
 import { supabase, supabaseConfigured } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { homeFor, Link, navigate, safeNext } from '../lib/router'
-import { authRedirect, isNative, openExternal } from '../lib/native'
+import { authRedirect, ExternalLink, isNative, openExternal } from '../lib/native'
 import { isDesktopApp } from '../lib/courseGuard'
 import { captureReferralFromUrl, consumePendingReferralCode, requestTrackingAfterAuth, trackGrowthEvent } from '../lib/analytics'
 import Shell, { CenterMessage, LogoMark } from './Shell'
@@ -186,7 +186,7 @@ export default function Login() {
               </form>
               {!isNative && !booking && (
                 <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--fs-sm)', textAlign: 'center', marginTop: 16 }}>
-                  <a href="https://wa.me/201100359496?text=dashboard" target="_blank" rel="noreferrer">{t.lang === 'English' ? 'مدرّس معانا؟ اطلب لينك الداشبورد على الواتساب' : 'A tutor with us? Get your dashboard link on WhatsApp'}</a>
+                  <ExternalLink href="https://wa.me/201100359496?text=dashboard">{t.lang === 'English' ? 'مدرّس معانا؟ اطلب لينك الداشبورد على الواتساب' : 'A tutor with us? Get your dashboard link on WhatsApp'}</ExternalLink>
                 </p>
               )}
 

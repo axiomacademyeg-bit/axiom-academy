@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, BookOpen, CalendarPlus, FileText, MessageCircleQuestion, Paperclip, Pencil, Play, PlayCircle, Sparkles, Upload, Video } from 'lucide-react'
 import { supabase, filesOfSession, ALLOWED_TYPES, downloadMaterial } from '../../lib/supabase'
 import { Link } from '../../lib/router'
+import { ExternalLink } from '../../lib/native'
 import type { FeedbackAnswer, Session } from '../../lib/database.types'
 import { FeedbackForm } from '../feedback/FeedbackForm'
 import { FB } from '../feedback/shared'
@@ -132,7 +133,7 @@ function SessionCard({ session: x, past }: { session: Session; past: boolean }) 
           {x.status === 'scheduled' && x.admin_approval_status === 'APPROVED' && x.schedule_state === 'confirmed' && !past && (
             (x.links_dispatched_at || start.getTime() - now <= 5 * 60000) && (x.student_join_url ?? x.zoom_link) ? (
               <>
-                <a className="ink-btn solid" href={(x.student_join_url ?? x.zoom_link)!} target="_blank" rel="noreferrer"><Video size={15} /> {s.join}</a>
+                <ExternalLink className="ink-btn solid" href={(x.student_join_url ?? x.zoom_link)!}><Video size={15} /> {s.join}</ExternalLink>
                 {x.zoom_meeting_id && <small className="muted">{s.meetingId} {x.zoom_meeting_id}{x.zoom_passcode && <> · {s.passcode} {x.zoom_passcode}</>}</small>}
               </>
             ) : (
@@ -141,7 +142,7 @@ function SessionCard({ session: x, past }: { session: Session; past: boolean }) 
           )}
           {past && x.tutor_id && x.status !== 'cancelled' && x.status !== 'no_show' && <Link href="/dashboard/ask" className="ink-link"><MessageCircleQuestion size={14} /> {s.ask}</Link>}
           {past && x.recording_drive_id && <WatchRecording sessionId={x.id} label={s.recording} />}
-          {past && !x.recording_drive_id && x.recording_url && ((x.replacement_links ?? 0) > 0 ? <RecordingParts sessionId={x.id} label={s.recording} part={s.part} /> : <a className="ink-btn" href={x.recording_url} target="_blank" rel="noreferrer"><PlayCircle size={15} /> {s.recording}</a>)}
+          {past && !x.recording_drive_id && x.recording_url && ((x.replacement_links ?? 0) > 0 ? <RecordingParts sessionId={x.id} label={s.recording} part={s.part} /> : <ExternalLink className="ink-btn" href={x.recording_url}><PlayCircle size={15} /> {s.recording}</ExternalLink>)}
           {past && x.recording_url && x.recording_ready_at && <small className="muted">{s.recordingUntil} {fmtDate(new Date(Date.parse(x.recording_ready_at) + 48 * 3600e3).toISOString())}</small>}
           {!past && x.subject_id && (
             <>
@@ -211,7 +212,7 @@ function PastSessionCard({ session: x }: { session: Session }) {
       <div className="pc-body">
         <div className={`pc-video${hasRecording ? '' : ' none'}`}>
           {x.recording_drive_id ? <PosterPlay sessionId={x.id} label={s.watch} />
-            : x.recording_url && !((x.replacement_links ?? 0) > 0) ? <a className="pc-poster play" href={x.recording_url} target="_blank" rel="noreferrer" aria-label={s.watch}><span className="pc-play"><Play size={34} fill="currentColor" /></span></a>
+            : x.recording_url && !((x.replacement_links ?? 0) > 0) ? <ExternalLink className="pc-poster play" href={x.recording_url} aria-label={s.watch}><span className="pc-play"><Play size={34} fill="currentColor" /></span></ExternalLink>
             : <div className="pc-poster" aria-hidden>{hasRecording ? <PlayCircle size={56} strokeWidth={1.25} /> : <Video size={34} strokeWidth={1.25} />}</div>}
           <div className="pc-video-bar">
             <span className="pc-label"><Video size={14} aria-hidden /> {s.recording}</span>
@@ -343,5 +344,5 @@ function RecordingParts({ sessionId, label, part }: { sessionId: string; label: 
       .then(({ data }) => { if (live) setParts((data ?? []).map((m) => m.recording_url!)) })
     return () => { live = false }
   }, [sessionId])
-  return <>{parts.map((url, i) => <a key={url} className="ink-btn" href={url} target="_blank" rel="noreferrer"><PlayCircle size={15} /> {parts.length > 1 ? `${label} · ${part} ${i + 1}` : label}</a>)}</>
+  return <>{parts.map((url, i) => <ExternalLink key={url} className="ink-btn" href={url}><PlayCircle size={15} /> {parts.length > 1 ? `${label} · ${part} ${i + 1}` : label}</ExternalLink>)}</>
 }

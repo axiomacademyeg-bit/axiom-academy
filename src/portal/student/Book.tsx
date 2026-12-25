@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, FileText, Folder, Plus, Search, Trash2, UploadCloud, UserRound, Users, X } from 'lucide-react'
 import { supabase, ALLOWED_TYPES, MAX_FILE_BYTES } from '../../lib/supabase'
+import { ExternalLink } from '../../lib/native'
 import { Link, navigate } from '../../lib/router'
 import { trackGrowthEvent } from '../../lib/analytics'
 import { LogoMark } from '../Shell'
@@ -261,7 +262,7 @@ export default function Book() {
                 <input readOnly dir="ltr" value={link} onFocus={(e) => e.currentTarget.select()} />
                 <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                   <button className="btn" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true) }}>{copied ? s.copied : s.copyLink}</button>
-                  <a className="btn primary" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(msg)}`}>{s.shareWa}</a>
+                  <ExternalLink className="btn primary" href={`https://wa.me/?text=${encodeURIComponent(msg)}`}>{s.shareWa}</ExternalLink>
                 </div>
               </div>
             )

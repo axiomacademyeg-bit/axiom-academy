@@ -7,6 +7,7 @@ import { DAY, useCrm, useJourney, useS, type Journey } from './data'
 import { Avatar, Empty, Kpi, PageHeader, Panel } from './ui'
 import type { Lead, Profile, Session } from '../../lib/database.types'
 import { useTick } from '../motion'
+import { ExternalLink } from '../../lib/native'
 
 type Pulse = { heartbeat_age_s: number | null; errors_15m: number; classes_today: number }
 const PULSE_T = {
@@ -457,7 +458,7 @@ export default function Overview() {
                       {new Date(x.starts_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })} · <bdi>{data.subjects.find((sub) => sub.id === x.subject_id)?.title ?? '—'}</bdi> · <bdi>{nameOf(x.tutor_id)}</bdi>
                     </small>
                   </div>
-                  {x.zoom_link && <a className="btn sm" href={x.zoom_link} target="_blank" rel="noreferrer"><Video size={14} /> {s.join}</a>}
+                  {x.zoom_link && <ExternalLink className="btn sm" href={x.zoom_link}><Video size={14} /> {s.join}</ExternalLink>}
                 </li>
               ))}
             </ul>

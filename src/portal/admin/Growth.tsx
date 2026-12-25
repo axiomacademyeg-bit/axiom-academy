@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle, BarChart3, Download, Flame, MessageCircle, Sparkles, Users } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { ExternalLink } from '../../lib/native'
 import { navigate } from '../../lib/router'
 import { useS } from './data'
 import { Empty, Kpi, PageHeader, Panel, Pill } from './ui'
@@ -381,9 +382,9 @@ export default function Growth() {
                         <td className="num">{st.free_session_credits ?? 0}</td>
                         <td>
                           {wa ? (
-                            <a className="btn sm" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+                            <ExternalLink className="btn sm" href={`https://wa.me/${wa}`} onClick={(e) => e.stopPropagation()}>
                               <MessageCircle size={14} /> WhatsApp
-                            </a>
+                            </ExternalLink>
                           ) : '—'}
                         </td>
                       </tr>

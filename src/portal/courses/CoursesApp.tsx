@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen, Check, Copy, Flag, Play, Search, Share2, Video, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { ExternalLink } from '../../lib/native'
 import { Link, navigate, usePath } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
 import { useI18n } from '../i18n'
@@ -420,7 +421,7 @@ function CourseDetail({ course, categories }: { course: Course | null; categorie
             {preview && <button type="button" className="co-share-primary" onClick={() => void openLecturePreview(preview)}><Play size={16} aria-hidden />{t.watchPreview}</button>}
             <Link href={askLiveHref}><Video size={16} aria-hidden />{t.askLive}</Link>
             <button type="button" onClick={() => void copyShare()}><Copy size={16} aria-hidden />{copied ? t.shareCopied : t.shareCopy}</button>
-            <a href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener noreferrer"><Share2 size={16} aria-hidden />{t.shareWhatsApp}</a>
+            <ExternalLink href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}><Share2 size={16} aria-hidden />{t.shareWhatsApp}</ExternalLink>
           </div>
           <div className="co-mobile-preview">{preview ? <Preview courseId={course.id} lectureId={preview.id} label={t.watchPreview} forceOpen={previewTrigger} /> : <div className="co-preview co-placeholder">{t.noPreview}</div>}</div>
           <section><h2>{t.learn}</h2><ul className="co-points">{course.learning_points.map((x) => <li key={x}><Check size={16} aria-hidden />{x}</li>)}</ul></section>

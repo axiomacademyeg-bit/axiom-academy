@@ -9,6 +9,7 @@ import { WatchRecording } from '../student/RecordingPlayer'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Download, FileText, FlaskConical, List, MessageCircle, Plus, RefreshCw, Send, Video, X } from 'lucide-react'
 import { supabase, filesOfSession, downloadMaterial } from '../../lib/supabase'
+import { ExternalLink, openExternal } from '../../lib/native'
 import type { Session, SessionStatus } from '../../lib/database.types'
 import { DAY, toLocalInput, useCrm, useS } from './data'
 import { deviceTimeZone, fmtIn, zoneCity } from '../../lib/time'
@@ -315,7 +316,7 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
     if (!folder) { setNotice(s.confirmFailed); return }
     const fallbackText = res?.fallback_text ?? failure?.fallback_text
     if (!fallbackText) { setNotice(s.tutorNotifyFailed); return }
-    window.open(waLink(tutor.phone, fallbackText), '_blank', 'noopener')
+    void openExternal(waLink(tutor.phone, fallbackText))
     setNotice(s.waFallback)
     setSent(false)
   }
@@ -387,10 +388,10 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
 
   const openWhatsApp = () => {
     if (!student?.phone) return
-    window.open(waLink(student.phone, studentMessage({
+    void openExternal(waLink(student.phone, studentMessage({
       lang, studentName: student.full_name, studentTz, subject: subject?.title ?? 'Session',
       startsAt: shownAt, duration: session.duration, zoom: session.zoom_link, pending: session.schedule_state !== 'confirmed',
-    })), '_blank', 'noopener')
+    })))
   }
 
   return (
@@ -404,9 +405,9 @@ function EditSession({ session, onClose }: { session: Session; onClose: () => vo
         : <><TimePair iso={session.starts_at} studentTz={studentTz} /><div><Pill value={session.status} /></div></>}
       {notice && <p className="agree-error" role="alert">{notice}</p>}
       <div className="contact-row">
-        {session.zoom_link && <a className="btn" href={session.zoom_link} target="_blank" rel="noreferrer"><Video size={15} /> {s.join}</a>}
+        {session.zoom_link && <ExternalLink className="btn" href={session.zoom_link}><Video size={15} /> {s.join}</ExternalLink>}
         {session.recording_drive_id && <WatchRecording sessionId={session.id} label={s.recording} />}
-        {!session.recording_drive_id && session.recording_url && <a className="btn" href={session.recording_url} target="_blank" rel="noreferrer"><Video size={15} /> {s.recording}</a>}
+        {!session.recording_drive_id && session.recording_url && <ExternalLink className="btn" href={session.recording_url}><Video size={15} /> {s.recording}</ExternalLink>}
         <button type="button" className="btn" disabled={!student?.phone} title={student?.phone ? undefined : s.noPhone} onClick={openWhatsApp}><MessageCircle size={15} /> {s.messageStudent}</button>
       </div>
 

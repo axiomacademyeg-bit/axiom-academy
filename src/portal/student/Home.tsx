@@ -3,6 +3,7 @@ import { COURSES_ENABLED } from '../../lib/features'
 import { showNotes } from '../notes'
 import { ArrowRight, BookOpen, CalendarClock, CalendarPlus, Check, Clock, FolderUp, PlayCircle, Video } from 'lucide-react'
 import { Link } from '../../lib/router'
+import { ExternalLink } from '../../lib/native'
 import { Pill } from '../admin/ui'
 import { useStudent, useT } from './data'
 import { supabase } from '../../lib/supabase'
@@ -90,7 +91,7 @@ export default function Home() {
             </div>
             <div className="sh-act">
               {canJoin
-                ? <a className="sh-cta" href={(next.student_join_url ?? next.zoom_link)!} target="_blank" rel="noreferrer"><Video size={18} /> {s.join}</a>
+                ? <ExternalLink className="sh-cta" href={(next.student_join_url ?? next.zoom_link)!}><Video size={18} /> {s.join}</ExternalLink>
                 : <small>{next.admin_approval_status === 'APPROVED' ? s.joinTMinus5 : s.joinSoon}</small>}
             </div>
           </div>

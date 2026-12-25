@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { MessageCircle, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { ExternalLink } from '../../lib/native'
 import { Link, navigate } from '../../lib/router'
 import { DAY, matches, useJourney, useS } from './data'
 import { Avatar, Chips, Empty, Kpi, PageHeader, SearchBox } from './ui'
@@ -145,7 +146,7 @@ export default function FormLeads() {
                         <span className={`ax-step ${journey.paid(st?.id) ? 'on' : ''}`}>{sx.step.paid}</span>
                       </span>) })()}</td>
                     <td className="hide-sm muted">{fmtDate(l.created_at)}</td>
-                    <td>{wa && <a className="btn" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={15} /> {t.wa}</a>}</td>
+                    <td>{wa && <ExternalLink className="btn" href={wa}><MessageCircle size={15} /> {t.wa}</ExternalLink>}</td>
                   </tr>
                 )
               })}

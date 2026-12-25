@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useT } from './data'
+import { ExternalLink } from '../../lib/native'
 
 /** The invite link of a group class: copy it or share it on WhatsApp. */
 export default function GroupInvite({ code, subject, start }: { code: string; subject: string; start: Date }) {
@@ -15,7 +16,7 @@ export default function GroupInvite({ code, subject, start }: { code: string; su
       <input readOnly dir="ltr" value={link} onFocus={(e) => e.currentTarget.select()} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="btn sm" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true) }}>{copied ? s.copied : s.copyLink}</button>
-        <a className="btn sm primary" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(msg)}`}>{s.shareWa}</a>
+        <ExternalLink className="btn sm primary" href={`https://wa.me/?text=${encodeURIComponent(msg)}`}>{s.shareWa}</ExternalLink>
       </div>
     </div>
   )

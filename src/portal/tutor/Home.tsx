@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { COURSES_ENABLED } from '../../lib/features'
 import { CalendarClock, ChevronRight, LifeBuoy, Video } from 'lucide-react'
 import { Link } from '../../lib/router'
+import { ExternalLink } from '../../lib/native'
 import { call, useT, type Item, type Notice } from './api'
 import { CountdownTrack, CountUp } from '../motion'
 
@@ -132,7 +133,7 @@ export default function Home({ items, unread, onDone }: Props) {
             <CountdownTrack start={nextStart} end={nextEnd} now={now} />
             <div className="tutor-actions">
               {next.join_url ? (
-                <a className="btn primary" href={next.join_url} target="_blank" rel="noreferrer"><Video size={16} aria-hidden /> {s.join}</a>
+                <ExternalLink className="btn primary" href={next.join_url}><Video size={16} aria-hidden /> {s.join}</ExternalLink>
               ) : (
                 <span className="hint">{s.joinSoon}</span>
               )}

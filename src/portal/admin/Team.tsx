@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Brain, Link2, Pencil, Star, Trash2, UserPlus, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { ExternalLink } from '../../lib/native'
 import { useAuth } from '../../lib/auth'
 import { Link as A, navigate } from '../../lib/router'
 import type { AppRole, Profile, Session } from '../../lib/database.types'
@@ -413,6 +414,6 @@ function WaLink({ p }: { p: Profile }) {
   }).eq('id', p.id))
   if (p.wa_user_id && !fresh) return <span className="tag" title={s.waLinkedHint}>✓ {s.waLinked}</span>
   return fresh
-    ? <a className="wa-code" dir="ltr" href={`https://wa.me/201100359496?text=${encodeURIComponent('LINK ' + p.wa_link_code)}`} target="_blank" rel="noreferrer">{s.waSend} <b>LINK {p.wa_link_code}</b> → +20 110 035 9496</a>
+    ? <ExternalLink className="wa-code" dir="ltr" href={`https://wa.me/201100359496?text=${encodeURIComponent('LINK ' + p.wa_link_code)}`}>{s.waSend} <b>LINK {p.wa_link_code}</b> → +20 110 035 9496</ExternalLink>
     : <button className="btn sm" disabled={!p.phone} title={p.phone ? s.waLinkHint : s.noPhone} onClick={make}>{s.waLink}</button>
 }

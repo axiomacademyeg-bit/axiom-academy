@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Award, CheckCircle2, ChevronLeft, ChevronRight, Flag, List, MessageSquare, PlayCircle, RotateCcw, Star, Video } from 'lucide-react'
 import { Link, usePath } from '../../lib/router'
 import { supabase } from '../../lib/supabase'
+import { openFile } from '../../lib/native'
 import { useAuth } from '../../lib/auth'
 import { useI18n } from '../i18n'
 import { courseStrings } from '../courses/strings'
@@ -209,7 +210,7 @@ export default function Learning() {
     setCertBusy(false)
     if (err || !data?.ok || !data.url) { setNotice(e.errGeneric); return }
     if (data.certificate) setCert(data.certificate)
-    window.open(data.url, '_blank', 'noopener,noreferrer')
+    void openFile(data.url)
   }
 
   const sendRefund = async (ev: FormEvent) => {

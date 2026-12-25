@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Columns3, Mail, MessageCircle, Phone, Plus, Rows3, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { ExternalLink } from '../../lib/native'
 import { navigate } from '../../lib/router'
 import type { Lead, LeadStatus } from '../../lib/database.types'
 import { DAY, matches, toLocalInput, useCrm, useJourney, useS } from './data'
@@ -178,7 +179,7 @@ function LeadDrawer({ lead, onClose }: { lead: Lead | null; onClose: () => void 
   return (
     <Drawer open title={lead.name} subtitle={`${lead.source} · ${fmtDate(lead.created_at)}`} onClose={onClose}>
       <div className="contact-row">
-        {wa && <a className="btn" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer"><MessageCircle size={15} /> WhatsApp</a>}
+        {wa && <ExternalLink className="btn" href={`https://wa.me/${wa}`}><MessageCircle size={15} /> WhatsApp</ExternalLink>}
         {lead.phone && <a className="btn" href={`tel:${lead.phone}`}><Phone size={15} /> <span dir="ltr">{lead.phone}</span></a>}
         {lead.email && <a className="btn" href={`mailto:${lead.email}`}><Mail size={15} /> {s.email}</a>}
       </div>

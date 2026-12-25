@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ListPlus, MessageCircle, Plus, Trash2, X } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import { Link } from '../../lib/router'
+import { ExternalLink } from '../../lib/native'
 import { matches, useS } from './data'
 import { Avatar, Chips, Drawer, Empty, Field, Kpi, PageHeader, SearchBox } from './ui'
 import { L, STATUSES, TRACKS, cap, capNotify, daysLeft, defaultSteps, money, type CapProject, type CapStep, type CapUpdate, type Status, type Track } from '../capstone/shared'
@@ -206,7 +207,7 @@ function ProjectDrawer({ p, t, lang, fmtDate, onClose, onChange }: { p: CapProje
   const wa = waLink(p.phone)
   return (
     <Drawer open title={p.title} subtitle={`${p.ref} · ${fmtDate(p.created_at)}`} onClose={onClose}
-      footer={wa ? <a className="btn" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={15} /> {t.wa}</a> : undefined}>
+      footer={wa ? <ExternalLink className="btn" href={wa}><MessageCircle size={15} /> {t.wa}</ExternalLink> : undefined}>
       <StageRail status={p.status} lx={lx} />
 
       <div className="cap-sec">

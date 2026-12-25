@@ -2,6 +2,7 @@
 // We fabricate the student's design and guide them; copy never says we do the project for them.
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { openFile } from '../../lib/native'
 
 export type Track = 'pcb' | 'mechanical' | 'software' | 'review'
 export type Status = 'new' | 'reviewing' | 'quoted' | 'accepted' | 'in_progress' | 'ready' | 'delivered' | 'declined'
@@ -85,10 +86,9 @@ export async function uploadCapFile(projectId: string, file: File) {
 }
 
 export async function openCapFile(path: string) {
-  const w = window.open('', '_blank')
   const { data, error } = await supabase.storage.from('capstone-files').createSignedUrl(path, 300)
-  if (error || !data) { w?.close(); alert(error?.message ?? 'Could not open the file'); return }
-  if (w) w.location.href = data.signedUrl; else window.location.href = data.signedUrl
+  if (error || !data) { alert(error?.message ?? 'Could not open the file'); return }
+  await openFile(data.signedUrl)
 }
 
 /** Tell the other side (WhatsApp/push for the student, a WhatsApp card for the admins). Never blocks the UI. */

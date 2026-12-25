@@ -1,6 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { Capacitor } from '@capacitor/core'
-import { Browser } from '@capacitor/browser'
+import { isNative, openFile, saveFile } from './native'
 import type { Database } from './database.types'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -62,10 +61,7 @@ export async function downloadMaterial(f: { id: string; storage_path: string; or
     body: JSON.stringify({ action: 'download', file_id: f.id }),
   })
   if (!r.ok) throw new Error('download_failed')
-  const href = URL.createObjectURL(await r.blob())
-  const a = Object.assign(document.createElement('a'), { href, download: f.original_name })
-  document.body.appendChild(a); a.click(); a.remove()
-  setTimeout(() => URL.revokeObjectURL(href), 60000)
+  await saveFile(await r.blob(), f.original_name)
 }
 
 /** Tutors have no table access: their files stream through the `tutor` function, which checks the session is theirs. */
@@ -81,10 +77,7 @@ export async function downloadTutorFile(sessionId: string, f: { id: string; name
     body: JSON.stringify(ext ? { action: 'ext_file', session_id: sessionId, file_id: f.id, key: extKey } : { action: 'file', session_id: sessionId, file_id: f.id }),
   })
   if (!r.ok || (ext && r.headers.get('content-type')?.includes('application/json'))) throw new Error('download_failed')
-  const href = URL.createObjectURL(await r.blob())
-  const a = Object.assign(document.createElement('a'), { href, download: f.name })
-  document.body.appendChild(a); a.click(); a.remove()
-  setTimeout(() => URL.revokeObjectURL(href), 60000)
+  await saveFile(await r.blob(), f.name)
 }
 
 /** Remove stored copies (Drive or old Storage) before their rows are deleted. */
@@ -105,7 +98,7 @@ export function filesOfSession<F extends { id: string; session_id: string | null
 
 /** Start a browser download from a URL. In the app, the system browser handles it (WebViews can't download). */
 export function startDownload(url: string) {
-  if (Capacitor.isNativePlatform()) Browser.open({ url })
+  if (isNative) void openFile(url)
   else window.location.assign(url)
 }
 

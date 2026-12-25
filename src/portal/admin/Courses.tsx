@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
+import { ExternalLink, openFile } from '../../lib/native'
 import type { Course, CourseCategory, CourseOrder, CourseReview, Coupon, Enrollment } from '../../lib/database.types'
 import { useS } from './data'
 import './courses-admin.css'
@@ -125,7 +126,7 @@ export default function Courses() {
     if (!path) return
     const { data, error: e } = await supabase.storage.from('course-receipts').createSignedUrl(path, 60)
     if (e || !data) return setNotice(t.error)
-    window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
+    void openFile(data.signedUrl)
   }
 
   const savePricing = async (c: Course) => {
@@ -472,7 +473,7 @@ export default function Courses() {
               {abandoned.length === 0 ? <p>{t.empty}</p> : abandoned.map((row) => (
                 <div key={row.order_id} style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, borderTop: '1px solid #41413e', paddingTop: 10 }}>
                   <div><b>{row.student_name}</b><p>{row.course_title} · {row.amount_egp} EGP{row.referral_code ? ` · ${t.referral}: ${row.referral_code}` : ''}</p></div>
-                  {row.wa_link && <a className="btn sm" href={row.wa_link} target="_blank" rel="noopener noreferrer" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>{t.openWa}</a>}
+                  {row.wa_link && <ExternalLink className="btn sm" href={row.wa_link} style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>{t.openWa}</ExternalLink>}
                 </div>
               ))}
             </section>

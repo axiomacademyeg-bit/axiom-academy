@@ -3,6 +3,7 @@ import { App } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { SplashScreen } from '@capacitor/splash-screen'
+import { createElement, type AnchorHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 import { navigate, safeNext } from './router'
 
 /** True inside the Android/iOS app (Capacitor), false on the website. */
@@ -17,10 +18,72 @@ export function authRedirect(next: string | null) {
   return isNative ? `${APP_SCHEME}://login${query}` : `${window.location.origin}/login${query}`
 }
 
+function safeUrl(value: string): URL | null {
+  if (!value.trim()) return null
+  try {
+    const parsed = new URL(value)
+    return ['http:', 'https:', 'mailto:', 'tel:'].includes(parsed.protocol) ? parsed : null
+  } catch { return null }
+}
+
 /** Open a URL outside the app (Zoom, WhatsApp, downloads, Google sign-in). */
 export async function openExternal(url: string) {
-  if (isNative) await Browser.open({ url })
-  else window.open(url, '_blank', 'noopener')
+  const parsed = safeUrl(url)
+  if (!parsed) return
+  if (parsed.protocol === 'mailto:' || parsed.protocol === 'tel:') {
+    window.location.href = parsed.href
+    return
+  }
+  if (isNative) await Browser.open({ url: parsed.href })
+  else window.open(parsed.href, '_blank', 'noopener,noreferrer')
+}
+
+/** External destinations must not navigate a native WebView away from the portal. */
+export function ExternalLink({ href, children, onClick, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { children?: ReactNode }) {
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    onClick?.(event)
+    if (event.defaultPrevented) return
+    const parsed = safeUrl(href ?? '')
+    if (!parsed) { event.preventDefault(); return }
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      event.preventDefault()
+      void openExternal(parsed.href)
+    }
+  }
+  const isHttp = /^https?:$/i.test(safeUrl(href ?? '')?.protocol ?? '')
+  const props = !isNative && isHttp
+    ? { ...rest, target: rest.target ?? '_blank', rel: rest.rel ?? 'noopener noreferrer' }
+    : rest
+  return createElement('a', { ...props, href, onClick: handleClick }, children)
+}
+
+export async function openFile(url: string) {
+  await openExternal(url)
+}
+
+/** Download on web; in native apps write to cache and present the OS share sheet. */
+export async function saveFile(content: Blob, filename: string) {
+  if (isNative) {
+    const [{ Filesystem, Directory }, { Share }] = await Promise.all([import('@capacitor/filesystem'), import('@capacitor/share')])
+    const data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '')
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(content)
+    })
+    const cleaned = [...filename].map((c) => (c.charCodeAt(0) < 32 || '\\/:*?"<>|'.includes(c) ? '_' : c)).join('').trim()
+    const match = cleaned.match(/^(.*?)(\.[A-Za-z0-9]{1,12})$/)
+    const extension = match?.[2] ?? ''
+    const stem = (match?.[1] ?? cleaned).replace(/^\.+/, '').replace(/\.+$/, '') || 'file'
+    const name = `${stem.slice(0, Math.max(1, 120 - extension.length))}${extension}`
+    const { uri } = await Filesystem.writeFile({ path: name, data, directory: Directory.Cache })
+    await Share.share({ title: name, files: [uri] }).catch(() => {})
+    return
+  }
+  const href = URL.createObjectURL(content)
+  const a = Object.assign(document.createElement('a'), { href, download: filename })
+  document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(href), 60000)
 }
 
 /** Native wiring, run once before React renders. No-op on the website. */

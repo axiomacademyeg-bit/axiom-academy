@@ -2,6 +2,7 @@ import { useI18n } from './i18n'
 import { useEffect, useRef, useState } from 'react'
 import { Check, CreditCard, Receipt, CalendarCheck, Handshake, Upload, ExternalLink } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { openFile } from '../lib/native'
 import { trackGrowthEvent } from '../lib/analytics'
 import type { Session } from '../lib/database.types'
 
@@ -136,7 +137,7 @@ export default function SessionJourney({ session, admin = false, onChanged }: { 
 
   const openReceipt = async () => {
     const { data } = await supabase.functions.invoke<{ url?: string }>('admin-assistant', { body: { action: 'receipt_url', session_id: session.id } })
-    if (data?.url) window.open(data.url, '_blank', 'noopener,noreferrer')
+    if (data?.url) void openFile(data.url)
   }
 
   // Scenario 16: a short receipt keeps the upload open for the rest of the amount.

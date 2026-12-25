@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, CalendarPlus, Check, Clock, FileText, Flag, Mic, Paperclip, Send, ShieldCheck, Square, Trash2, X } from 'lucide-react'
 import { Link } from '../../lib/router'
+import { ExternalLink, openFile } from '../../lib/native'
 import { useI18n } from '../i18n'
 import { ACCEPT, needsMe, prepareFile, sendMessage, support, usePoll, useRecorder, type Message, type Role, type Thread, type TutorSpeed } from './api'
 import { SUPPORT_STRINGS } from './strings'
@@ -213,10 +214,10 @@ function Attachment({ m, s }: { m: Message; s: S }) {
     return data?.url ?? null
   }, [m.id])
   useEffect(() => { if (m.kind === 'file') return; const id = setTimeout(() => void get(), 0); return () => clearTimeout(id) }, [get, m.kind])
-  if (m.kind === 'file') return <button type="button" className="sup-doc" onClick={async () => { const u = await get(); if (u) window.location.assign(u) }}><FileText size={18} aria-hidden /> <span dir="auto">{m.file_name}</span>{bad && <small>{s.err.generic}</small>}</button>
+  if (m.kind === 'file') return <button type="button" className="sup-doc" onClick={async () => { const u = await get(); if (u) await openFile(u) }}><FileText size={18} aria-hidden /> <span dir="auto">{m.file_name}</span>{bad && <small>{s.err.generic}</small>}</button>
   if (bad) return <button type="button" className="sup-doc" onClick={() => { setBad(false); void get() }}>{s.retry}</button>
   if (!url) return <span className="sup-load">{s.loading}</span>
-  return m.kind === 'voice' ? <audio controls preload="metadata" src={url} /> : <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="" /></a>
+  return m.kind === 'voice' ? <audio controls preload="metadata" src={url} /> : <ExternalLink href={url}><img src={url} alt="" /></ExternalLink>
 }
 
 function Review({ m, s, busy, onDecide }: { m: Message; s: S; busy: boolean; onDecide: (approve: boolean, text?: string) => Promise<unknown> }) {

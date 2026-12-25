@@ -3,6 +3,7 @@ import { Download, Laptop, Smartphone } from 'lucide-react'
 import { captureReferralFromUrl } from '../lib/analytics'
 import Shell, { LogoMark } from './Shell'
 import { useI18n } from './i18n'
+import { ExternalLink } from '../lib/native'
 
 const APK_URL = ''
 const APP_STORE_URL = ''
@@ -46,7 +47,7 @@ export default function InstallPage() {
   useEffect(() => {
     captureReferralFromUrl()
     // iPhone/iPad: open the App Store listing right away (the button below stays as a fallback).
-    if (isIOS) window.location.href = APP_STORE_URL
+    if (isIOS && APP_STORE_URL) window.location.href = APP_STORE_URL
     const keep = (e: Event) => { e.preventDefault(); setPrompt(e as InstallPrompt) }
     window.addEventListener('beforeinstallprompt', keep)
     return () => window.removeEventListener('beforeinstallprompt', keep)
@@ -70,7 +71,7 @@ export default function InstallPage() {
           {!standalone && showIOS && (
             <section className="install-block">
               <h2><Smartphone size={18} aria-hidden /> {t.iphone}</h2>
-              <a className="portal-btn solid" href={APP_STORE_URL} style={{ justifyContent: 'center' }}><Download size={17} aria-hidden /> {t.iBtn}</a>
+              <ExternalLink className="portal-btn solid" href={APP_STORE_URL} style={{ justifyContent: 'center' }}><Download size={17} aria-hidden /> {t.iBtn}</ExternalLink>
               <p className="muted">{t.iHint}</p>
             </section>
           )}
@@ -78,8 +79,8 @@ export default function InstallPage() {
           {!standalone && onComputer && desktop && (desktop.win || desktop.mac) && (
             <section className="install-block">
               <h2><Laptop size={18} aria-hidden /> {t.computer}</h2>
-              {desktop.win && <a className="portal-btn solid" href={DESKTOP_BASE + desktop.win} style={{ justifyContent: 'center' }}><Download size={17} aria-hidden /> {t.win}</a>}
-              {desktop.mac && <a className="portal-btn ghost" href={DESKTOP_BASE + desktop.mac} style={{ justifyContent: 'center' }}><Download size={17} aria-hidden /> {t.mac}</a>}
+              {desktop.win && <ExternalLink className="portal-btn solid" href={DESKTOP_BASE + desktop.win} style={{ justifyContent: 'center' }}><Download size={17} aria-hidden /> {t.win}</ExternalLink>}
+              {desktop.mac && <ExternalLink className="portal-btn ghost" href={DESKTOP_BASE + desktop.mac} style={{ justifyContent: 'center' }}><Download size={17} aria-hidden /> {t.mac}</ExternalLink>}
               <p className="muted">{t.dHint}</p>
             </section>
           )}
@@ -87,7 +88,7 @@ export default function InstallPage() {
           {!standalone && showAndroid && (
             <section className="install-block">
               <h2><Smartphone size={18} aria-hidden /> {t.android}</h2>
-              <a className="portal-btn solid" href={APK_URL} download style={{ justifyContent: 'center' }}><Download size={17} aria-hidden /> {t.aBtn}</a>
+              <ExternalLink className="portal-btn solid" href={APK_URL} style={{ justifyContent: 'center' }}><Download size={17} aria-hidden /> {t.aBtn}</ExternalLink>
               <p className="muted">{t.aHint}</p>
               {prompt
                 ? <button type="button" className="portal-btn ghost" style={{ justifyContent: 'center' }} onClick={() => prompt.prompt()}>{t.installNow}</button>
