@@ -794,7 +794,7 @@ function ChartTile({
 
   const { coordsC, coordsP, pathC, pathP, areaC, axisLabels } = useMemo(() => {
     if (points.length === 0) {
-      return { coordsC: [], coordsP: [], pathC: '', pathP: '', areaC: '', axisLabels: [] as string[] }
+      return { coordsC: [], coordsP: [], pathC: '', pathP: '', areaC: '', axisLabels: [] as { label: string; left: number }[] }
     }
     const valsC = points.map((pt) => (Number.isFinite(pt.contacts) ? pt.contacts : 0))
     const valsP = points.map((pt) => (Number.isFinite(pt.paid) ? pt.paid : 0))
@@ -826,16 +826,12 @@ function ChartTile({
         : smoothPath(pPts)
     const aC = `${lC} L ${W} ${H} L 0 ${H} Z`
 
-    const maxTicks = Math.min(6, points.length)
-    const labels: string[] = []
-    if (maxTicks === 1) {
-      labels.push(points[0].label)
-    } else {
-      for (let t = 0; t < maxTicks; t++) {
-        const pi = Math.round((t / (maxTicks - 1)) * (points.length - 1))
-        labels.push(points[pi].label)
-      }
-    }
+    // Each label sits exactly under its own point: every point up to a week, evenly stepped beyond that.
+    const last = points.length - 1
+    const step = last <= 7 ? 1 : Math.ceil(last / 6)
+    const labels = points
+      .map((point, i) => ({ label: point.label, left: last === 0 ? 50 : (i / last) * 100 }))
+      .filter((_, i) => (last - i) % step === 0)
 
     return { coordsC: cPts, coordsP: pPts, pathC: lC, pathP: lP, areaC: aC, axisLabels: labels }
   }, [points])
@@ -1022,8 +1018,13 @@ function ChartTile({
           </div>
 
           <div className="axb-chart-axis" dir="ltr" aria-hidden>
-            {axisLabels.map((label, i) => (
-              <span key={`${label}-${i}`}>{label}</span>
+            {axisLabels.map(({ label, left }, i) => (
+              <span
+                key={`${label}-${i}`}
+                style={{ left: `${left}%`, transform: `translateX(${left < 2 ? 0 : left > 98 ? -100 : -50}%)` }}
+              >
+                {label}
+              </span>
             ))}
           </div>
         </>

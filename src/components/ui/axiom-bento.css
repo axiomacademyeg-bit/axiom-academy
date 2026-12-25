@@ -1128,17 +1128,16 @@
 
 .axb .axb-chart-axis {
   margin-block-start: 10px;
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
+  position: relative;
+  height: 16px;
   font-family: var(--axb-mono);
   font-size: 11px;
   color: var(--axb-muted);
 }
 
 .axb .axb-chart-axis span {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  position: absolute;
+  top: 0;
   white-space: nowrap;
 }
 
