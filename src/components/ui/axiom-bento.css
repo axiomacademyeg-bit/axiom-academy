@@ -1,0 +1,1931 @@
+/* Axiom Academy — Admin Overview Bento Dashboard
+ * Plain CSS with grid, container queries, and logical properties.
+ * Scoped under .axb; every class prefixed axb-. Inherits .crm tokens with dark fallbacks. */
+
+.axb {
+  --axb-bg: var(--bg, #1C1C1C);
+  --axb-tile: var(--panel, #232322);
+  --axb-tile-2: var(--bg-soft, #2A2A28);
+  --axb-tile-deep: #191918;
+  --axb-border: var(--line, #333331);
+  --axb-border-soft: rgba(242, 242, 236, 0.08);
+  --axb-border-hi: rgba(242, 242, 236, 0.16);
+  --axb-ink: var(--ink, #F2F2EC);
+  --axb-ink-2: var(--ink-2, #C9C9C2);
+  --axb-muted: var(--muted, #8A8A85);
+  --axb-dim: var(--ax-dim, #6E6E69);
+  --axb-lime: var(--ax-lime, #C6F432);
+  --axb-lime-deep: var(--ax-lime-2, #93B51E);
+  --axb-lime-ink: #171A0A;
+  --axb-warn: #F0C062;
+  --axb-neutral-1: #E6E6DE;
+  --axb-neutral-2: #A3A39C;
+  --axb-neutral-3: #6E6E69;
+  --axb-neutral-4: #4A4A46;
+  --axb-track: #2D2D2B;
+  --axb-radius: 26px;
+  --axb-font: var(--ax-font, 'Tomorrow', 'Noto Kufi Arabic', sans-serif);
+  --axb-font-ar: 'Noto Kufi Arabic', 'Tomorrow', sans-serif;
+  --axb-mono: 'Chakra Petch', 'Noto Kufi Arabic', monospace;
+  --axb-focus: var(--focus-ring, #C6F432);
+  --axb-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --axb-spring: cubic-bezier(0.34, 1.35, 0.64, 1);
+
+  container-type: inline-size;
+  container-name: axb;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  color: var(--axb-ink);
+  font-family: var(--axb-font);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  box-sizing: border-box;
+  overflow-x: clip;
+}
+
+.axb *,
+.axb *::before,
+.axb *::after {
+  box-sizing: border-box;
+}
+
+.axb[dir='rtl'] {
+  font-family: var(--axb-font-ar);
+}
+
+/* Never letter-space Arabic text */
+.axb[dir='rtl'],
+.axb[dir='rtl'] h2,
+.axb[dir='rtl'] h3,
+.axb[dir='rtl'] p,
+.axb[dir='rtl'] span,
+.axb[dir='rtl'] button,
+.axb[dir='rtl'] dt,
+.axb[dir='rtl'] dd {
+  letter-spacing: 0 !important;
+}
+
+.axb .axb-num {
+  font-family: var(--axb-mono);
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
+}
+
+.axb .axb-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.axb .axb-accent {
+  color: var(--axb-lime);
+}
+
+.axb .axb-warn {
+  color: var(--axb-warn);
+}
+
+.axb button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.axb :where(button, [tabindex='0']):focus-visible {
+  outline: 2px solid var(--axb-focus);
+  outline-offset: 2px;
+}
+
+.axb .axb-tile-funnel :where(button, [tabindex='0']):focus-visible {
+  outline: 2px solid var(--axb-lime-ink);
+  outline-offset: 2px;
+}
+
+/* ── Grid layout (container-driven: 1 col <620px, 2 cols >=620px, 4 cols >=1000px) ── */
+.axb .axb-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+@container axb (min-width: 620px) {
+  .axb .axb-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .axb .axb-tile-hero {
+    grid-column: 1 / -1;
+  }
+
+  .axb .axb-tile-chart {
+    grid-column: 1 / -1;
+  }
+
+  .axb .axb-tile-sources {
+    grid-column: 1;
+    grid-row: 4;
+  }
+
+  .axb .axb-tile-today {
+    grid-column: 1;
+    grid-row: 5;
+  }
+
+  .axb .axb-tile-funnel {
+    grid-column: 2;
+    grid-row: 4 / span 2;
+  }
+
+  .axb .axb-tile-pulse {
+    grid-column: 1 / -1;
+  }
+
+  .axb .axb-tile-events {
+    grid-column: 1 / -1;
+  }
+}
+
+@container axb (min-width: 1000px) {
+  .axb .axb-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .axb .axb-tile-hero {
+    grid-column: 1 / span 2;
+    grid-row: 1;
+  }
+
+  .axb .axb-tile-passes {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .axb .axb-tile-zoom {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  .axb .axb-tile-chart {
+    grid-column: 1 / span 2;
+    grid-row: 2 / span 2;
+  }
+
+  .axb .axb-tile-sources {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  .axb .axb-tile-funnel {
+    grid-column: 4;
+    grid-row: 2 / span 2;
+  }
+
+  .axb .axb-tile-today {
+    grid-column: 3;
+    grid-row: 3;
+  }
+
+  .axb .axb-tile-pulse {
+    grid-column: 1 / span 2;
+    grid-row: 4;
+  }
+
+  .axb .axb-tile-events {
+    grid-column: 3 / span 2;
+    grid-row: 4;
+  }
+}
+
+/* ── Base Tile Shell (26px radius, dark panel slightly lighter than #1C1C1C) ── */
+.axb .axb-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--axb-radius);
+  border: 1px solid var(--axb-border);
+  background: var(--axb-tile);
+  color: var(--axb-ink);
+  padding: 20px;
+  box-shadow: inset 0 1px 0 rgba(242, 242, 236, 0.045);
+}
+
+.axb .axb-tile-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  margin-block-end: 16px;
+  min-width: 0;
+}
+
+.axb .axb-tile-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--axb-muted);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.axb .axb-tile-title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axb .axb-tile-count {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--axb-ink-2);
+  opacity: 0.8;
+}
+
+/* Shared segmented radio pills (Zoom options, Chart ranges) */
+.axb .axb-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--axb-border);
+  background: var(--axb-tile-deep);
+  max-width: 100%;
+}
+
+.axb .axb-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding-inline: 10px;
+  padding-block: 4px;
+  border-radius: 999px;
+  font-family: var(--axb-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--axb-muted);
+  white-space: nowrap;
+  transition: background-color 180ms ease, color 180ms ease, transform 140ms var(--axb-ease);
+}
+
+.axb .axb-pill:hover {
+  color: var(--axb-ink);
+}
+
+.axb .axb-pill:active {
+  transform: scale(0.96);
+}
+
+.axb .axb-pill-on {
+  background: var(--axb-ink);
+  color: var(--axb-bg);
+  font-weight: 600;
+}
+
+.axb .axb-pill-on:hover {
+  color: var(--axb-bg);
+}
+
+/* Status chip */
+.axb .axb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--axb-mono);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(242, 242, 236, 0.06);
+  color: var(--axb-ink-2);
+}
+
+.axb .axb-badge-lime {
+  background: rgba(198, 244, 50, 0.14);
+  color: var(--axb-lime);
+}
+
+.axb .axb-badge-warn {
+  background: rgba(240, 192, 98, 0.16);
+  color: var(--axb-warn);
+}
+
+.axb .axb-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+/* Empty state (finished surface, no dead hole) */
+.axb .axb-empty {
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px 14px;
+  border-radius: 16px;
+  border: 1px dashed var(--axb-border);
+  background: rgba(25, 25, 24, 0.45);
+  text-align: center;
+  color: var(--axb-muted);
+  font-size: 12.5px;
+}
+
+.axb .axb-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--axb-tile-2);
+  color: var(--axb-dim);
+}
+
+/* ── Tile 1: Hero ─────────────────────────────────────── */
+.axb .axb-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px 20px;
+  min-width: 0;
+}
+
+.axb .axb-hero-intro {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.axb .axb-hero-greet {
+  margin: 0;
+  font-size: clamp(22px, 2.8cqi, 30px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+.axb .axb-hero-sub {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--axb-muted);
+  overflow-wrap: anywhere;
+}
+
+.axb .axb-hero-money-wrap {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  text-align: end;
+}
+
+@container axb (max-width: 520px) {
+  .axb .axb-hero-money-wrap {
+    text-align: start;
+  }
+}
+
+.axb .axb-hero-money-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--axb-muted);
+}
+
+.axb .axb-eye-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--axb-muted);
+  background: rgba(242, 242, 236, 0.04);
+  border: 1px solid transparent;
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, transform 140ms var(--axb-ease);
+}
+
+.axb .axb-eye-btn:hover {
+  color: var(--axb-ink);
+  background: rgba(242, 242, 236, 0.08);
+  border-color: var(--axb-border);
+}
+
+.axb .axb-eye-btn:active {
+  transform: scale(0.94);
+}
+
+.axb .axb-hero-money {
+  margin: 4px 0 0;
+  font-size: clamp(24px, 3.2cqi, 34px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--axb-ink);
+  overflow-wrap: anywhere;
+}
+
+.axb .axb-hero-money-long {
+  font-size: clamp(16px, 2cqi, 21px);
+  line-height: 1.25;
+}
+
+/* Clickable KPI metrics strip inside Hero */
+.axb .axb-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 82px), 1fr));
+  gap: 6px;
+  margin-block-start: 16px;
+}
+
+@container axb (max-width: 500px) {
+  .axb .axb-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+.axb .axb-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--axb-border-soft);
+  background: var(--axb-tile-deep);
+  text-align: start;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 160ms var(--axb-ease);
+}
+
+.axb .axb-metric:hover {
+  border-color: var(--axb-border-hi);
+  background: #20201F;
+}
+
+.axb .axb-metric:active {
+  transform: scale(0.985);
+}
+
+.axb .axb-metric-on {
+  border-color: var(--axb-lime);
+  background: rgba(198, 244, 50, 0.1);
+}
+
+.axb .axb-metric-on:hover {
+  border-color: var(--axb-lime);
+  background: rgba(198, 244, 50, 0.14);
+}
+
+.axb .axb-metric-label {
+  width: 100%;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--axb-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axb .axb-metric-on .axb-metric-label {
+  color: var(--axb-ink);
+}
+
+.axb .axb-metric-val-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.axb .axb-metric-val {
+  font-size: clamp(15px, 1.8cqi, 20px);
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--axb-ink);
+  overflow-wrap: anywhere;
+}
+
+.axb .axb-metric-on .axb-metric-val {
+  color: var(--axb-lime);
+}
+
+.axb .axb-metric-trend {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.axb .axb-metric-trend-up {
+  color: var(--axb-lime);
+}
+
+.axb .axb-metric-trend-down {
+  color: var(--axb-warn);
+}
+
+.axb .axb-metric-trend-flat {
+  color: var(--axb-muted);
+}
+
+.axb .axb-metric-hint {
+  width: 100%;
+  font-size: 10.5px;
+  color: var(--axb-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Daily bar strip — explicit fixed height so percentage/scaled bars never collapse */
+.axb .axb-daily {
+  margin-block-start: auto;
+  padding-block-start: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.axb .axb-daily-strip {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 64px;
+  width: 100%;
+  padding-block-start: 4px;
+  border-radius: 10px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.axb .axb-daily-bar-slot {
+  flex: 1 1 0;
+  max-width: 44px;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  min-width: 2px;
+}
+
+.axb .axb-daily-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  transform-origin: bottom;
+  transition: transform 760ms var(--axb-ease), opacity 180ms ease;
+}
+
+.axb .axb-daily-empty-line {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.axb .axb-daily-empty-line span {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--axb-track);
+}
+
+.axb .axb-daily-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--axb-mono);
+  font-size: 11px;
+  color: var(--axb-muted);
+  min-width: 0;
+}
+
+.axb .axb-daily-foot-edge {
+  flex-shrink: 0;
+  max-width: 30%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axb .axb-daily-foot-mid {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  color: var(--axb-ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Tile 2: Class Passes (Fanned Tickets + Frosted Dock) ── */
+.axb .axb-tile-passes {
+  padding-block-end: 0;
+}
+
+.axb .axb-passes-stage {
+  position: relative;
+  margin-inline: -20px;
+  margin-block-start: auto;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  padding-block-start: 6px;
+}
+
+.axb .axb-passes-deck {
+  position: relative;
+  width: 100%;
+}
+
+.axb .axb-pass-btn {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: calc(100% - 32px);
+  max-width: 300px;
+  display: block;
+  border-radius: 16px;
+  text-align: start;
+  overflow: visible;
+  transform-origin: top center;
+  transition: transform 620ms var(--axb-spring), opacity 420ms ease;
+}
+
+.axb .axb-pass-face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-height: 152px;
+  padding: 10px 14px 48px;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow:
+    0 -10px 24px -14px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  transition: transform 260ms var(--axb-ease);
+}
+
+.axb .axb-pass-btn[aria-pressed='false']:hover .axb-pass-face,
+.axb .axb-pass-btn[aria-pressed='false']:focus-visible .axb-pass-face {
+  transform: translateY(-4px);
+}
+
+/* Ticket tone variants: lime for soonest, dark charcoal and warm neutral behind */
+.axb .axb-pass-tone-0 {
+  background: linear-gradient(145deg, #D0F74F 0%, #C6F432 55%, #AFD822 100%);
+  color: var(--axb-lime-ink);
+}
+
+.axb .axb-pass-tone-1 {
+  background: linear-gradient(145deg, #3A3A37 0%, #2D2D2A 100%);
+  color: var(--axb-ink);
+}
+
+.axb .axb-pass-tone-2 {
+  background: linear-gradient(145deg, #423828 0%, #2D271C 100%);
+  color: var(--axb-ink);
+}
+
+.axb .axb-pass-tone-3 {
+  background: linear-gradient(145deg, #313332 0%, #252726 100%);
+  color: var(--axb-ink);
+}
+
+/* CSS-only hover/focus glare (transform + opacity only, no rAF loop) */
+.axb .axb-pass-glare {
+  position: absolute;
+  inset: -15% -40%;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 34%,
+    rgba(255, 255, 255, 0.32) 48%,
+    rgba(255, 255, 255, 0.08) 56%,
+    transparent 68%
+  );
+  opacity: 0;
+  transform: translateX(-45%) skewX(-14deg);
+  transition: transform 680ms var(--axb-ease), opacity 360ms ease;
+}
+
+.axb .axb-pass-btn:hover .axb-pass-glare,
+.axb .axb-pass-btn:focus-visible .axb-pass-glare {
+  opacity: 1;
+  transform: translateX(35%) skewX(-14deg);
+}
+
+.axb .axb-pass-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.axb .axb-pass-subject {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axb .axb-pass-ref {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: rgba(23, 26, 10, 0.14);
+}
+
+.axb .axb-pass-tone-1 .axb-pass-ref,
+.axb .axb-pass-tone-3 .axb-pass-ref {
+  background: rgba(198, 244, 50, 0.14);
+  color: var(--axb-lime);
+}
+
+.axb .axb-pass-tone-2 .axb-pass-ref {
+  background: rgba(240, 192, 98, 0.18);
+  color: var(--axb-warn);
+}
+
+/* Ticket perforation separator */
+.axb .axb-pass-perf {
+  position: relative;
+  margin-block: 10px 9px;
+  border-block-start: 1px dashed currentColor;
+  opacity: 0.24;
+}
+
+.axb .axb-pass-when {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.axb .axb-pass-when-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.9;
+}
+
+.axb .axb-pass-status {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  opacity: 0.78;
+  max-width: 44%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axb .axb-passes-spacer {
+  width: calc(100% - 32px);
+  max-width: 300px;
+  margin-inline: auto;
+  height: 104px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Frosted glass dock that the ticket stack tucks behind */
+.axb .axb-pass-dock {
+  position: relative;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 82px;
+  padding: 12px 20px 16px;
+  background: rgba(35, 35, 34, 0.92);
+  border-block-start: 1px solid rgba(242, 242, 236, 0.11);
+}
+
+@supports ((backdrop-filter: blur(18px)) or (-webkit-backdrop-filter: blur(18px))) {
+  .axb .axb-pass-dock {
+    background: rgba(35, 35, 34, 0.74);
+    backdrop-filter: blur(18px) saturate(1.25);
+    -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  }
+}
+
+.axb .axb-pass-dock-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.axb .axb-pass-dock-student {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--axb-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axb .axb-pass-dock-meta {
+  margin: 3px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--axb-muted);
+  min-width: 0;
+}
+
+.axb .axb-pass-dock-tutor {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axb .axb-pass-dock-open {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  background: rgba(242, 242, 236, 0.08);
+  border: 1px solid var(--axb-border-hi);
+  color: var(--axb-ink);
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 140ms var(--axb-ease);
+}
+
+.axb .axb-pass-dock-open:hover {
+  background: var(--axb-lime);
+  border-color: var(--axb-lime);
+  color: var(--axb-lime-ink);
+}
+
+.axb .axb-pass-dock-open:active {
+  transform: scale(0.95);
+}
+
+.axb[dir='rtl'] .axb-flip {
+  transform: scaleX(-1);
+}
+
+.axb .axb-passes-empty-wrap {
+  padding-block-end: 20px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* ── Tile 3: Zoom Capacity Gauge ──────────────────────── */
+.axb .axb-zoom-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-block: 4px;
+}
+
+.axb .axb-gauge-wrap {
+  position: relative;
+  width: 156px;
+  height: 92px;
+}
+
+.axb .axb-gauge-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.axb .axb-gauge-track {
+  stroke: var(--axb-track);
+}
+
+.axb .axb-gauge-fill {
+  transition: stroke-dashoffset 820ms var(--axb-ease), stroke 260ms ease;
+}
+
+.axb .axb-gauge-needle {
+  transform-origin: 78px 80px;
+  transition: transform 820ms var(--axb-ease);
+}
+
+.axb .axb-zoom-figure {
+  margin: 8px 0 0;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  text-align: center;
+}
+
+.axb .axb-zoom-unit {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--axb-muted);
+}
+
+.axb .axb-zoom-sub {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--axb-muted);
+  text-align: center;
+}
+
+.axb .axb-zoom-pills {
+  margin-block-start: 16px;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+/* ── Tile 4: Contacts vs Paid Chart ───────────────────── */
+.axb .axb-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 24px;
+  min-width: 0;
+}
+
+.axb .axb-chart-stat {
+  min-width: 0;
+}
+
+.axb .axb-chart-key {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--axb-muted);
+}
+
+.axb .axb-swatch-solid {
+  width: 16px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--axb-lime);
+  flex-shrink: 0;
+}
+
+.axb .axb-swatch-dashed {
+  width: 16px;
+  height: 0;
+  border-block-start: 2px dashed var(--axb-neutral-2);
+  flex-shrink: 0;
+}
+
+.axb .axb-chart-val {
+  margin: 4px 0 0;
+  font-size: clamp(20px, 2.5cqi, 24px);
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--axb-ink);
+}
+
+.axb .axb-chart-val-muted {
+  color: var(--axb-ink-2);
+}
+
+.axb .axb-chart-pill-end {
+  margin-inline-start: auto;
+}
+
+/* Chart plot always keeps time running left -> right even in RTL */
+.axb .axb-chart-plot {
+  position: relative;
+  flex: 1;
+  min-height: 210px;
+  margin-block-start: 16px;
+  border-radius: 12px;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.axb .axb-chart-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.axb .axb-chart-gridline {
+  stroke: var(--axb-border);
+  stroke-dasharray: 1 5;
+}
+
+.axb .axb-chart-area {
+  transition: opacity 720ms ease 240ms;
+}
+
+.axb .axb-chart-line-paid {
+  stroke: var(--axb-neutral-2);
+  stroke-dasharray: 5 5;
+}
+
+.axb .axb-chart-line-contacts {
+  stroke: var(--axb-lime);
+  transition: clip-path 1100ms var(--axb-ease);
+}
+
+.axb .axb-chart-cursor {
+  position: absolute;
+  inset-block: 8px;
+  width: 1px;
+  background: var(--axb-border-hi);
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+
+.axb .axb-chart-dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 3px solid var(--axb-tile);
+  background: var(--axb-lime);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.axb .axb-chart-dot-paid {
+  width: 10px;
+  height: 10px;
+  border-width: 2px;
+  background: var(--axb-neutral-2);
+  transition: opacity 160ms ease;
+}
+
+.axb .axb-chart-axis {
+  margin-block-start: 10px;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--axb-mono);
+  font-size: 11px;
+  color: var(--axb-muted);
+}
+
+.axb .axb-chart-axis span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axb .axb-chart-empty {
+  position: relative;
+  flex: 1;
+  min-height: 210px;
+  margin-block-start: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  border: 1px dashed var(--axb-border);
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 42px,
+      rgba(242, 242, 236, 0.04) 42px 43px
+    ),
+    rgba(25, 25, 24, 0.45);
+  color: var(--axb-muted);
+  font-size: 13px;
+  text-align: center;
+  padding: 20px;
+}
+
+/* ── Tile 5: Sources (Segmented Bar + Interactive Legend) ── */
+.axb .axb-sources-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.axb .axb-sources-total {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.05;
+}
+
+.axb .axb-sources-sub {
+  font-size: 12px;
+  color: var(--axb-muted);
+}
+
+.axb .axb-seg-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  height: 34px;
+  width: 100%;
+  margin-block-start: 14px;
+}
+
+.axb .axb-seg-piece {
+  border-radius: 8px;
+  min-width: 6px;
+  height: 100%;
+  cursor: pointer;
+  transform-origin: left;
+  transition: transform 800ms var(--axb-ease), opacity 180ms ease;
+}
+
+.axb[dir='rtl'] .axb-seg-piece {
+  transform-origin: right;
+}
+
+.axb .axb-seg-empty {
+  flex: 1;
+  border-radius: 8px;
+  background: var(--axb-track);
+}
+
+.axb .axb-sources-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.axb .axb-sources-list-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container axb (max-width: 340px) {
+  .axb .axb-sources-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.axb .axb-source-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  text-align: start;
+  transition: background-color 160ms ease, border-color 160ms ease, opacity 180ms ease;
+}
+
+.axb .axb-source-btn:hover {
+  background: rgba(242, 242, 236, 0.05);
+}
+
+.axb .axb-source-btn-on {
+  border-color: var(--axb-lime);
+  background: rgba(198, 244, 50, 0.1);
+}
+
+.axb .axb-source-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.axb .axb-source-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.axb .axb-source-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--axb-ink);
+}
+
+.axb .axb-source-pct {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--axb-muted);
+}
+
+.axb .axb-source-btn-on .axb-source-pct {
+  color: var(--axb-lime);
+  font-weight: 600;
+}
+
+/* ── Tile 6: Funnel (Solid Lime Accent Tile) ──────────── */
+.axb .axb-tile-funnel {
+  background: var(--axb-lime);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--axb-lime-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.axb .axb-tile-funnel .axb-tile-title {
+  color: rgba(23, 26, 10, 0.72);
+  font-weight: 600;
+}
+
+.axb .axb-funnel-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(23, 26, 10, 0.12);
+  color: var(--axb-lime-ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.axb .axb-funnel-rate {
+  margin: 4px 0 0;
+  font-size: clamp(38px, 4.4cqi, 52px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--axb-lime-ink);
+}
+
+.axb .axb-funnel-rate-pct {
+  font-size: 0.44em;
+  margin-inline-start: 2px;
+}
+
+.axb .axb-funnel-rate-label {
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(23, 26, 10, 0.72);
+}
+
+.axb .axb-funnel-steps {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.axb .axb-funnel-step {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 15px;
+  background: rgba(23, 26, 10, 0.095);
+  color: var(--axb-lime-ink);
+  text-align: start;
+  transition: background-color 180ms ease, color 180ms ease, transform 140ms var(--axb-ease);
+}
+
+.axb .axb-funnel-step:hover {
+  background: rgba(23, 26, 10, 0.16);
+}
+
+.axb .axb-funnel-step:active {
+  transform: scale(0.985);
+}
+
+.axb .axb-funnel-step-on {
+  background: var(--axb-lime-ink);
+  color: var(--axb-lime);
+}
+
+.axb .axb-funnel-step-on:hover {
+  background: #232710;
+}
+
+.axb .axb-funnel-step-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.axb .axb-funnel-step-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.axb .axb-funnel-step-nums {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.axb .axb-funnel-step-val {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.axb .axb-funnel-step-pct {
+  font-size: 11px;
+  opacity: 0.72;
+}
+
+.axb .axb-funnel-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(23, 26, 10, 0.14);
+  overflow: hidden;
+}
+
+.axb .axb-funnel-step-on .axb-funnel-track {
+  background: rgba(198, 244, 50, 0.22);
+}
+
+.axb .axb-funnel-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: currentColor;
+  transform-origin: left;
+  transition: transform 820ms var(--axb-ease);
+}
+
+.axb[dir='rtl'] .axb-funnel-fill {
+  transform-origin: right;
+}
+
+.axb .axb-funnel-foot {
+  margin-block-start: auto;
+  padding-block-start: 16px;
+}
+
+.axb .axb-funnel-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 44px;
+}
+
+.axb .axb-funnel-bar {
+  flex: 1;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--axb-lime-ink);
+  transform-origin: bottom;
+  transition: transform 820ms var(--axb-ease);
+}
+
+.axb .axb-funnel-hint {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: rgba(23, 26, 10, 0.76);
+}
+
+/* ── Tile 7: Today Range / Day Timeline ───────────────── */
+.axb .axb-today-clock {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.05;
+}
+
+.axb .axb-today-summary {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--axb-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Timeline keeps time running left -> right even in Arabic */
+.axb .axb-timeline-box {
+  margin-block-start: 16px;
+}
+
+.axb .axb-timeline-track {
+  position: relative;
+  height: 44px;
+  width: 100%;
+}
+
+.axb .axb-timeline-rail {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: var(--axb-track);
+}
+
+.axb .axb-timeline-slot {
+  position: absolute;
+  border-radius: 8px;
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(198, 244, 50, 0.28) 0 5px,
+    rgba(198, 244, 50, 0.11) 5px 10px
+  );
+  box-shadow: inset 0 0 0 1px rgba(198, 244, 50, 0.52);
+  min-width: 6px;
+  transition: opacity 180ms ease, transform 180ms var(--axb-ease);
+  cursor: pointer;
+}
+
+.axb .axb-timeline-slot-hi {
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(198, 244, 50, 0.45) 0 5px,
+    rgba(198, 244, 50, 0.2) 5px 10px
+  );
+  box-shadow: inset 0 0 0 1.5px var(--axb-lime);
+}
+
+.axb .axb-timeline-now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--axb-ink);
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition: left 600ms var(--axb-ease);
+}
+
+.axb .axb-timeline-ticks {
+  margin-block-start: 6px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--axb-muted);
+}
+
+.axb .axb-slot-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 124px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--axb-border) transparent;
+}
+
+.axb .axb-slot-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--axb-border-soft);
+  background: var(--axb-tile-deep);
+  font-size: 12px;
+  text-align: start;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.axb .axb-slot-btn:hover,
+.axb .axb-slot-btn-hi {
+  border-color: rgba(198, 244, 50, 0.55);
+  background: rgba(198, 244, 50, 0.08);
+}
+
+.axb .axb-slot-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--axb-ink);
+  font-weight: 500;
+}
+
+.axb .axb-slot-time {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--axb-muted);
+}
+
+.axb .axb-today-empty {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--axb-border);
+  font-size: 12px;
+  color: var(--axb-muted);
+  text-align: center;
+}
+
+/* ── Tile 8: Pulse / Bar Stream ───────────────────────── */
+.axb .axb-pulse-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.axb .axb-pulse-bars-label {
+  font-size: 12px;
+  color: var(--axb-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axb .axb-pulse-readout {
+  font-size: 12px;
+  color: var(--axb-ink-2);
+  flex-shrink: 0;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axb .axb-stream {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 68px;
+  width: 100%;
+  margin-block-start: 12px;
+  border-radius: 10px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.axb .axb-stream-slot {
+  flex: 1 1 0;
+  max-width: 36px;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  min-width: 2px;
+}
+
+.axb .axb-stream-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 3px;
+  transform-origin: bottom;
+  transition: transform 720ms var(--axb-ease), opacity 180ms ease;
+}
+
+.axb .axb-facts {
+  margin: auto 0 0;
+  padding: 14px 0 0;
+  border-block-start: 1px solid var(--axb-border);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 108px), 1fr));
+  gap: 10px 14px;
+}
+
+.axb .axb-fact {
+  min-width: 0;
+}
+
+.axb .axb-fact dt {
+  font-size: 11px;
+  color: var(--axb-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axb .axb-fact dd {
+  margin: 3px 0 0;
+  font-family: var(--axb-mono);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--axb-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axb .axb-fact-bad dd {
+  color: var(--axb-warn);
+}
+
+.axb .axb-pulse-dot-live {
+  animation: axb-pulse-fade 2.2s ease-in-out infinite;
+}
+
+@keyframes axb-pulse-fade {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* ── Tile 9: Events / Recent Activity ─────────────────── */
+.axb .axb-events-list {
+  list-style: none;
+  margin: -4px -8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 272px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--axb-border) transparent;
+}
+
+.axb .axb-event-item {
+  transition: opacity 420ms ease, transform 480ms var(--axb-ease);
+}
+
+.axb .axb-event-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  text-align: start;
+  transition: background-color 160ms ease, transform 140ms var(--axb-ease);
+}
+
+.axb .axb-event-btn:hover {
+  background: rgba(242, 242, 236, 0.05);
+}
+
+.axb .axb-event-btn:active {
+  transform: scale(0.99);
+}
+
+.axb .axb-event-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  background: var(--axb-tile-2);
+  color: var(--axb-ink-2);
+}
+
+.axb .axb-event-icon-payment {
+  background: rgba(198, 244, 50, 0.14);
+  color: var(--axb-lime);
+}
+
+.axb .axb-event-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.axb .axb-event-title {
+  display: block;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--axb-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axb .axb-event-detail {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--axb-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axb .axb-event-end {
+  flex-shrink: 0;
+  max-width: 38%;
+  text-align: end;
+}
+
+.axb .axb-event-amount {
+  display: block;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--axb-lime);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axb .axb-event-time {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--axb-muted);
+  white-space: nowrap;
+}
+
+/* ── Loading / Null Placeholder Skeletons (calm, non-verbal) ── */
+.axb .axb-skel {
+  border-radius: 8px;
+  background: var(--axb-tile-2);
+  animation: axb-skel-breathe 1.8s ease-in-out infinite;
+}
+
+@keyframes axb-skel-breathe {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+}
+
+.axb .axb-skel-bar-sm {
+  width: 84px;
+  height: 12px;
+}
+
+.axb .axb-skel-pill {
+  width: 52px;
+  height: 22px;
+  border-radius: 999px;
+}
+
+.axb .axb-skel-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-block-start: 16px;
+}
+
+.axb .axb-skel-fact-grid {
+  margin-block-start: auto;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--axb-border);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.axb .axb-skel-fact-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* ── Phone / Touch Ergonomics (>= 44px touch targets) ─── */
+@media (pointer: coarse) {
+  .axb .axb-eye-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .axb .axb-pill {
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+
+  .axb .axb-pass-dock-open {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .axb .axb-source-btn,
+  .axb .axb-slot-btn {
+    min-height: 44px;
+  }
+}
+
+@container axb (max-width: 619px) {
+  .axb .axb-tile {
+    padding: 18px;
+  }
+
+  .axb .axb-passes-stage {
+    margin-inline: -18px;
+  }
+
+  .axb .axb-pass-dock {
+    padding-inline: 18px;
+  }
+
+  .axb .axb-eye-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .axb .axb-pill {
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+
+  .axb .axb-pass-dock-open {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .axb .axb-source-btn,
+  .axb .axb-slot-btn {
+    min-height: 44px;
+  }
+}
+
+/* ── Reduced Motion ───────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .axb *,
+  .axb *::before,
+  .axb *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .axb .axb-pass-glare {
+    display: none;
+  }
+}

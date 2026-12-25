@@ -1,25 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Check, Clock, Eye, EyeOff, Minus, Video, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowRight, Check, Clock, Minus, X } from 'lucide-react'
 import { Link, navigate } from '../../lib/router'
 import { useAuth } from '../../lib/auth'
 import { supabase } from '../../lib/supabase'
 import { DAY, useCrm, useJourney, useS, type Journey } from './data'
-import { Avatar, Empty, Kpi, PageHeader, Panel } from './ui'
+import { Avatar, Empty, PageHeader, Panel } from './ui'
 import type { Lead, Profile, Session } from '../../lib/database.types'
 import { useTick } from '../motion'
-import { ExternalLink } from '../../lib/native'
+import { AxiomBento } from '../../components/ui/axiom-bento'
+import type { AxiomBentoProps, BentoEvent, BentoMetric, BentoPass, BentoSlot } from '../../components/ui/axiom-bento.types'
+import { cairoMinutes, cairoMidnight, cairoMonthKey, chartSeries, dailyContacts, heldBars, latestEvents, moneyDisplay, monthBounds, monthKeysEndingAt, peakOf, statsForMonth, todaySessions, zoomPeaks } from './overview-bento'
 
 type Pulse = { heartbeat_age_s: number | null; errors_15m: number; classes_today: number }
-const PULSE_T = {
-  en: { live: 'Automation live', stalled: 'Automation stalled', tick: 'last tick', errors: 'Errors 15m', today: 'Classes today', cairo: 'Cairo' },
-  ar: { live: 'الأتمتة شغالة', stalled: 'الأتمتة واقفة', tick: 'آخر نبضة', errors: 'أخطاء ١٥ دقيقة', today: 'جلسات النهارده', cairo: 'القاهرة' },
-}
-
 /** One-line live readout: the minute-by-minute automation, recent errors, today's classes, Cairo time. */
-function SystemPulse() {
-  const { lang } = useS()
-  const t = lang === 'ar' ? PULSE_T.ar : PULSE_T.en
-  const now = useTick(1000)
+function useSystemPulse() {
   const [pulse, setPulse] = useState<Pulse | null>(null)
   const [at, setAt] = useState(0)
   useEffect(() => {
@@ -29,18 +23,7 @@ function SystemPulse() {
     const id = setInterval(load, 20000)
     return () => { live = false; clearInterval(id) }
   }, [])
-  if (!pulse) return null
-  const age = pulse.heartbeat_age_s == null ? null : pulse.heartbeat_age_s + Math.round((now - at) / 1000)
-  const ok = age != null && age < 180
-  const clock = new Date(now).toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', second: '2-digit' })
-  return (
-    <div className="ax-pulse" role="status">
-      <span className={ok ? 'ok' : 'bad'}><i aria-hidden />{ok ? t.live : t.stalled}{age != null && <> · {t.tick} <b dir="ltr">{age}s</b></>}</span>
-      <span className={pulse.errors_15m ? 'bad' : 'ok'}>{t.errors} <b dir="ltr">{pulse.errors_15m}</b></span>
-      <span>{t.today} <b dir="ltr">{pulse.classes_today}</b></span>
-      <span>{t.cairo} <b dir="ltr">{clock}</b></span>
-    </div>
-  )
+  return { pulse, at }
 }
 
 type ZHost = { id: string; label: string; zoom_user_id: string; active: boolean; priority: number; last_sync_at: string | null; last_error: string | null }
@@ -49,21 +32,13 @@ const ZOOM_T = {
   ar: { title: 'سعة زوم', hosts: 'الرخص', week: 'الأيام السبعة الجاية', classes: 'حصص', peak: 'في نفس الوقت', ok: 'كفاية', clash: 'تعارض', synced: 'آخر مزامنة', never: 'لسه متزامنش', add: 'إضافة رخصة', label: 'الاسم', email: 'إيميل المستخدم المرخّص', on: 'شغالة', off: 'موقوفة', hint: 'كل رخصة Pro بتشغّل حصة واحدة في نفس الوقت. اشتري رخصة تانية على نفس حساب زوم وضيف إيميلها هنا، والحصص الجديدة هتستخدمها لوحدها.', scope: 'تطبيق زوم ناقصه صلاحية، فبنحسب حصص أكسيوم بس.' },
 }
 
-/** Most classes at once among windows (same sweep as _shared/zoom-capacity.ts peakDuring). */
-function peakOf(list: { s: number; e: number }[], bufMs: number) {
-  const ev = list.flatMap((x) => [[x.s - bufMs / 2, 1], [x.e + bufMs / 2, -1]] as [number, number][]).sort((a, b) => a[0] - b[0] || a[1] - b[1])
-  let cur = 0, peak = 0
-  for (const [, d] of ev) { cur += d; peak = Math.max(peak, cur) }
-  return peak
-}
-
 /** Licensed Zoom hosts and how full the next week is; adding a licence here is all a second account needs (scenario 59). */
-function ZoomPanel() {
+function ZoomPanel({ load }: { load: { capacity: number; buffer_min: number; busy: { s: string; e: string }[] } | null }) {
   const { lang, fmtDate } = useS()
   const t = lang === 'ar' ? ZOOM_T.ar : ZOOM_T.en
   const locale = lang === 'ar' ? 'ar' : 'en-GB'
   const [hosts, setHosts] = useState<ZHost[]>([])
-  const [load, setLoad] = useState<{ capacity: number; buffer_min: number; busy: { s: string; e: string }[] } | null>(null)
+  const [clock] = useState(() => Date.now())
   const [label, setLabel] = useState('')
   const [email, setEmail] = useState('')
   const [err, setErr] = useState('')
@@ -71,18 +46,16 @@ function ZoomPanel() {
   const db = supabase as any
   const refresh = () => {
     void db.from('zoom_hosts').select('*').order('priority').order('created_at').then(({ data }: { data: ZHost[] | null }) => setHosts(data ?? []))
-    const from = new Date(), to = new Date(Date.now() + 7 * DAY)
-    void supabase.rpc('zoom_busy_times' as never, { p_from: from.toISOString(), p_to: to.toISOString() } as never).then(({ data }) => setLoad(data as never))
   }
   useEffect(refresh, []) // eslint-disable-line react-hooks/exhaustive-deps
   const days = useMemo(() => {
     if (!load) return []
     const key = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })
     const by = new Map<string, { s: number; e: number }[]>()
-    for (let i = 0; i < 7; i++) by.set(key(Date.now() + i * DAY), [])
+    for (let i = 0; i < 7; i++) by.set(key(clock + i * DAY), [])
     for (const b of load.busy) { const w = { s: Date.parse(b.s), e: Date.parse(b.e) }; by.get(key(w.s))?.push(w) }
     return [...by].map(([day, list]) => ({ day, n: list.length, peak: peakOf(list, load.buffer_min * 60000) }))
-  }, [load])
+  }, [clock, load])
   const add = async () => {
     setErr('')
     const mail = email.trim().toLowerCase()
@@ -177,8 +150,8 @@ const T = {
     step: { signed: 'اللي سجّلوا', booked: 'اللي طلبوا حصة', paid: 'اللي دفعوا' } as Record<string, string> },
 }
 const PIXEL = '2043131853311080'
-const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-const range = (key: string) => { const [y, mo] = key.split('-').map(Number); return [new Date(y, mo - 1, 1).getTime(), new Date(y, mo, 1).getTime()] as const }
+const monthKey = (d: Date) => cairoMonthKey(d)
+const range = (key: string) => monthBounds(key)
 const pct = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : null)
 /** Same person across a lead and a student account: the last 10 digits of the phone, or the email. */
 type PaidRow = { id: string; student_id: string; amount: number; currency: string; at: string; session_id: string | null }
@@ -270,7 +243,7 @@ function DrillPanel({ drill, cur, journey, t, onClose }: { drill: NonNullable<Dr
 }
 
 export default function Overview() {
-  const { s, fmtDate, fmtMoney, lang } = useS()
+  const { s, fmtDate, fmtMoney, status, lang } = useS()
   const t = lang === 'ar' ? T.ar : T.en
   const { profile } = useAuth()
   const { data, nameOf } = useCrm()
@@ -289,38 +262,37 @@ export default function Overview() {
       .then(({ data: rows }: { data: MetaLead[] | null }) => setMetaLeads(rows ?? []))
   }, [])
 
-  const months = useMemo(() => Array.from({ length: 12 }, (_, i) => { const d = new Date(new Date(now).getFullYear(), new Date(now).getMonth() - i, 1); return monthKey(d) }), [now])
+  const months = useMemo(() => monthKeysEndingAt(new Date(now), 12).reverse(), [now])
 
   const m = useMemo(() => {
     const stats = (key: string) => {
       const [a, b] = range(key)
       const inM = (iso?: string | null) => { if (!iso) return false; const x = new Date(iso).getTime(); return x >= a && x < b }
-      const contactsL = data.leads.filter((l) => inM(l.created_at))
-      const signupsL = data.profiles.filter((p) => p.role === 'student' && inM(p.created_at))
-      const real = data.sessions.filter((x) => !x.is_test)
-      const reqs = real.filter((x) => inM((x as { created_at?: string }).created_at))
+      const month = statsForMonth(data, key, now)
+      const { contacts: contactsL, signups: signupsL, requests: reqs, held: heldL, revenue: rev, sources: bySource } = month
       const cancelled = reqs.filter((x) => x.status === 'cancelled').length
-      const heldL = real.filter((x) => x.status !== 'cancelled' && inM(x.starts_at) && new Date(x.starts_at).getTime() < now)
-      const rev: Record<string, number> = {}
-      const paidL: PaidRow[] = []
-      for (const p of data.payments) if (p.status === 'paid' && inM(p.paid_at)) { paidL.push({ id: p.id, student_id: p.student_id, amount: Number(p.amount), currency: p.currency, at: p.paid_at!, session_id: p.session_id ?? null }); rev[p.currency] = (rev[p.currency] ?? 0) + Number(p.amount) }
-      for (const x of real) if (x.payment_state === 'paid' && inM(x.paid_at) && x.payment_amount) { const c = x.payment_currency ?? 'EGP'; paidL.push({ id: x.id, student_id: x.student_id, amount: Number(x.payment_amount), currency: c, at: x.paid_at!, session_id: x.id }); rev[c] = (rev[c] ?? 0) + Number(x.payment_amount) }
-      paidL.sort((a, b) => b.at.localeCompare(a.at))
+      const paidL: PaidRow[] = month.paid.map((p) => ({ id: p.id, student_id: p.studentId, amount: p.amount, currency: p.currency, at: p.at, session_id: p.sessionId }))
       const contacts = contactsL.length, signups = signupsL.length, held = heldL.length, paid = paidL.length
       const ads = metaLeads.filter((l) => inM(l.created_at))
-      const bySource = Object.entries(data.leads.filter((l) => inM(l.created_at)).reduce<Record<string, number>>((acc, l) => { acc[l.source || '—'] = (acc[l.source || '—'] ?? 0) + 1; return acc }, {})).sort((p, q) => q[1] - p[1])
       const events = Object.entries(capi.filter((e) => e.pixel_id === PIXEL && inM(e.created_at)).reduce<Record<string, Record<string, number>>>((acc, e) => { (acc[e.event_name] ??= {})[e.status] = (acc[e.event_name]?.[e.status] ?? 0) + 1; return acc }, {}))
       return { contacts, signups, requests: reqs.length, cancelled, held, paid, rev, ads, bySource, events, contactsL, signupsL, reqsL: reqs, heldL, paidL }
     }
-    const [y, mo] = month.split('-').map(Number)
-    const cur = stats(month), prev = stats(monthKey(new Date(y, mo - 2, 1)))
+    const cur = stats(month), prev = stats(monthKey(new Date(range(month)[0] - DAY)))
     const byCampaign = Object.entries(cur.ads.reduce<Record<string, number>>((acc, l) => { const k = l.campaign_name || '—'; acc[k] = (acc[k] ?? 0) + 1; return acc }, {})).sort((p, q) => q[1] - p[1])
-    const upcoming = data.sessions.filter((x) => x.status === 'scheduled' && new Date(x.starts_at).getTime() >= now).slice(0, 6)
+    const upcoming = data.sessions.filter((x) => !x.is_test && x.status === 'scheduled' && new Date(x.starts_at).getTime() >= now).slice(0, 6)
     const attention = data.followUps.filter((f) => !f.done && new Date(f.due_at).getTime() < now + DAY).slice(0, 6)
     return { cur, prev, byCampaign, upcoming, attention }
   }, [data, now, month, metaLeads, capi])
 
   const { cur, prev } = m
+  const [zoomLoad, setZoomLoad] = useState<{ capacity: number; buffer_min: number; busy: { s: string; e: string }[] } | null>(null)
+  const { pulse, at: pulseAt } = useSystemPulse()
+  const pulseNow = useTick(5000)
+  useEffect(() => {
+    const from = new Date(now)
+    const to = new Date(now + 7 * DAY)
+    void supabase.rpc('zoom_busy_times' as never, { p_from: from.toISOString(), p_to: to.toISOString() } as never).then(({ data }) => setZoomLoad(data as never))
+  }, [now])
 
   // Who became what: a lead is matched to the student account with the same phone or email.
   const journey = useJourney()
@@ -331,52 +303,82 @@ export default function Overview() {
     return { all: cur.contactsL.length, signed: signed.length, booked: booked.length, paid: paid.length }
   }, [cur.contactsL, journey])
   const [drill, setDrill] = useState<Drill>(null)
-  const pick = (d: NonNullable<Drill>) => setDrill((x) => (x && x.kind === d.kind && x.source === d.source && x.step === d.step ? null : d))
-  const isOn = (kind: DrillKind) => drill?.kind === kind && !drill.source && !drill.step
+  const pick = useCallback((d: NonNullable<Drill>) => setDrill((x) => (x && x.kind === d.kind && x.source === d.source && x.step === d.step ? null : d)), [])
+  const isOn = useCallback((kind: DrillKind) => drill?.kind === kind && !drill.source && !drill.step, [drill])
   const [showRev, setShowRev] = useState(() => localStorage.getItem('ax_show_revenue') === '1')
-  const toggleRev = () => setShowRev((v) => { localStorage.setItem('ax_show_revenue', v ? '0' : '1'); return !v })
+  const toggleRev = useCallback(() => setShowRev((v) => { localStorage.setItem('ax_show_revenue', v ? '0' : '1'); return !v }), [])
   const revenueText = Object.entries(cur.rev).map(([c, n]) => fmtMoney(n, c)).join(' · ') || '—'
   const maxCamp = Math.max(1, ...m.byCampaign.map(([, n]) => n))
   const first = profile?.full_name?.split(' ')[0]
-  const monthLabel = (k: string) => { const [y, mo] = k.split('-').map(Number); return new Date(y, mo - 1, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' }) }
+  const monthLabel = (k: string) => { const [y, mo] = k.split('-').map(Number); return new Date(cairoMidnight(y, mo, 1)).toLocaleDateString(locale, { month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }) }
+  const base = useMemo<Omit<AxiomBentoProps, 'pulse' | 'today'> & { today: Omit<AxiomBentoProps['today'], 'nowMinutes'> }>(() => {
+    const daily = dailyContacts(data, month, now)
+    const scheduled = data.sessions.filter((x) => !x.is_test && x.status === 'scheduled' && Date.parse(x.starts_at) >= now).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at)).slice(0, 4)
+    const todays = todaySessions(data.sessions, now)
+    const z = zoomLoad ? zoomPeaks(zoomLoad.busy, zoomLoad.buffer_min, now) : null
+    const formatDay = (value: string) => new Date(value).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Cairo' })
+    const formatTime = (value: string) => new Date(value).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' })
+    const eventName = (event: ReturnType<typeof latestEvents>[number]) => {
+      if (event.kind === 'contact') return data.leads.find((x) => x.id === event.personId)?.name ?? '—'
+      return event.personId ? nameOf(event.personId) : '—'
+    }
+    // What happened, in words. Never an amount: money shows only through `amount`, which follows the hide switch.
+    const kinds = lang === 'ar' ? { contact: 'تواصل جديد', signup: 'سجّل حساب', request: 'طلب حصة', payment: 'دفعة' } : { contact: 'New contact', signup: 'Signed up', request: 'Class request', payment: 'Payment' }
+    const eventDetail = (event: ReturnType<typeof latestEvents>[number]) => {
+      const ref = event.sessionId ? data.sessions.find((x) => x.id === event.sessionId)?.ref : null
+      const source = event.kind === 'contact' ? data.leads.find((x) => x.id === event.personId)?.source : null
+      return [kinds[event.kind], ref ? `S-${ref}` : null, source ? t.src[source] ?? source : null].filter(Boolean).join(' · ')
+    }
+    const eventOpen = (event: ReturnType<typeof latestEvents>[number]) => event.kind === 'contact' ? `/admin/leads?open=${event.personId ?? ''}` : event.kind === 'signup' ? `/admin/students?open=${event.personId ?? ''}` : event.kind === 'request' ? `/admin/sessions?open=${event.sessionId ?? ''}` : event.payment?.sessionId ? `/admin/sessions?open=${event.payment.sessionId}` : `/admin/students?open=${event.personId ?? ''}`
+    const tB = lang === 'ar' ? {
+      daily: 'التواصل اليومي', money: 'الإيراد', metrics: ['تواصل جديد', 'سجّلوا', 'طلبات حصص', 'مدفوعات', 'جلسات اتعملت'], passes: 'الحصص الجاية', empty: 'مفيش حصص جاية.', open: 'افتح الحصة', bring: 'قدّمها', zoom: 'سعة زوم', classes: 'حصص', clash: 'تعارض', fits: 'كفاية', chart: 'التواصل والمدفوعات', contacts: 'التواصل', paid: 'المدفوعات', sources: 'مصادر التواصل', total: 'الإجمالي', sourceEmpty: 'مفيش تواصل هنا.', funnelTitle: 'من أول تواصل لحد الدفع', rate: 'نسبة التحويل', funnelHint: 'كل رقم قابل للفتح', today: 'حصص النهارده', todayEmpty: 'مفيش حصص النهارده.', events: 'آخر النشاط', eventEmpty: 'مفيش نشاط لسه.', hidden: 'إظهار الإيراد', shown: 'إخفاء الإيراد', capacity: 'الرخص' }
+      : { daily: 'New contacts per day', money: 'Revenue', metrics: ['New contacts', 'Sign-ups', 'Class requests', 'Payments', 'Sessions held'], passes: 'Upcoming classes', empty: 'No upcoming classes.', open: 'Open class', bring: 'Bring forward', zoom: 'Zoom capacity', classes: 'classes', clash: 'clash', fits: 'fits', chart: 'Contacts and payments', contacts: 'Contacts', paid: 'Payments', sources: 'Contact sources', total: 'Total', sourceEmpty: 'No contacts here.', funnelTitle: 'From first contact to payment', rate: 'Conversion rate', funnelHint: 'Every number opens its records', today: "Today's classes", todayEmpty: 'No classes today.', events: 'Latest activity', eventEmpty: 'No activity yet.', hidden: 'Show revenue', shown: 'Hide revenue', capacity: 'Licences' }
+    const metrics: BentoMetric[] = [
+      { id: 'contacts', label: tB.metrics[0], value: cur.contacts, trend: pct(cur.contacts, prev.contacts), active: isOn('contacts'), onClick: () => pick({ kind: 'contacts' }) },
+      { id: 'signups', label: tB.metrics[1], value: cur.signups, trend: pct(cur.signups, prev.signups), active: isOn('signups'), onClick: () => pick({ kind: 'signups' }) },
+      { id: 'requests', label: tB.metrics[2], value: cur.requests, trend: pct(cur.requests, prev.requests), hint: cur.cancelled ? `${cur.cancelled} ${t.requestsHint}` : undefined, active: isOn('requests'), onClick: () => pick({ kind: 'requests' }) },
+      { id: 'paid', label: tB.metrics[3], value: cur.paid, trend: pct(cur.paid, prev.paid), active: isOn('paid'), onClick: () => pick({ kind: 'paid' }) },
+      { id: 'held', label: tB.metrics[4], value: cur.held, trend: pct(cur.held, prev.held), active: isOn('held'), onClick: () => pick({ kind: 'held' }) },
+    ]
+    const latest = latestEvents(data, now)
+    const eventItems: BentoEvent[] = latest.map((event) => ({ id: event.id, kind: event.kind, title: eventName(event), detail: eventDetail(event), time: fmtDate(event.at), amount: event.kind === 'payment' && showRev && event.payment ? fmtMoney(event.payment.amount, event.payment.currency) : undefined, onOpen: () => navigate(eventOpen(event)) }))
+    const steps = [
+      { id: 'all', label: lang === 'ar' ? 'كل التواصل' : 'All contacts', value: funnel.all, active: drill?.kind === 'contacts' && !drill.step && !drill.source, onClick: () => pick({ kind: 'contacts' }) },
+      { id: 'signed', label: t.signedUp, value: funnel.signed, active: drill?.step === 'signed', onClick: () => pick({ kind: 'contacts', step: 'signed' }) },
+      { id: 'booked', label: t.booked, value: funnel.booked, active: drill?.step === 'booked', onClick: () => pick({ kind: 'contacts', step: 'booked' }) },
+      { id: 'paid', label: t.paidStep, value: funnel.paid, active: drill?.step === 'paid', onClick: () => pick({ kind: 'contacts', step: 'paid' }) },
+    ]
+    const slots: BentoSlot[] = todays.map((session) => ({ id: session.id, label: `${nameOf(session.student_id)} · ${data.subjects.find((subject) => subject.id === session.subject_id)?.title ?? '—'}`, start: cairoMinutes(session.starts_at), end: Math.min(1440, cairoMinutes(session.starts_at) + session.duration), onOpen: () => navigate(`/admin/sessions?open=${session.id}`) }))
+    const chartLabel = (key: string, id: string) => new Date(`${key.length === 7 ? `${key}-15` : key}T12:00:00Z`).toLocaleDateString(locale, id === '1W' ? { weekday: 'short', timeZone: 'UTC' } : id === '1Y' ? { month: 'short', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' })
+    const dailyLabel = (key: string) => { const [year, monthNumber, day] = key.split('-').map(Number); return formatDay(new Date(cairoMidnight(year, monthNumber, day)).toISOString()) }
+    return { dir: lang === 'ar' ? 'rtl' : 'ltr', locale, hero: { greeting: s.hello, name: first ?? '', subtitle: new Date(now).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }), moneyLabel: tB.money, money: moneyDisplay(revenueText, showRev), moneyHidden: !showRev, onToggleMoney: toggleRev, toggleLabel: showRev ? tB.shown : tB.hidden, daily: daily.map((x) => ({ label: dailyLabel(x.key), value: x.value })), dailyLabel: tB.daily, metrics }, passes: { title: tB.passes, items: scheduled.map((x): BentoPass => ({ id: x.id, ref: `S-${x.ref ?? ''}`, subject: data.subjects.find((subject) => subject.id === x.subject_id)?.title ?? '—', student: nameOf(x.student_id), tutor: nameOf(x.tutor_id), day: formatDay(x.starts_at), time: formatTime(x.starts_at), status: status(x.status), onOpen: () => navigate(`/admin/sessions?open=${x.id}`) })), empty: tB.empty, openLabel: tB.open, bringForward: tB.bring }, zoom: z ? { title: tB.zoom, unit: tB.capacity, options: z.map((x) => ({ id: x.id, label: x.id === 'today' ? (lang === 'ar' ? 'النهارده' : 'Today') : x.id === 'tomorrow' ? (lang === 'ar' ? 'بكرة' : 'Tomorrow') : (lang === 'ar' ? '٧ أيام' : '7 days'), peak: x.peak, classes: x.classes })), capacity: zoomLoad?.capacity ?? 0, classesLabel: tB.classes, clash: tB.clash, fits: tB.fits } : null, chart: { title: tB.chart, contactsLabel: tB.contacts, paidLabel: tB.paid, ranges: (['1W', '1M', '1Y'] as const).map((id) => ({ id, label: (lang === 'ar' ? { '1W': 'أسبوع', '1M': 'شهر', '1Y': 'سنة' } : { '1W': '7 days', '1M': '30 days', '1Y': '12 months' })[id], points: chartSeries(data, id, now).map((x) => ({ ...x, label: chartLabel(x.label, id) })) })), empty: tB.sourceEmpty }, sources: { title: tB.sources, items: cur.bySource.map(([id, value]) => ({ id, label: t.src[id] ?? id, value, active: drill?.source === id, onClick: () => pick({ kind: 'contacts', source: id }) })), totalLabel: tB.total, empty: tB.sourceEmpty }, funnel: { title: tB.funnelTitle, rateLabel: tB.rate, steps, hint: tB.funnelHint }, today: { title: tB.today, slots, summary: lang === 'ar' ? `${todays.length} حصص · توقيت القاهرة` : `${todays.length} classes · Cairo time`, empty: tB.todayEmpty }, events: { title: tB.events, items: eventItems, empty: tB.eventEmpty } }
+  }, [data, month, now, lang, locale, s.hello, t.signedUp, t.booked, t.paidStep, t.requestsHint, funnel, drill, zoomLoad, showRev, revenueText, first, fmtDate, fmtMoney, nameOf, isOn, pick, toggleRev, status, t.src, cur, prev])
+  const bars = useMemo(() => heldBars(data.sessions, now).map((x) => ({ ...x, label: new Date(`${x.label}T12:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }) })), [data.sessions, now, locale])
+  const pulseAge = pulse?.heartbeat_age_s == null ? null : pulse.heartbeat_age_s + Math.max(0, Math.round((pulseNow - pulseAt) / 1000))
+  const pulseOk = pulseAge != null && pulseAge < 180
+  const tP = lang === 'ar'
+    ? { title: 'نبض النظام', on: 'الأتمتة شغالة', off: 'الأتمتة واقفة', beat: 'آخر نبضة', errors: 'أخطاء ١٥ دقيقة', today: 'حصص النهارده', bars: 'جلسات اتعملت · ٤٢ يوم' }
+    : { title: 'System pulse', on: 'Automation live', off: 'Automation stalled', beat: 'Last heartbeat', errors: 'Errors, 15 min', today: 'Classes today', bars: 'Classes held · 42 days' }
+  const bento: AxiomBentoProps = {
+    ...base,
+    today: { ...base.today, nowMinutes: cairoMinutes(pulseNow) },
+    pulse: pulse ? { title: tP.title, status: pulseOk ? tP.on : tP.off, ok: pulseOk, facts: [{ label: tP.beat, value: pulseAge == null ? '—' : `${pulseAge}s`, bad: !pulseOk }, { label: tP.errors, value: String(pulse.errors_15m), bad: pulse.errors_15m > 0 }, { label: tP.today, value: String(pulse.classes_today) }], bars, barsLabel: tP.bars } : null,
+  }
+  // The names behind a figure open under the board, so bring them into view.
+  const drillRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (drill) drillRef.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }) }, [drill])
 
   return (
     <>
       <PageHeader
-        title={`${s.hello}${first ? `${lang === 'ar' ? '، ' : ', '}${first}` : ''}`}
-        subtitle={new Date(now).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}
+        title={s.overview}
+        subtitle={t.clickHint}
         actions={<label className="field" style={{ margin: 0 }}><span className="sr-only">{t.month}</span>
           <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label={t.month}>{months.map((k) => <option key={k} value={k}>{monthLabel(k)}</option>)}</select></label>}
       />
-      <SystemPulse />
+      <AxiomBento {...bento} />
 
-      <div className="kpis">
-        <Kpi label={t.newContacts} value={cur.contacts} trend={pct(cur.contacts, prev.contacts)} hint={t.vsPrev} onClick={() => pick({ kind: 'contacts' })} active={isOn('contacts')} />
-        <Kpi label={t.signups} value={cur.signups} trend={pct(cur.signups, prev.signups)} hint={t.vsPrev} onClick={() => pick({ kind: 'signups' })} active={isOn('signups')} />
-        <Kpi label={t.requests} value={cur.requests} trend={pct(cur.requests, prev.requests)} hint={cur.cancelled ? `${cur.cancelled} ${t.requestsHint}` : t.vsPrev} onClick={() => pick({ kind: 'requests' })} active={isOn('requests')} />
-        <Kpi label={t.paidCount} value={cur.paid} trend={pct(cur.paid, prev.paid)} hint={t.vsPrev} onClick={() => pick({ kind: 'paid' })} active={isOn('paid')} />
-        <Kpi label={<>{t.revenue} <button type="button" className="icon-btn" onClick={toggleRev} aria-label={showRev ? 'Hide revenue' : 'Show revenue'} title={showRev ? 'Hide' : 'Show'} style={{ marginInlineStart: 6, background: 'none', border: 0, color: 'inherit', cursor: 'pointer', verticalAlign: 'middle' }}>{showRev ? <EyeOff size={15} /> : <Eye size={15} />}</button></>} value={<span style={{ fontSize: showRev && Object.keys(cur.rev).length > 1 ? 20 : undefined }}>{showRev ? revenueText : '••••••'}</span>} />
-        <Kpi label={t.sessionsDone} value={cur.held} onClick={() => pick({ kind: 'held' })} active={isOn('held')} />
-      </div>
-      <p className="ax-clickhint muted">{t.clickHint}</p>
-
-      <section className="ax-funnel" aria-label={t.funnel}>
-        <header><h2>{t.funnel}</h2><small className="muted">{t.funnelHint}</small></header>
-        <ol>
-          {([['all', t.newContacts, funnel.all, undefined], ['signed', t.signedUp, funnel.signed, 'signed'], ['booked', t.booked, funnel.booked, 'booked'], ['paid', t.paidStep, funnel.paid, 'paid']] as const).map(([k, label, n, step], i) => (
-            <li key={k}>
-              <button type="button" className={drill?.kind === 'contacts' && drill.step === step && !drill.source ? 'on' : ''} onClick={() => pick({ kind: 'contacts', step })}>
-                <small>{label}</small>
-                <b dir="ltr">{n}</b>
-                {i > 0 && <em dir="ltr">{funnel.all ? `${Math.round((n / funnel.all) * 100)}%` : '—'}</em>}
-                <span className="ax-fbar" aria-hidden><i style={{ inlineSize: `${funnel.all ? (n / funnel.all) * 100 : 0}%` }} /></span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {drill && <DrillPanel drill={drill} cur={cur} journey={journey} t={t} onClose={() => setDrill(null)} />}
+      <div ref={drillRef} style={{ scrollMarginTop: 80, marginBlock: 16 }}>{drill && <DrillPanel drill={drill} cur={cur} journey={journey} t={t} onClose={() => setDrill(null)} />}</div>
 
       <div className="grid-2">
         <Panel title={t.adLeads} action={<Link href="/admin/form-leads" className="more">{s.viewAll} <ArrowRight size={14} className="flip" /></Link>}>
@@ -415,13 +417,6 @@ export default function Overview() {
               <li key={name}><div className="grow"><b>{name}</b><small>{(st.sent ?? 0)} {t.sent}{st.failed ? ` · ${st.failed} ${t.failed}` : ''}{st.pending ? ` · ${st.pending} ${t.pending}` : ''}</small></div></li>
             ))}</ul>
           )}
-          <h4 style={{ margin: '12px 0 6px' }}>{t.sources}</h4>
-          {cur.bySource.length === 0 ? <Empty>{s.nothing}</Empty> : (
-            <div className="funnel">{cur.bySource.map(([src, n]) => (
-              <button type="button" key={src} className={`funnel-row ax-srcrow ${drill?.source === src ? 'on' : ''}`} onClick={() => { pick({ kind: 'contacts', source: src }); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><span>{t.src[src] ?? src}</span>
-                <div className="bar"><div className="fill fill-contacted" style={{ inlineSize: `${(n / Math.max(1, cur.bySource[0][1])) * 100}%` }} /></div><b>{n}</b></button>
-            ))}</div>
-          )}
         </Panel>
 
         <Panel title={s.overdue} action={<Link href="/admin/follow-ups" className="more">{s.viewAll} <ArrowRight size={14} className="flip" /></Link>}>
@@ -443,30 +438,8 @@ export default function Overview() {
           )}
         </Panel>
 
-        <Panel title={s.upcoming} action={<Link href="/admin/sessions" className="more">{s.viewAll} <ArrowRight size={14} className="flip" /></Link>}>
-          {m.upcoming.length === 0 ? <Empty>{s.nothing}</Empty> : (
-            <ul className="rows">
-              {m.upcoming.map((x) => (
-                <li key={x.id}>
-                  <div className="date-chip">
-                    <b>{new Date(x.starts_at).toLocaleDateString(locale, { day: 'numeric' })}</b>
-                    <small>{new Date(x.starts_at).toLocaleDateString(locale, { month: 'short' })}</small>
-                  </div>
-                  <div className="grow">
-                    <b><bdi>{nameOf(x.student_id)}</bdi></b>
-                    <small>
-                      {new Date(x.starts_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })} · <bdi>{data.subjects.find((sub) => sub.id === x.subject_id)?.title ?? '—'}</bdi> · <bdi>{nameOf(x.tutor_id)}</bdi>
-                    </small>
-                  </div>
-                  {x.zoom_link && <ExternalLink className="btn sm" href={x.zoom_link}><Video size={14} /> {s.join}</ExternalLink>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-
       </div>
-      <ZoomPanel />
+      <ZoomPanel load={zoomLoad} />
       <ActivityLog />
     </>
   )

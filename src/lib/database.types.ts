@@ -1,6 +1,6 @@
 // Compatibility aliases for the portal; generated schema is kept separately.
 //   npx supabase gen types typescript --linked > src/lib/database.generated.ts
-import type { Database as GeneratedDatabase } from './database.generated'
+import type { Database as GeneratedDatabase } from './database.generated.ts'
 
 export type AssistantLog = GeneratedDatabase['public']['Tables']['assistant_log']['Row']
 
